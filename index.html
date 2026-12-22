@@ -7,7 +7,7 @@
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:linear-gradient(135deg,var(--green2),var(--green) 60%,#0e7d45);color:#fff;padding:18px 16px 14px;position:sticky;top:0;z-index:5}
 .brand{display:flex;gap:12px;align-items:center;max-width:980px;margin:auto}
-.crest{width:52px;height:52px;border-radius:50%;background:#fff;color:var(--green);display:grid;place-items:center;font-size:26px;border:3px solid var(--orange);flex:none}
+.crest{width:52px;height:52px;border-radius:14px;object-fit:cover;border:2px solid var(--orange);flex:none;cursor:pointer}
 h1{margin:0;font-size:26px;letter-spacing:.3px}.motto{opacity:.92;font-size:13px}
 nav{max-width:980px;margin:12px auto 0;display:flex;gap:8px;flex-wrap:wrap}
 nav button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);padding:9px 14px;border-radius:999px;cursor:pointer;font:inherit}
@@ -159,8 +159,9 @@ body.dark .chat.wa .bubble.mine{background:#005c4b}
 .filterBtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .filterBtns .btn{padding:7px 12px;min-height:36px;font-size:13px}
 @media(max-width:640px){.chat.wa{max-height:380px}.waHead b{font-size:15px}.chat.wa .bubble{max-width:88%}}
+.idPreview{display:block;max-width:100%;max-height:220px;border-radius:12px;border:1px solid var(--line);margin:8px auto;object-fit:contain}.idThumb{width:110px;max-height:80px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer;flex:none}
 </style></head><body>
-<header><div class="brand" id="fyBrand"><div class="crest">⚙️</div><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
+<header><div class="brand" id="fyBrand"><img class="crest" src="icon-192.png?v=2" alt="FUTES Yard logo"><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
 <div class="grow"></div><div id="who"></div></div>
 <nav id="nav"></nav></header>
 <main><div id="toast"></div>
@@ -176,6 +177,7 @@ body.dark .chat.wa .bubble.mine{background:#005c4b}
 <section id="view-wallet" class="hidden"></section>
 <section id="view-auth" class="hidden"></section>
 <section id="view-admin" class="hidden"></section>
+<section id="view-waiting" class="hidden"></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
@@ -198,6 +200,66 @@ let groups=[];
 let debate=null;
 let settlements=[];
 let deptMsgs={};let dmMsgs={};let myCheckin=null;
+function pendingApproval(){return !!(me&&me.approved===false);}
+function isApprovedMe(){return !!(me&&me.approved!==false);}
+let idCardBlob=null,idCardPreviewUrl="";
+function idUploadHtml(prefix){return '<label class="muted">School ID card photo — must show the FUTES logo and your full name</label>'
++'<input id="'+prefix+'IdFile" type="file" accept="image/*" onchange="onIdCardSelected(event,\''+prefix+'\')">'
++'<img id="'+prefix+'IdPreview" class="idPreview'+(idCardPreviewUrl?"":" hidden")+'" '+(idCardPreviewUrl?'src="'+idCardPreviewUrl+'"':"")+' alt="Your school ID card preview">'
++'<p class="muted" id="'+prefix+'IdStatus">'+(idCardBlob?"ID photo ready ✓":"No ID photo chosen yet.")+'</p>'
++'<p class="muted">🔒 Your ID photo is private — only the admin can see it, and it is used only to confirm you are a FUTES student. It is never shown to other students.</p>';}
+async function compressIdImage(file){const url=URL.createObjectURL(file);
+try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
+const scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
+const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);
+const blob=await new Promise(res=>c.toBlob(res,"image/jpeg",0.85));
+if(!blob)throw new Error("Could not read that image");
+return blob;}finally{URL.revokeObjectURL(url);}}
+async function onIdCardSelected(ev,prefix){const f=ev.target.files&&ev.target.files[0];if(!f)return;
+const st=$(prefix+"IdStatus");
+if(!/^image\//.test(f.type)){toast("Choose a photo of your school ID card");ev.target.value="";return;}
+if(f.size>5*1024*1024){toast("ID photo is too big — max 5MB");ev.target.value="";return;}
+if(st)st.textContent="Preparing ID photo…";
+try{idCardBlob=await compressIdImage(f);
+if(idCardPreviewUrl)URL.revokeObjectURL(idCardPreviewUrl);
+idCardPreviewUrl=URL.createObjectURL(idCardBlob);
+const img=$(prefix+"IdPreview");if(img){img.src=idCardPreviewUrl;img.classList.remove("hidden");}
+if(st)st.textContent="ID photo ready ✓ — make sure the FUTES logo and your full name are clear.";
+}catch(e){idCardBlob=null;if(st)st.textContent="Could not read that photo — try another one.";toast("Could not read that photo — try another one.");}}
+function loadTesseract(){return new Promise((res,rej)=>{if(window.Tesseract)return res(window.Tesseract);
+const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+sc.onload=()=>window.Tesseract?res(window.Tesseract):rej(new Error("OCR unavailable"));
+sc.onerror=()=>rej(new Error("OCR unavailable"));document.head.appendChild(sc);});}
+function setIdStatus(msg){["aIdStatus","wIdStatus"].forEach(id=>{const el=$(id);if(el)el.textContent=msg;});}
+async function uploadAndCheckId(){
+if(!sb||!me||!me.id)return false;
+if(!idCardBlob){me.id_check_msg="Upload a clear photo of your school ID card (FUTES logo + your full name) so we can confirm you are a FUTES student.";localStorage.setItem("fy_me",JSON.stringify(me));return false;}
+try{setIdStatus("Uploading your ID photo privately…");
+const path=me.id+"/id.jpg";
+const up=await sb.storage.from("id-cards").upload(path,idCardBlob,{upsert:true,contentType:"image/jpeg"});
+if(up.error)throw up.error;
+me.id_card_path=path;
+const pu=await sb.from("profiles").update({id_card_path:path}).eq("id",me.id);
+if(pu.error)throw pu.error;
+setIdStatus("Reading your ID card… this can take a few seconds.");
+const T=await loadTesseract();
+const out=await T.recognize(idCardBlob,"eng",{logger:m=>{if(m&&m.status==="recognizing text")setIdStatus("Reading your ID card… "+Math.round((m.progress||0)*100)+"%");}});
+const text=(out&&out.data&&out.data.text)||"";
+setIdStatus("Checking the FUTES logo text and your name…");
+const{data,error}=await sb.rpc("approve_with_id",{p_ocr_text:text});
+if(error)throw error;
+if(data===true){me.approved=true;me.id_verified=true;me.id_check_msg="";localStorage.setItem("fy_me",JSON.stringify(me));return true;}
+me.id_check_msg="We could not read your ID clearly. Upload a clearer, straight photo showing the FUTES logo and your full name — or wait, the admin can still approve you manually.";
+localStorage.setItem("fy_me",JSON.stringify(me));return false;
+}catch(e){me.id_check_msg="ID check could not finish ("+((e&&e.message)||e)+"). Upload a clearer photo and try again — or wait, the admin can still approve you manually.";
+localStorage.setItem("fy_me",JSON.stringify(me));return false;}}
+async function reuploadId(){if(!idCardBlob){toast("Choose your ID card photo first");return;}
+toast("Checking your ID card…");
+const ok=await uploadAndCheckId();
+if(ok){toast("✅ ID verified — welcome to FUTES Yard 🎓");renderAll();show("home");loadRealData();}
+else{toast("ID not verified yet — see the message on screen.");renderAll();show("waiting");}}
+
 const POSITIONS=[
 ["course_rep","📌","Course Rep","class"],["asst_course_rep","🤝","Assistant Course Rep","class"],
 ["class_president","👑","Class President","class"],["vice_president","⭐","Vice President","class"],
@@ -265,14 +327,15 @@ function bubbleHtml(m){const mine=me&&((m.sender_id&&me.id&&m.sender_id===me.id)
 return '<div class="bubble'+(mine?" mine":"")+'">'+(mine?"":'<span class="bname">'+esc(m.from)+'</span>')+esc(m.body)+(m.at?'<span class="btime">'+esc(fmtTime(m.at))+'</span>':"")+'</div>';}
 function scrollChat(box){if(box)requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});}
 function memberRow(st){return '<div class="row" style="margin:6px 0"><div class="avatar">'+esc((st.name||"S")[0])+'</div><div class="grow"><b>'+esc(st.name)+'</b> <span class="muted">'+esc(st.dept)+' · '+esc(st.level)+'L</span>'+(st.badge?' <span class="badge orange">'+esc(badgeLabel(st.badge,st.badge_label))+'</span>':'')+'</div><button class="btn ghost" onclick="openProfile(\''+st.id+'\')">View</button></div>';}
-function syncMeStudent(){if(!me||!me.name)return;const mine={id:me.id||"me",name:me.name,dept:me.department||"",fac:me.faculty||"",level:me.level||"",badge:me.badge||"",badge_label:me.badge_label||"",badge_scope:me.badge_scope||"",posts:(students.find(x=>x.id===(me.id||"me"))||{}).posts||[]};
+function syncMeStudent(){if(!me||!me.name||pendingApproval()){if(me)students=students.filter(x=>x.id!==me.id);return;}const mine={id:me.id||"me",name:me.name,dept:me.department||"",fac:me.faculty||"",level:me.level||"",badge:me.badge||"",badge_label:me.badge_label||"",badge_scope:me.badge_scope||"",posts:(students.find(x=>x.id===(me.id||"me"))||{}).posts||[]};
 const i=students.findIndex(x=>x.id===mine.id);if(i>=0)students[i]={...students[i],...mine,posts:students[i].posts&&students[i].posts.length?students[i].posts:mine.posts};else students.unshift(mine);}
 async function loadRealData(){syncMeStudent();
-if(!sb){renderDataViews();return;}
-try{let r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,created_at").order("created_at",{ascending:true});
+if(!sb||!isApprovedMe()){students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];deptMsgs={};dmMsgs={};syncMeStudent();renderDataViews();return;}
+try{let r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,approved,created_at").order("created_at",{ascending:true});
+if(r.error)r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,created_at").order("created_at",{ascending:true});
 if(r.error)r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,created_at").order("created_at",{ascending:true});
 const profs=r.data;
-if(Array.isArray(profs))students=profs.map(x=>({id:x.id,name:x.id_card_name,dept:x.department,fac:x.faculty,level:x.level,badge:x.badge||"",badge_label:x.badge_label||"",badge_scope:x.badge_scope||"",posts:[]}));}catch(e){}
+if(Array.isArray(profs))students=profs.filter(x=>x.approved!==false).map(x=>({id:x.id,name:x.id_card_name,dept:x.department,fac:x.faculty,level:x.level,badge:x.badge||"",badge_label:x.badge_label||"",badge_scope:x.badge_scope||"",posts:[]}));}catch(e){}
 syncMeStudent();
 try{const{data:posts}=await sb.from("posts").select("id,author_id,scope,department,body,created_at").order("created_at",{ascending:false}).limit(200);
 if(Array.isArray(posts)){const byId={};students.forEach(x=>byId[x.id]=x);
@@ -298,8 +361,17 @@ if(curDept&&!$("view-department").classList.contains("hidden")){const st=student
 if(typeof fyOwner!=="undefined"&&fyOwner)renderAdmin();}
 function gradYear(level,years){const now=new Date().getFullYear();return now+(years-Math.round(level/100));}
 function yearsLeft(){if(!me)return"";const y=me.graduation_year-new Date().getFullYear();return y>0?y+" year(s) remaining":"final year";}
-let curView="home";function show(view){curView=view;["home","faculties","department","profile","positions","groups","anon","arena","checkin","wallet","auth","admin"].forEach(v=>$("view-"+v).classList.toggle("hidden",v!==view));renderNav(view);if(view==="positions")renderPositions();window.scrollTo(0,0);}
-function renderNav(active){const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["positions","🎖️ Positions"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"],["checkin","📍 Check-in"],["wallet","🪙 Wallet"]];
+let curView="home";function show(view){if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;["home","faculties","department","profile","positions","groups","anon","arena","checkin","wallet","auth","admin","waiting"].forEach(v=>$("view-"+v).classList.toggle("hidden",v!==view));renderNav(view);if(view==="positions")renderPositions();if(view==="waiting")renderWaiting();window.scrollTo(0,0);}
+function renderWaiting(){const el=$("view-waiting");if(!el)return;el.innerHTML='<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:44px">⏳</div><h2>Waiting for approval</h2><p><b>FUTES students only.</b> Upload your school ID card — if the FUTES logo and your full name read clearly, you are approved automatically.</p>'+(me?'<p class="muted">'+esc(me.name||"")+(me.matric_number?' · Matric: '+esc(me.matric_number):"")+(me.department?' · '+esc(me.department):"")+(me.level?' · '+esc(me.level)+'L':"")+'</p>':"")+(me&&me.id_check_msg?'<p class="muted">⚠️ '+esc(me.id_check_msg)+'</p>':"")+'<div style="text-align:left">'+idUploadHtml("w")+'</div><button class="btn orange" onclick="reuploadId()">Upload ID &amp; check again</button> <button class="btn ghost" onclick="refreshMyProfile(true)">Check again</button> <button class="btn ghost" onclick="logout()">Log out</button><p class="muted">If the automatic check cannot read your ID, the admin can still approve you manually.</p></div>';}
+async function refreshMyProfile(announce){if(!sb||!me||!me.id){if(pendingApproval())show("waiting");return;}
+try{const{data:prof,error}=await sb.from("profiles").select("*").eq("id",me.id).maybeSingle();
+if(error)throw error;
+if(!prof){me.approved=false;localStorage.setItem("fy_me",JSON.stringify(me));students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];renderAll();show("waiting");if(announce)toast("Still waiting for approval — FUTES students only.");return;}
+me={...me,email:prof.email||me.email,name:prof.id_card_name,matric_number:prof.matric_number||"",department:prof.department,faculty:prof.faculty,level:prof.level,badge:prof.badge||"",badge_label:prof.badge_label||"",badge_scope:prof.badge_scope||"",approved:("approved" in prof)?prof.approved===true:true,id_card_path:prof.id_card_path||"",id_verified:prof.id_verified===true,graduation_year:prof.graduation_year};
+localStorage.setItem("fy_me",JSON.stringify(me));
+if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];renderAll();show("waiting");if(announce)toast("Still waiting for approval — FUTES students only.");}
+else{renderAll();show("home");loadRealData();if(announce)toast("✅ Approved — welcome to FUTES Yard 🎓");}}catch(e){if(pendingApproval())show("waiting");}}
+function renderNav(active){if(pendingApproval()){$("nav").innerHTML='<button class="on" onclick="show(\'waiting\')">⏳ Waiting for approval</button><button onclick="logout()">Log out</button>';$("who").innerHTML='<span class="badge orange">'+esc(me.name||"Student")+'</span>';return;}const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["positions","🎖️ Positions"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"],["checkin","📍 Check-in"],["wallet","🪙 Wallet"]];
 if(me&&cfg.adminEmail!=="TO_FILL"&&me.email===cfg.adminEmail)items.push(["admin","🛡️ Admin"]);
 $("nav").innerHTML=items.map(i=>'<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+"</button>").join("")+
 (me?'<button onclick="logout()">Log out</button>':'<button onclick="show(\'auth\')">Join / Log in</button>');
@@ -502,12 +574,12 @@ $("view-wallet").innerHTML='<h2>🪙 Yard Coins wallet</h2><p class="muted">Gift
 '<input id="coBank" placeholder="Bank name" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><input id="coAcctNum" inputmode="numeric" placeholder="Account number" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><input id="coAcctName" placeholder="Account name" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}">'+
 '<button class="btn" onclick="requestCashout()">Request cash-out</button><p class="muted">Requests reviewed by admin. Coins are held while your request is reviewed.</p></div>'+
 '<div class="card"><h3>Transaction history</h3>'+(wallet.tx.length?wallet.tx.map(t=>'<div class="row" style="margin:8px 0"><div class="grow"><b>'+esc(t.label)+'</b><br><span class="muted">'+esc(t.when)+'</span></div><b style="color:'+(t.amount>=0?"var(--green)":"#c2410c")+'">'+(t.amount>=0?"+":"−")+" "+fmtCoins(Math.abs(t.amount))+' 🪙</b></div>').join(""):'<p class="muted">No transactions yet.</p>')+'</div>';}
-function renderAuth(){$("view-auth").innerHTML='<h2>Join FUTES Yard</h2><p class="muted">Students only. Use your name exactly as it is on your school ID card. One person, one account. No lecturers, no staff.</p>'+
-'<div class="card"><h3>Create account</h3><input id="aName" placeholder="Full name exactly as on ID card" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aEmail" type="email" placeholder="Email" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aPass" type="password" placeholder="Password" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+
+function renderAuth(){$("view-auth").innerHTML='<h2>Join FUTES Yard</h2><p class="muted">FUTES-IYIN students only. Use your name exactly as it is on your school ID card and your matric number — upload your school ID card (FUTES logo + your full name) and you are approved automatically when it reads clearly. One person, one account. No lecturers, no staff.</p>'+
+'<div class="card"><h3>Create account</h3><input id="aName" placeholder="Full name exactly as on ID card" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aMatric" placeholder="Matric number" autocomplete="off" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aEmail" type="email" placeholder="Email" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aPass" type="password" placeholder="Password" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+
 '<label class="muted">Faculty</label><select id="aFac" onchange="fillDepts()" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+Object.keys(FACULTIES).map(f=>'<option>'+esc(f)+'</option>').join("")+'</select>'+
 '<label class="muted">Department</label><select id="aDept" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"></select>'+
 '<div class="sendrow"><select id="aLevel" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+[100,200,300,400,500].map(l=>'<option>'+l+'</option>').join("")+'</select><select id="aYears" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+[3,4,5,6].map(y=>'<option value="'+y+'"'+(y===5?" selected":"")+'>'+y+'-year course</option>').join("")+'</select><select id="aEntry" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><option>UTME</option><option>Direct Entry</option></select></div>'+
-'<p class="muted" id="gradNote"></p><button class="btn orange" onclick="signup()">Create account</button>'+
+idUploadHtml("a")+'<p class="muted" id="gradNote"></p><button class="btn orange" onclick="signup()">Create account</button>'+
 '<div id="verifyBox" class="hidden"><p>Enter the 6-digit code sent to your email:</p><div class="sendrow"><input id="aCode" maxlength="6" inputmode="numeric" placeholder="123456" onkeydown="if(event.keyCode===13){event.preventDefault();verifyCode()}"><button class="btn" onclick="verifyCode()">Verify</button></div></div></div>'+
 '<div class="card"><h3>Log in</h3><input id="lEmail" type="email" placeholder="Email" onkeydown="if(event.keyCode===13){event.preventDefault();login()}"><input id="lPass" type="password" placeholder="Password" onkeydown="if(event.keyCode===13){event.preventDefault();login()}"><button class="btn" onclick="login()">Log in</button></div>';
 fillDepts();updateGrad();}
@@ -515,29 +587,34 @@ function fillDepts(){const f=$("aFac").value;$("aDept").innerHTML=FACULTIES[f].m
 function updateGrad(){const g=gradYear(+$("aLevel").value,+$("aYears").value);$("gradNote").textContent="Graduation year: "+g+" — account ends after graduation.";}
 document.addEventListener("change",e=>{if(["aLevel","aYears"].includes(e.target.id))updateGrad();});
 let pending=null;
-async function signup(){const name=$("aName").value.trim(),email=$("aEmail").value.trim(),pass=$("aPass").value;
-if(!name||!email||!pass){toast("Fill name, email and password");return;}
-pending={name,email,faculty:$("aFac").value,department:$("aDept").value,level:+$("aLevel").value,course_years:+$("aYears").value,entry_type:$("aEntry").value,graduation_year:gradYear(+$("aLevel").value,+$("aYears").value)};
+async function signup(){const name=$("aName").value.trim(),matric=$("aMatric").value.trim(),email=$("aEmail").value.trim(),pass=$("aPass").value;
+if(!name||!matric||!email||!pass){toast("Fill name, matric number, email and password");return;}
+if(matric.length<3){toast("Enter your correct matric number");return;}
+if(name.split(/\s+/).filter(Boolean).length<2){toast("Enter your full name exactly as on your ID card");return;}
+if(!idCardBlob){toast("Upload a photo of your school ID card first");return;}
+pending={name,matric_number:matric,email,faculty:$("aFac").value,department:$("aDept").value,level:+$("aLevel").value,course_years:+$("aYears").value,entry_type:$("aEntry").value,graduation_year:gradYear(+$("aLevel").value,+$("aYears").value),approved:false};
 if(sb){const {data,error}=await sb.auth.signUp({email,password:pass});if(error){toast(error.message);return;}pending.id=data.user&&data.user.id;}
 $("verifyBox").classList.remove("hidden");toast("Code sent to your email");}
 async function verifyCode(){const code=$("aCode").value.trim();if(!/^\d{6}$/.test(code)){toast("Enter the 6-digit code");return;}
 if(sb){const {data,error}=await sb.auth.verifyOtp({email:pending.email,token:code,type:"signup"});if(error){toast(error.message);return;}
-pending.id=data.user.id;await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year});}
-me=pending;me.badge="";me.badge_label="";me.badge_scope="";localStorage.setItem("fy_me",JSON.stringify(me));toast("Welcome to FUTES Yard 🎓");renderAll();show("home");loadRealData();}
+pending.id=data.user.id;let ins=await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,matric_number:pending.matric_number,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year,approved:false});
+if(ins.error&&/matric_number|approved|column/i.test(ins.error.message))ins=await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year});
+if(ins.error){toast(/duplicate|unique/i.test(ins.error.message)?"That matric number or email is already registered. Log in, or check your matric number.":ins.error.message);return;}}
+me=pending;me.badge="";me.badge_label="";me.badge_scope="";me.approved=false;me.id_verified=false;localStorage.setItem("fy_me",JSON.stringify(me));renderAll();show("waiting");toast("Checking your ID card…");const idOk=await uploadAndCheckId();if(idOk){toast("✅ ID verified — welcome to FUTES Yard 🎓");renderAll();show("home");loadRealData();}else{toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");}}
 async function login(){const email=$("lEmail").value.trim(),pass=$("lPass").value;
 if(sb){const {data,error}=await sb.auth.signInWithPassword({email,password:pass});if(error){toast(error.message);return;}
-const {data:prof}=await sb.from("profiles").select("*").eq("id",data.user.id).single();
-me={id:data.user.id,email,name:prof?prof.id_card_name:email,department:prof?prof.department:"",faculty:prof?prof.faculty:"",level:prof?prof.level:100,badge:prof?(prof.badge||""):"",badge_label:prof?(prof.badge_label||""):"",badge_scope:prof?(prof.badge_scope||""):"",graduation_year:prof?prof.graduation_year:2030};}
+const {data:prof}=await sb.from("profiles").select("*").eq("id",data.user.id).maybeSingle();
+me={id:data.user.id,email,name:prof?prof.id_card_name:email,matric_number:prof?(prof.matric_number||""):"",department:prof?prof.department:"",faculty:prof?prof.faculty:"",level:prof?prof.level:100,badge:prof?(prof.badge||""):"",badge_label:prof?(prof.badge_label||""):"",badge_scope:prof?(prof.badge_scope||""):"",approved:prof?(("approved" in prof)?prof.approved===true:true):false,id_card_path:prof?(prof.id_card_path||""):"",id_verified:prof?prof.id_verified===true:false,graduation_year:prof?prof.graduation_year:2030};}
 else{toast("Backend not connected — please try again shortly.");return;}
-localStorage.setItem("fy_me",JSON.stringify(me));toast("Welcome back");renderAll();show("home");loadRealData();}
-async function logout(){if(sb)await sb.auth.signOut();me=null;students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];deptMsgs={};dmMsgs={};myCheckin=null;localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
+localStorage.setItem("fy_me",JSON.stringify(me));if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");return;}toast("Welcome back");renderAll();show("home");loadRealData();}
+async function logout(){if(sb)await sb.auth.signOut();if(typeof fyOwner!=="undefined")fyOwner=false;me=null;students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];deptMsgs={};dmMsgs={};myCheckin=null;localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
 function renderAdmin(){if(!me||me.email!==cfg.adminEmail){$("view-admin").innerHTML='<div class="card">Admin only.</div>';return;}
 $("view-admin").innerHTML='<h2>🛡️ Admin</h2><div class="card"><h3>Private check-ins</h3><p class="muted">Loaded from backend; only this account can read them.</p><div id="adminCheckins">—</div></div>'+
 '<div class="card"><h3>Reports</h3><div id="adminReports">—</div></div>'+
 '<div class="card"><h3>Verify badges</h3><p class="muted">Set course rep / SUG badges on student profiles from the backend.</p></div>';
 if(sb){sb.from("checkins").select("*").gt("expires_at",new Date().toISOString()).then(({data})=>{if(data)$("adminCheckins").innerHTML=data.map(c=>'<p>'+esc(c.status)+' · expires '+esc(c.expires_at)+'</p>').join("")||"None";});
 sb.from("reports").select("*").then(({data})=>{if(data)$("adminReports").innerHTML=data.map(r=>'<p>'+esc(r.target)+': '+esc(r.reason)+'</p>').join("")||"None";});}}
-function renderAll(){renderHome();renderGroups();renderAnon();renderArena();renderCheckin();renderWallet();renderAuth();renderAdmin();renderNav("home");}
+function renderAll(){if(pendingApproval()){renderWaiting();renderAuth();renderNav("waiting");return;}renderHome();renderGroups();renderAnon();renderArena();renderCheckin();renderWallet();renderAuth();renderAdmin();renderNav(curView||"home");}
 function searchAll(q){q=q.toLowerCase();const res=[];
 students.filter(s=>(s.name+" "+s.dept+" "+(s.badge_label||"")+" "+badgeLabel(s.badge,s.badge_label)).toLowerCase().includes(q)).forEach(s=>res.push('<div class="card" onclick="openProfile(\''+s.id+'\')"><b>'+esc(s.name)+'</b>'+(s.badge?' <span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+'<p class="muted">'+esc(s.dept)+' · '+s.level+'L</p></div>'));
 Object.entries(FACULTIES).forEach(([f,ds])=>ds.filter(d=>d.toLowerCase().includes(q)).forEach(d=>res.push('<div class="card" onclick="openDept(\''+d+'\',\''+f+'\')"><b>'+esc(d)+'</b><p class="muted">'+esc(f)+'</p></div>')));
@@ -551,7 +628,7 @@ const l=document.createElement("link");l.rel="manifest";l.href="data:application
 const t=document.createElement("meta");t.name="theme-color";t.content="#0b6b3a";document.head.appendChild(t);})();
 if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
 $("view-home").innerHTML='<div class="skel"></div><div class="skel"></div>';
-setTimeout(()=>{renderAll();show("home");loadRealData();},450);
+setTimeout(()=>{renderAll();if(pendingApproval())show("waiting");else show("home");if(me&&me.id)refreshMyProfile(false);else loadRealData();},450);
 setInterval(()=>{refreshFeed(false);if(curDept&&!$("view-department").classList.contains("hidden"))renderDeptChat();},4000);
 loadPayAccount();
 if(sb){try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>loadRealData()).subscribe();}catch(e){}}
@@ -581,6 +658,12 @@ else{localStorage.setItem("fy_admin_lock",JSON.stringify({tries}));$("fyErr").te
 function fyLockOwner(){fyOwner=false;$("view-admin").innerHTML="";show("home");}
 function fyList(id,rows){const el=$(id);if(el)el.innerHTML=rows.length?rows.join(""):'<p class="muted">None yet.</p>';}
 async function fyLoadReal(){if(!sb)return;
+try{const{data,error}=await sb.from("profiles").select("id,id_card_name,matric_number,department,level,email,id_card_path,id_verified,created_at").eq("approved",false).order("created_at",{ascending:true}).limit(100);
+const el=$("fyPendingApprovals");
+if(el){if(error)el.innerHTML='<p class="muted">'+esc(error.message)+'</p>';
+else if(!data||!data.length)el.innerHTML='<p class="muted">No pending approvals.</p>';
+else{el.innerHTML=data.map(x=>'<div class="row" style="align-items:flex-start;gap:10px;margin:10px 0">'+(x.id_card_path?'<img class="idThumb" data-idpath="'+esc(x.id_card_path)+'" alt="Student ID card" title="Tap to view full ID">':'<span class="badge">No ID uploaded</span>')+'<div class="grow"><b>'+esc(x.id_card_name)+'</b><br><span class="muted">Matric: '+esc(x.matric_number||"—")+' · '+esc(x.department||"")+' · '+esc(x.level||"")+'L<br>'+esc(x.email||"")+'</span><br><button class="btn orange" onclick="fyApproveStudent(\''+x.id+'\')">Approve</button> <button class="btn ghost" onclick="fyRejectStudent(\''+x.id+'\')">Reject</button></div></div>').join("");el.querySelectorAll("img[data-idpath]").forEach(async img=>{try{const{data:su}=await sb.storage.from("id-cards").createSignedUrl(img.dataset.idpath,3600);if(su&&su.signedUrl){img.src=su.signedUrl;img.onclick=()=>window.open(su.signedUrl,"_blank");}}catch(e){}});}}}catch(e){}
+try{const{count}=await sb.from("profiles").select("*",{count:"exact",head:true}).eq("approved",true);if(count!=null&&$("fyApprovedCount"))$("fyApprovedCount").textContent=count;if(count!=null&&$("fyStatStudents"))$("fyStatStudents").textContent=count;}catch(e){}
 try{const{data}=await sb.from("checkins").select("*").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(50);
 fyList("fyCheckins",(data||[]).length?data.map(c=>'<p>📍 '+esc(c.status)+' <span class="muted">expires '+esc(String(c.expires_at).slice(0,16).replace("T"," "))+'</span></p>'):[]);}catch(e){}
 try{const{data}=await sb.from("coin_purchases").select("*").eq("status","pending").order("created_at",{ascending:false}).limit(50);
@@ -593,9 +676,15 @@ const rows2=(data||[]).filter(c=>!localDb2.includes(c.id));
 if(rows2.length)fyList("fyDbCashouts",rows2.map(c=>'<p>🪙 '+esc(fmtCoins(c.coins))+' coins → ₦'+esc(fmtCoins(c.payout_naira))+'<br><span class="muted">'+esc(c.bank_name)+' · '+esc(c.account_number)+' · '+esc(c.account_name)+' · backend</span><br><button class="btn orange" onclick="fyReviewDbCashout(\''+c.id+'\',true)">Approve — mark paid</button> <button class="btn ghost" onclick="fyReviewDbCashout(\''+c.id+'\',false)">Reject</button></p>'));}catch(e){}
 try{const{data}=await sb.from("reports").select("*").order("created_at",{ascending:false}).limit(50);
 fyList("fyReports",(data||[]).map(r=>'<p>🚩 '+esc(r.target)+': '+esc(r.reason)+'</p>'));}catch(e){}
-try{const{count}=await sb.from("profiles").select("*",{count:"exact",head:true});if(count!=null&&$("fyStatStudents"))$("fyStatStudents").textContent=count;}catch(e){}
 try{const{count}=await sb.from("posts").select("*",{count:"exact",head:true}).eq("scope","school");if(count!=null&&$("fyStatPosts"))$("fyStatPosts").textContent=count;}catch(e){}
 try{const{count}=await sb.from("groups").select("*",{count:"exact",head:true});if(count!=null&&$("fyStatGroups"))$("fyStatGroups").textContent=count;}catch(e){}}
+async function fyApproveStudent(id){if(!sb)return;const{error}=await sb.from("profiles").update({approved:true,id_verified:true}).eq("id",id);
+if(error){toast(error.message+" — make sure you are logged in with the admin account.");return;}
+toast("✅ Student approved");renderAdmin();loadRealData();}
+async function fyRejectStudent(id){if(!sb)return;if(!confirm("Reject this student? Their profile will be deleted."))return;
+const{error}=await sb.from("profiles").delete().eq("id",id);
+if(error){toast(error.message+" — make sure you are logged in with the admin account.");return;}
+toast("Rejected and profile deleted");renderAdmin();loadRealData();}
 async function fySavePayAccount(){const bank=$("fyPayBank").value.trim()||"OPay",number=$("fyPayNumber").value.trim(),name=$("fyPayName").value.trim();
 if(!number||!name){toast("Enter account number and account name");return;}
 const acct={bank:bank,number:number,name:name};remotePayAccount=acct;
@@ -640,7 +729,8 @@ if(st){st.badge=b;st.badge_label="";st.badge_scope="";if(me&&me.id===id){me.badg
 function renderAdmin(){if(!fyOwner){$("view-admin").innerHTML="";return;}
 const coinsIssued=typeof wallet!=="undefined"&&wallet?wallet.balance:2500;
 $("view-admin").innerHTML='<div class="ownerProof"><div class="crown">👑</div><h2>Owner Verified</h2><p style="font-size:19px;margin:4px 0">This is your site.</p><p style="opacity:.85">FUTES Yard · students-only campus of FUTES-IYIN</p></div>'+
-'<div class="statGrid"><div class="card"><b id="fyStatStudents">'+students.length+'</b>Students</div><div class="card"><b id="fyStatPosts">'+feed.length+'</b>School posts</div><div class="card"><b id="fyStatGroups">'+groups.length+'</b>Groups</div><div class="card"><b>🪙 '+fmtCoins(coinsIssued)+'</b>Your coins</div></div>'+
+'<div class="statGrid"><div class="card"><b id="fyStatStudents">'+students.length+'</b>Approved students</div><div class="card"><b id="fyStatPosts">'+feed.length+'</b>School posts</div><div class="card"><b id="fyStatGroups">'+groups.length+'</b>Groups</div><div class="card"><b>🪙 '+fmtCoins(coinsIssued)+'</b>Your coins</div></div>'+
+'<div class="card"><h3>✅ Pending approvals — FUTES students only</h3><p class="muted">Most students are approved automatically by ID-card check. These are the ones it could not read — check the ID photo, name + matric, then approve manually. Approved students: <b id="fyApprovedCount">—</b></p><div id="fyPendingApprovals"><p class="muted">Loading…</p></div></div>'+
 '<div class="card"><h3>📍 Private check-ins</h3><p class="muted">Live from the backend. Only you can read these.</p><div id="fyCheckins"><p class="muted">None yet.</p></div></div>'+
 '<div class="card"><h3>🏦 Coin payment account</h3><p class="muted">Students see this account when buying coins, on every device. Set it here and it is saved to the backend for all students.</p>'+(function(){const a=payAccount()||{};return '<input id="fyPayBank" placeholder="Bank (e.g. OPay)" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.bank||"OPay")+'"><input id="fyPayNumber" inputmode="numeric" placeholder="Account number" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.number||"")+'"><input id="fyPayName" placeholder="Account name" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.name||"")+'">';})()+'<button class="btn orange" onclick="fySavePayAccount()">Save payment account</button></div>'+
 '<div class="card"><h3>🧾 Pending coin purchases</h3><p class="muted">Check the receipt, then approve to credit coins to the student wallet.</p><div id="fyPurchases">'+fyPurchasesHtml()+'</div></div>'+
