@@ -159,6 +159,7 @@ body.dark .chat.wa .bubble.mine{background:#005c4b}
 .filterBtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .filterBtns .btn{padding:7px 12px;min-height:36px;font-size:13px}
 @media(max-width:640px){.chat.wa{max-height:380px}.waHead b{font-size:15px}.chat.wa .bubble{max-width:88%}}
+.locGrid{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.locBtn{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:8px 11px;border-radius:999px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600;min-height:40px}.locBtn.on{background:var(--green);color:#fff;border-color:var(--green)}.locBtn .cnt{background:var(--orange);color:#fff;border-radius:999px;padding:0 6px;font-size:11px;margin-left:4px}.locBadge{background:#fff7ed;color:#9a4a05;border-color:#fed7aa}body.dark .locBadge{background:#2a1c0d;color:#fdba74;border-color:#7c4a12}@media(max-width:640px){.locBtn{font-size:13px;padding:7px 10px;min-height:38px}}
 .idPreview{display:block;max-width:100%;max-height:220px;border-radius:12px;border:1px solid var(--line);margin:8px auto;object-fit:contain}.idThumb{width:110px;max-height:80px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer;flex:none}
 </style></head><body>
 <header><div class="brand" id="fyBrand"><img class="crest" src="icon-192.png?v=2" alt="FUTES Yard logo"><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
@@ -188,7 +189,47 @@ const FACULTIES={
 "Environmental Sciences, Design and Management":["Architecture","Building Technology","Estate Management","Environmental Science and Management","Industrial Design","Quantity Surveying","Surveying and Geoinformatics","Urban and Regional Planning","Forestry and Environmental Management"],
 "Computing":["Software Engineering","Computer Science","Cyber Security","Data Science","Information and Communication Technology","Artificial Intelligence"],
 "Basic Medical Sciences":["Human Anatomy","Human Physiology"]};
-const PLACES=[["🏛️","Admin Block","Official matters, records and enquiries"],["🏥","Clinic / Medical","Health centre — where students get treated"],["📚","Library","Read, research, borrow"],["💻","ICT Building","Computer labs and ICT services"],["🎤","500-Seater Auditorium","Big lectures and events"],["🛏️","Hostels","Student residence life"],["🛒","Market","Where things are sold — food, provisions, printing"],["🍛","Eateries","Food spots around campus"]];
+const LOC_PLACES=[["🏫","Classroom"],["🎓","Lecture Hall"],["🍽️","Eatery"],["🏠","Home / Hostel"],["🚶","On the road"],["🛒","Market"],["📚","Library"],["💻","ICT Building"],["🏥","Clinic"],["🏢","Admin Block"],["🙏","Place of worship"],["⚽","Field"]];
+let locOtherOpen=false,locCustomVal="",locFilter="";
+function locFresh(st){if(!st||!st.location_status||!st.location_updated_at)return false;const t=new Date(st.location_updated_at).getTime();return !isNaN(t)&&(Date.now()-t)<6*3600*1000&&(Date.now()-t)>-5*60*1000;}
+function locAgo(at){const mins=Math.max(0,Math.floor((Date.now()-new Date(at))/60000));if(mins<1)return "just now";if(mins<60)return mins+" min ago";const h=Math.floor(mins/60);return h+" h ago";}
+function locEmoji(label){const x=LOC_PLACES.find(p=>p[1]===label);return x?x[0]:"📍";}
+function locBadge(st){return locFresh(st)?' <span class="badge locBadge" title="Updated '+esc(locAgo(st.location_updated_at))+'">'+locEmoji(st.location_status)+" "+esc(st.location_status)+'</span>':"";}
+function locCount(label){return students.filter(st=>locFresh(st)&&st.location_status===label).length;}
+async function setLocation(label){if(!me){show("auth");return;}if(pendingApproval()){show("waiting");return;}
+label=String(label||"").trim().replace(/\s+/g," ").slice(0,60);if(!label)return;
+me.location_status=label;me.location_updated_at=new Date().toISOString();locOtherOpen=false;locCustomVal="";
+localStorage.setItem("fy_me",JSON.stringify(me));syncMeStudent();renderHome();if(curView==="profile"&&me.id)openProfile(me.id);
+toast(locEmoji(label)+" Location set: "+label+" — students can see it for 6 hours");
+if(sb&&me.id){const{error}=await sb.from("profiles").update({location_status:label,location_updated_at:me.location_updated_at}).eq("id",me.id);
+if(error)toast("Location saved on this device only — "+error.message);}}
+async function hideLocation(){if(!me)return;me.location_status=null;me.location_updated_at=null;locOtherOpen=false;
+localStorage.setItem("fy_me",JSON.stringify(me));syncMeStudent();renderHome();if(curView==="profile"&&me.id)openProfile(me.id);
+toast("🚫 Location hidden");
+if(sb&&me.id){const{error}=await sb.from("profiles").update({location_status:null,location_updated_at:null}).eq("id",me.id);
+if(error)toast("Hidden on this device only — "+error.message);}}
+function setCustomLocation(suffix){const el=$("locCustom"+suffix);const v=el?el.value.trim():"";if(v.length<2){toast("Type where you are (2–60 characters)");return;}setLocation(v);}
+function toggleLocFilter(label){locFilter=locFilter===label?"":label;renderHome();}
+function locPickerHtml(suffix){if(!me)return '<div class="card"><h3>📍 Where are you?</h3><p class="muted">Join / log in to show students where you are — classroom, eatery, home, on the road…</p><button class="btn orange" onclick="show(\'auth\')">Join / Log in</button></div>';
+const mine=locFresh(me);
+return '<div class="card"><h3>📍 Where are you?</h3>'
++(mine?'<p>You are showing: <span class="badge locBadge">'+locEmoji(me.location_status)+" "+esc(me.location_status)+'</span> <span class="muted">updated '+esc(locAgo(me.location_updated_at))+' · hides by itself after 6 hours</span></p>'
+:'<p class="muted">Your location is hidden. Tap a place to show other students where you are — only if you want. It hides by itself after 6 hours.</p>')
++'<div class="locGrid">'+LOC_PLACES.map(pl=>{const c=locCount(pl[1]);return '<button class="locBtn'+(mine&&me.location_status===pl[1]?" on":"")+'" onclick="setLocation(\''+pl[1]+'\')">'+pl[0]+" "+esc(pl[1])+(c?'<span class="cnt">'+c+'</span>':"")+'</button>';}).join("")
++'<button class="locBtn'+(locOtherOpen?" on":"")+'" onclick="locOtherOpen=!locOtherOpen;renderHome();if(curView===\'profile\'&&me)openProfile(me.id)">❓ Other</button>'
++'<button class="locBtn" onclick="hideLocation()">🚫 Hide my location</button></div>'
++(locOtherOpen?'<div class="sendrow"><input id="locCustom'+suffix+'" maxlength="60" placeholder="Where are you? e.g. Printing shop" value="'+esc(locCustomVal)+'" oninput="locCustomVal=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();setCustomLocation(\''+suffix+'\')}"><button class="btn orange" onclick="setCustomLocation(\''+suffix+'\')">Set</button></div>':"")
++'</div>';}
+function studentsAroundHtml(){const here=students.filter(st=>locFresh(st));
+const labels=[...LOC_PLACES.map(p=>p[1]),...[...new Set(here.map(st=>st.location_status))].filter(l=>!LOC_PLACES.some(p=>p[1]===l))];
+const withCounts=labels.map(l=>[l,here.filter(st=>st.location_status===l).length]).filter(x=>x[1]>0);
+let h='<h2>📍 Students around</h2>';
+if(!withCounts.length)return h+'<div class="card"><p class="muted">Nobody is showing their location right now. Tap a place above to be the first.</p></div>';
+h+='<div class="locGrid">'+withCounts.map(x=>'<button class="locBtn'+(locFilter===x[0]?" on":"")+'" data-loc="'+esc(x[0])+'" onclick="toggleLocFilter(this.dataset.loc)">'+locEmoji(x[0])+" "+esc(x[0])+'<span class="cnt">'+x[1]+'</span></button>').join("")+'</div>';
+if(locFilter){const list=here.filter(st=>st.location_status===locFilter);
+h+='<div class="card"><h3>'+locEmoji(locFilter)+" "+esc(locFilter)+' — '+list.length+' student'+(list.length===1?"":"s")+'</h3>'+(list.length?list.map(memberRow).join(""):'<p class="muted">Nobody there now.</p>')+'</div>';}
+else h+='<p class="muted">Tap a place to see who is there.</p>';
+return h;}
 const cfg=window.FY_CONFIG||{};const NO_BACKEND=!cfg.supabaseUrl||cfg.supabaseUrl==="TO_FILL";
 let sb=null;if(!NO_BACKEND&&window.supabase)sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
 const $=id=>document.getElementById(id);const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -326,20 +367,21 @@ function fmtTime(t){if(!t)return"";const d=new Date(t);if(isNaN(d))return"";cons
 function bubbleHtml(m){const mine=me&&((m.sender_id&&me.id&&m.sender_id===me.id)||m.from===me.name);
 return '<div class="bubble'+(mine?" mine":"")+'">'+(mine?"":'<span class="bname">'+esc(m.from)+'</span>')+esc(m.body)+(m.at?'<span class="btime">'+esc(fmtTime(m.at))+'</span>':"")+'</div>';}
 function scrollChat(box){if(box)requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});}
-function memberRow(st){return '<div class="row" style="margin:6px 0"><div class="avatar">'+esc((st.name||"S")[0])+'</div><div class="grow"><b>'+esc(st.name)+'</b> <span class="muted">'+esc(st.dept)+' · '+esc(st.level)+'L</span>'+(st.badge?' <span class="badge orange">'+esc(badgeLabel(st.badge,st.badge_label))+'</span>':'')+'</div><button class="btn ghost" onclick="openProfile(\''+st.id+'\')">View</button></div>';}
-function syncMeStudent(){if(!me||!me.name||pendingApproval()){if(me)students=students.filter(x=>x.id!==me.id);return;}const mine={id:me.id||"me",name:me.name,dept:me.department||"",fac:me.faculty||"",level:me.level||"",badge:me.badge||"",badge_label:me.badge_label||"",badge_scope:me.badge_scope||"",posts:(students.find(x=>x.id===(me.id||"me"))||{}).posts||[]};
+function memberRow(st){return '<div class="row" style="margin:6px 0"><div class="avatar">'+esc((st.name||"S")[0])+'</div><div class="grow"><b>'+esc(st.name)+'</b> <span class="muted">'+esc(st.dept)+' · '+esc(st.level)+'L</span>'+(st.badge?' <span class="badge orange">'+esc(badgeLabel(st.badge,st.badge_label))+'</span>':'')+locBadge(st)+'</div><button class="btn ghost" onclick="openProfile(\''+st.id+'\')">View</button></div>';}
+function syncMeStudent(){if(!me||!me.name||pendingApproval()){if(me)students=students.filter(x=>x.id!==me.id);return;}const mine={id:me.id||"me",name:me.name,dept:me.department||"",fac:me.faculty||"",level:me.level||"",badge:me.badge||"",badge_label:me.badge_label||"",badge_scope:me.badge_scope||"",location_status:me.location_status||null,location_updated_at:me.location_updated_at||null,posts:(students.find(x=>x.id===(me.id||"me"))||{}).posts||[]};
 const i=students.findIndex(x=>x.id===mine.id);if(i>=0)students[i]={...students[i],...mine,posts:students[i].posts&&students[i].posts.length?students[i].posts:mine.posts};else students.unshift(mine);}
 async function loadRealData(){syncMeStudent();
 if(!sb||!isApprovedMe()){students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];deptMsgs={};dmMsgs={};syncMeStudent();renderDataViews();return;}
-try{let r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,approved,created_at").order("created_at",{ascending:true});
+try{let r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,approved,location_status,location_updated_at,created_at").order("created_at",{ascending:true});
+if(r.error)r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,approved,created_at")
 if(r.error)r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,created_at").order("created_at",{ascending:true});
 if(r.error)r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,created_at").order("created_at",{ascending:true});
 const profs=r.data;
-if(Array.isArray(profs))students=profs.filter(x=>x.approved!==false).map(x=>({id:x.id,name:x.id_card_name,dept:x.department,fac:x.faculty,level:x.level,badge:x.badge||"",badge_label:x.badge_label||"",badge_scope:x.badge_scope||"",posts:[]}));}catch(e){}
+if(Array.isArray(profs))students=profs.filter(x=>x.approved!==false).map(x=>({id:x.id,name:x.id_card_name,dept:x.department,fac:x.faculty,level:x.level,badge:x.badge||"",badge_label:x.badge_label||"",badge_scope:x.badge_scope||"",location_status:x.location_status||null,location_updated_at:x.location_updated_at||null,posts:[]}));}catch(e){}
 syncMeStudent();
 try{const{data:posts}=await sb.from("posts").select("id,author_id,scope,department,body,created_at").order("created_at",{ascending:false}).limit(200);
 if(Array.isArray(posts)){const byId={};students.forEach(x=>byId[x.id]=x);
-feed=posts.filter(x=>x.scope==="school").map(x=>{const a=byId[x.author_id]||{};return{id:x.id,author_id:x.author_id,name:a.name||"Student",dept:a.dept||x.department||"",level:a.level||"",badge:a.badge||"",badge_label:a.badge_label||"",body:x.body,when:whenText(x.created_at)};});
+feed=posts.filter(x=>x.scope==="school").map(x=>{const a=byId[x.author_id]||{};return{id:x.id,author_id:x.author_id,name:a.name||"Student",dept:a.dept||x.department||"",level:a.level||"",badge:a.badge||"",badge_label:a.badge_label||"",location_status:a.location_status||null,location_updated_at:a.location_updated_at||null,body:x.body,when:whenText(x.created_at)};});
 anonPosts=posts.filter(x=>x.scope==="anonymous").map(x=>({id:x.id,body:x.body,when:whenText(x.created_at)}));
 students.forEach(st=>st.posts=posts.filter(x=>x.author_id===st.id&&x.scope!=="anonymous").map(x=>x.body));}}catch(e){}
 try{const{data:gs}=await sb.from("groups").select("id,name,description,created_by,created_at").order("created_at",{ascending:false});
@@ -367,7 +409,7 @@ async function refreshMyProfile(announce){if(!sb||!me||!me.id){if(pendingApprova
 try{const{data:prof,error}=await sb.from("profiles").select("*").eq("id",me.id).maybeSingle();
 if(error)throw error;
 if(!prof){me.approved=false;localStorage.setItem("fy_me",JSON.stringify(me));students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];renderAll();show("waiting");if(announce)toast("Still waiting for approval — FUTES students only.");return;}
-me={...me,email:prof.email||me.email,name:prof.id_card_name,matric_number:prof.matric_number||"",department:prof.department,faculty:prof.faculty,level:prof.level,badge:prof.badge||"",badge_label:prof.badge_label||"",badge_scope:prof.badge_scope||"",approved:("approved" in prof)?prof.approved===true:true,id_card_path:prof.id_card_path||"",id_verified:prof.id_verified===true,graduation_year:prof.graduation_year};
+me={...me,email:prof.email||me.email,name:prof.id_card_name,matric_number:prof.matric_number||"",department:prof.department,faculty:prof.faculty,level:prof.level,badge:prof.badge||"",badge_label:prof.badge_label||"",badge_scope:prof.badge_scope||"",approved:("approved" in prof)?prof.approved===true:true,id_card_path:prof.id_card_path||"",id_verified:prof.id_verified===true,location_status:prof.location_status||null,location_updated_at:prof.location_updated_at||null,graduation_year:prof.graduation_year};
 localStorage.setItem("fy_me",JSON.stringify(me));
 if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];renderAll();show("waiting");if(announce)toast("Still waiting for approval — FUTES students only.");}
 else{renderAll();show("home");loadRealData();if(announce)toast("✅ Approved — welcome to FUTES Yard 🎓");}}catch(e){if(pendingApproval())show("waiting");}}
@@ -377,19 +419,19 @@ $("nav").innerHTML=items.map(i=>'<button class="'+(i[0]===active?"on":"")+'" onc
 (me?'<button onclick="logout()">Log out</button>':'<button onclick="show(\'auth\')">Join / Log in</button>');
 $("who").innerHTML=(me?'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span> ":"")+'<button class="badge" style="cursor:pointer;font:inherit" onclick="show(\'wallet\')" title="Yard Coins wallet">🪙 '+fmtCoins(wallet.balance)+'</button>';}
 
-function postCard(p){return '<div class="card"><div class="row"><div class="avatar">'+esc((p.name||"S")[0])+'</div><div class="grow"><b>'+esc(p.name)+'</b>'+(p.badge?' <span class="badge orange">'+esc(badgeLabel(p.badge,p.badge_label))+'</span>':'')+' <span class="muted">'+esc(p.dept)+(p.level?' · '+esc(p.level)+'L':'')+' · '+esc(p.when)+'</span></div></div><p>'+esc(p.body)+'</p></div>';}
+function postCard(p){return '<div class="card"><div class="row"><div class="avatar">'+esc((p.name||"S")[0])+'</div><div class="grow"><b>'+esc(p.name)+'</b>'+(p.badge?' <span class="badge orange">'+esc(badgeLabel(p.badge,p.badge_label))+'</span>':'')+locBadge(p)+' <span class="muted">'+esc(p.dept)+(p.level?' · '+esc(p.level)+'L':'')+' · '+esc(p.when)+'</span></div></div><p>'+esc(p.body)+'</p></div>';}
 function renderHome(){
-$("view-home").innerHTML='<div class="card"><div class="sendrow"><input id="searchBox" placeholder="🔎 Search students or departments…  ( / )" oninput="searchAll(this.value)" onkeydown="if(event.keyCode===13){event.preventDefault();searchAll(this.value)}"><button class="btn ghost bell" onclick="notif=0;renderHome();toast(\'No new notifications\')">🔔'+(notif?'<b>'+notif+'</b>':'')+'</button><button class="btn ghost" onclick="toggleDark()" title="Dark mode (d)">🌙</button></div><div id="searchResults"></div></div>'+
+$("view-home").innerHTML='<div class="card"><div class="sendrow"><input id="searchBox" placeholder="🔎 Search students or departments…  ( / )" oninput="searchAll(this.value)" onkeydown="if(event.keyCode===13){event.preventDefault();searchAll(this.value)}"><button class="btn ghost bell" onclick="notif=0;renderHome();toast(\'No new notifications\')">🔔'+(notif?'<b>'+notif+'</b>':'')+'</button><button class="btn ghost" onclick="toggleDark()" title="Dark mode (d)">🌙</button></div><div id="searchResults"></div></div>'+locPickerHtml("Home")+studentsAroundHtml()+
 (debate?'<div class="card"><span class="badge orange">🔥 Trending debate</span> <b>'+esc(debate.topic)+'</b> <button class="btn ghost" onclick="show(\'arena\')">Vote</button></div>':'')+
 '<h2>Whole-school feed</h2><p class="muted">General messages every FUTES-IYIN student sees.</p>'+
 '<div class="card"><div class="sendrow"><input id="feedInput" placeholder="Drop a message for the whole school…" onkeydown="if(event.keyCode===13)postFeed()"><button class="btn orange" onclick="postFeed()">Post</button></div></div>'+
 '<div id="feedList">'+(feed.length?feed.map(postCard).join(""):'<div class="card"><p class="muted">No posts yet — be the first to drop a message for the whole school.</p></div>')+'</div>'+
-'<h2>Campus places</h2><div class="grid">'+PLACES.map(p=>'<div class="card place"><h3>'+p[0]+" "+esc(p[1])+'</h3><p class="muted">'+esc(p[2])+'</p></div>').join("")+'</div>'+
+
 '<h2>Faculties</h2><div class="grid">'+Object.keys(FACULTIES).map(f=>'<div class="card fac" onclick="openFaculty(\''+f.replace(/'/g,"\\'")+'\')"><h3>🎓 '+esc(f)+'</h3><p class="muted">'+FACULTIES[f].length+' departments — tap to enter</p></div>').join("")+'</div>';
 }
 let feedSig="";
 function postFeed(){const v=$("feedInput").value.trim();if(!v)return;if(!me){show("auth");return;}
-feed.unshift({author_id:me.id,name:me.name,dept:me.department,level:me.level,badge:me.badge||"",badge_label:me.badge_label||"",body:v,when:"now"});const _st=students.find(x=>x.id===me.id);if(_st)_st.posts.unshift(v);$("feedInput").value="";refreshFeed(true);
+feed.unshift({author_id:me.id,name:me.name,dept:me.department,level:me.level,badge:me.badge||"",badge_label:me.badge_label||"",location_status:me.location_status||null,location_updated_at:me.location_updated_at||null,body:v,when:"now"});const _st=students.find(x=>x.id===me.id);if(_st)_st.posts.unshift(v);$("feedInput").value="";refreshFeed(true);
 if(sb)sb.from("posts").insert({author_id:me.id,scope:"school",body:v});}
 function refreshFeed(force){const sig=feed.map(p=>p.name+p.body).join("|");if(!force&&sig===feedSig)return;feedSig=sig;const el=$("feedList");if(el)el.innerHTML=feed.length?feed.map(postCard).join(""):'<div class="card"><p class="muted">No posts yet — be the first to drop a message for the whole school.</p></div>';}
 function openFaculty(f){show("faculties");
@@ -414,8 +456,8 @@ function sendDept(){const v=$("deptInput").value.trim();if(!v)return;if(!me){sho
 (deptMsgs[curDept]=deptMsgs[curDept]||[]).push({from:me.name,sender_id:me.id,body:v,at:Date.now()});$("deptInput").value="";renderDeptChat();
 if(sb)sb.from("messages").insert({kind:"department",thread_key:curDept,sender_id:me.id,body:v});}
 function openProfile(id){const s=students.find(x=>x.id===id);if(!s)return;show("profile");
-$("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Back</button><div class="card"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:26px">'+esc(s.name[0])+'</div><div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+((me&&s.id===me.id)?' <button class="btn ghost" onclick="show(\'positions\')">🎖️ '+(s.badge?'My post':'Claim my post')+'</button>':'')+'</div></div>'+
-'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
+$("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Back</button><div class="card"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:26px">'+esc(s.name[0])+'</div><div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+locBadge(s)+(locFresh(s)?' <span class="muted">updated '+esc(locAgo(s.location_updated_at))+'</span>':'')+((me&&s.id===me.id)?' <button class="btn ghost" onclick="show(\'positions\')">🎖️ '+(s.badge?'My post':'Claim my post')+'</button>':'')+'</div></div>'+
++((me&&s.id===me.id)?locPickerHtml("Profile"):"")+'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
 '<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Coins to gift '+esc(s.name.split(" ")[0])+'"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Your balance: 🪙 '+fmtCoins(wallet.balance)+' coins</p>'+'<h3>Message</h3><div class="chat wa" id="dmChat"></div><div class="sendrow"><input id="dmInput" placeholder="Message '+esc(s.name.split(" ")[0])+'…" onkeydown="if(event.keyCode===13)sendDM(\''+s.id+'\')"><button class="btn orange" onclick="sendDM(\''+s.id+'\')">Send</button></div></div>';
 renderDM(id);loadDM(id);}
 function renderDM(id){const box=$("dmChat");if(!box)return;const msgs=dmMsgs[id]||[];
@@ -604,7 +646,7 @@ me=pending;me.badge="";me.badge_label="";me.badge_scope="";me.approved=false;me.
 async function login(){const email=$("lEmail").value.trim(),pass=$("lPass").value;
 if(sb){const {data,error}=await sb.auth.signInWithPassword({email,password:pass});if(error){toast(error.message);return;}
 const {data:prof}=await sb.from("profiles").select("*").eq("id",data.user.id).maybeSingle();
-me={id:data.user.id,email,name:prof?prof.id_card_name:email,matric_number:prof?(prof.matric_number||""):"",department:prof?prof.department:"",faculty:prof?prof.faculty:"",level:prof?prof.level:100,badge:prof?(prof.badge||""):"",badge_label:prof?(prof.badge_label||""):"",badge_scope:prof?(prof.badge_scope||""):"",approved:prof?(("approved" in prof)?prof.approved===true:true):false,id_card_path:prof?(prof.id_card_path||""):"",id_verified:prof?prof.id_verified===true:false,graduation_year:prof?prof.graduation_year:2030};}
+me={id:data.user.id,email,name:prof?prof.id_card_name:email,matric_number:prof?(prof.matric_number||""):"",department:prof?prof.department:"",faculty:prof?prof.faculty:"",level:prof?prof.level:100,badge:prof?(prof.badge||""):"",badge_label:prof?(prof.badge_label||""):"",badge_scope:prof?(prof.badge_scope||""):"",approved:prof?(("approved" in prof)?prof.approved===true:true):false,id_card_path:prof?(prof.id_card_path||""):"",id_verified:prof?prof.id_verified===true:false,location_status:prof?(prof.location_status||null):null,location_updated_at:prof?(prof.location_updated_at||null):null,graduation_year:prof?prof.graduation_year:2030};}
 else{toast("Backend not connected — please try again shortly.");return;}
 localStorage.setItem("fy_me",JSON.stringify(me));if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");return;}toast("Welcome back");renderAll();show("home");loadRealData();}
 async function logout(){if(sb)await sb.auth.signOut();if(typeof fyOwner!=="undefined")fyOwner=false;me=null;students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];deptMsgs={};dmMsgs={};myCheckin=null;localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
@@ -616,7 +658,7 @@ if(sb){sb.from("checkins").select("*").gt("expires_at",new Date().toISOString())
 sb.from("reports").select("*").then(({data})=>{if(data)$("adminReports").innerHTML=data.map(r=>'<p>'+esc(r.target)+': '+esc(r.reason)+'</p>').join("")||"None";});}}
 function renderAll(){if(pendingApproval()){renderWaiting();renderAuth();renderNav("waiting");return;}renderHome();renderGroups();renderAnon();renderArena();renderCheckin();renderWallet();renderAuth();renderAdmin();renderNav(curView||"home");}
 function searchAll(q){q=q.toLowerCase();const res=[];
-students.filter(s=>(s.name+" "+s.dept+" "+(s.badge_label||"")+" "+badgeLabel(s.badge,s.badge_label)).toLowerCase().includes(q)).forEach(s=>res.push('<div class="card" onclick="openProfile(\''+s.id+'\')"><b>'+esc(s.name)+'</b>'+(s.badge?' <span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+'<p class="muted">'+esc(s.dept)+' · '+s.level+'L</p></div>'));
+students.filter(s=>(s.name+" "+s.dept+" "+(s.badge_label||"")+" "+badgeLabel(s.badge,s.badge_label)+" "+(locFresh(s)?s.location_status:"")).toLowerCase().includes(q)).forEach(s=>res.push('<div class="card" onclick="openProfile(\''+s.id+'\')"><b>'+esc(s.name)+'</b>'+(s.badge?' <span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+locBadge(s)+'<p class="muted">'+esc(s.dept)+' · '+s.level+'L</p></div>'));
 Object.entries(FACULTIES).forEach(([f,ds])=>ds.filter(d=>d.toLowerCase().includes(q)).forEach(d=>res.push('<div class="card" onclick="openDept(\''+d+'\',\''+f+'\')"><b>'+esc(d)+'</b><p class="muted">'+esc(f)+'</p></div>')));
 $("searchResults").innerHTML=q?(res.join("")||'<div class="card muted">Nothing found. Try another name or department.</div>'):"";}
 document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;
