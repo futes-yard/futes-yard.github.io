@@ -56,6 +56,7 @@ body.dark input,body.dark select,body.dark textarea{background:#0f1d15;color:var
 <section id="view-anon" class="hidden"></section>
 <section id="view-arena" class="hidden"></section>
 <section id="view-checkin" class="hidden"></section>
+<section id="view-wallet" class="hidden"></section>
 <section id="view-auth" class="hidden"></section>
 <section id="view-admin" class="hidden"></section>
 </main>
@@ -88,12 +89,12 @@ let settlements=[{other:"Roommate",issue:"Generator fuel money wahala",status:"o
 let deptMsgs={};let dmMsgs={};let myCheckin=null;
 function gradYear(level,years){const now=new Date().getFullYear();return now+(years-Math.round(level/100));}
 function yearsLeft(){if(!me)return"";const y=me.graduation_year-new Date().getFullYear();return y>0?y+" year(s) remaining":"final year";}
-function show(view){["home","faculties","department","profile","groups","anon","arena","checkin","auth","admin"].forEach(v=>$("view-"+v).classList.toggle("hidden",v!==view));renderNav(view);window.scrollTo(0,0);}
-function renderNav(active){const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"],["checkin","📍 Check-in"]];
+let curView="home";function show(view){curView=view;["home","faculties","department","profile","groups","anon","arena","checkin","wallet","auth","admin"].forEach(v=>$("view-"+v).classList.toggle("hidden",v!==view));renderNav(view);window.scrollTo(0,0);}
+function renderNav(active){const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"],["checkin","📍 Check-in"],["wallet","🪙 Wallet"]];
 if(me&&cfg.adminEmail!=="TO_FILL"&&me.email===cfg.adminEmail)items.push(["admin","🛡️ Admin"]);
 $("nav").innerHTML=items.map(i=>'<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+"</button>").join("")+
 (me?'<button onclick="logout()">Log out</button>':'<button onclick="show(\'auth\')">Join / Log in</button>');
-$("who").innerHTML=me?'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span>":"";}
+$("who").innerHTML=(me?'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span> ":"")+'<button class="badge" style="cursor:pointer;font:inherit" onclick="show(\'wallet\')" title="Yard Coins wallet">🪙 '+fmtCoins(wallet.balance)+'</button>';}
 
 function postCard(p){return '<div class="card"><div class="row"><div class="avatar">'+esc(p.name[0])+'</div><div class="grow"><b>'+esc(p.name)+'</b> <span class="muted">'+esc(p.dept)+' · '+esc(p.level)+'L · '+esc(p.when)+'</span></div></div><p>'+esc(p.body)+'</p></div>';}
 function renderHome(){
@@ -127,7 +128,7 @@ if(sb)sb.from("messages").insert({kind:"department",thread_key:curDept,sender_id
 function openProfile(id){const s=students.find(x=>x.id===id);if(!s)return;show("profile");
 $("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Back</button><div class="card"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:26px">'+esc(s.name[0])+'</div><div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(s.badge.replace("_"," "))+'</span>':'')+'</div></div>'+
 '<h3 style="margin-top:14px">Posts</h3>'+s.posts.map(p=>'<p>• '+esc(p)+'</p>').join("")+
-'<h3>Message</h3><div class="chat" id="dmChat"></div><div class="sendrow"><input id="dmInput" placeholder="Message '+esc(s.name.split(" ")[0])+'…" onkeydown="if(event.keyCode===13)sendDM(\''+s.id+'\')"><button class="btn orange" onclick="sendDM(\''+s.id+'\')">Send</button></div></div>';
+'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" placeholder="Coins to gift '+esc(s.name.split(" ")[0])+'"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Your balance: 🪙 '+fmtCoins(wallet.balance)+' coins</p>'+'<h3>Message</h3><div class="chat" id="dmChat"></div><div class="sendrow"><input id="dmInput" placeholder="Message '+esc(s.name.split(" ")[0])+'…" onkeydown="if(event.keyCode===13)sendDM(\''+s.id+'\')"><button class="btn orange" onclick="sendDM(\''+s.id+'\')">Send</button></div></div>';
 renderDM(id);}
 function renderDM(id){const box=$("dmChat");if(!box)return;const msgs=dmMsgs[id]||[];
 box.innerHTML=msgs.length?msgs.map(m=>'<div class="bubble'+(me&&m.from===me.name?" mine":"")+'"><small>'+esc(m.from)+'</small>'+esc(m.body)+'</div>').join(""):'<p class="muted">Say hello.</p>';box.scrollTop=box.scrollHeight;}
@@ -162,6 +163,38 @@ let notif=3,likes={};
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2600);}
 function toggleDark(){document.body.classList.toggle("dark");localStorage.setItem("fy_dark",document.body.classList.contains("dark")?"1":"");}
 function toggleLike(i){likes[i]=!likes[i];refreshFeed(true);if(likes[i])toast("❤️ Liked");}
+
+// ---- Yard Coins wallet (demo: localStorage; backend tables in schema.sql) ----
+let wallet=JSON.parse(localStorage.getItem("fy_wallet")||"null");
+if(!wallet||typeof wallet.balance!=="number"){wallet={balance:2500,tx:[{label:"Welcome bonus",amount:2500,when:"start"}]};saveWallet();}
+let gifted=JSON.parse(localStorage.getItem("fy_gifted")||"{}");
+function saveWallet(){localStorage.setItem("fy_wallet",JSON.stringify(wallet));}
+function fmtCoins(n){return Number(n||0).toLocaleString("en-NG");}
+function addTx(label,amount){wallet.tx.unshift({label:label,amount:amount,when:new Date().toLocaleString()});saveWallet();renderNav(curView);}
+function buyPack(coins,naira){toast("💳 Payment coming soon — "+fmtCoins(coins)+" coins for ₦"+fmtCoins(naira)+" will open shortly.");}
+function giftCoins(id){const s=students.find(x=>x.id===id);if(!s)return;if(!me){show("auth");return;}
+const amt=Math.floor(+$("giftAmt").value);if(!amt||amt<=0){toast("Enter how many coins to gift");return;}
+if(amt>wallet.balance){toast("Not enough coins — your balance is 🪙 "+fmtCoins(wallet.balance));return;}
+wallet.balance-=amt;gifted[id]=(gifted[id]||0)+amt;localStorage.setItem("fy_gifted",JSON.stringify(gifted));
+addTx("Gift to "+s.name,-amt);toast("🪙 Gifted "+fmtCoins(amt)+" coins to "+s.name);openProfile(id);}
+function cashoutPreview(){const amt=Math.floor(+($("coCoins")||{}).value)||0;const el=$("coPayout");if(el)el.textContent=amt>0?"You would receive ₦"+fmtCoins(Math.floor(amt/1000*80))+" (1,000 coins = ₦80 on cash-out)":"";}
+function requestCashout(){if(!me){show("auth");return;}
+const amt=Math.floor(+$("coCoins").value),bank=$("coBank").value.trim(),num=$("coAcctNum").value.trim(),name=$("coAcctName").value.trim();
+if(!amt||amt<1000){toast("Minimum cash-out is 1,000 coins");return;}
+if(amt>wallet.balance){toast("Not enough coins — your balance is 🪙 "+fmtCoins(wallet.balance));return;}
+if(!bank||!num||!name){toast("Fill bank name, account number and account name");return;}
+wallet.balance-=amt;addTx("Cash-out request ("+bank+") — under review",-amt);
+if(sb)sb.from("cashout_requests").insert({user_id:me.id,coins:amt,bank_name:bank,account_number:num,account_name:name});
+toast("✅ Cash-out request sent — requests are reviewed by admin");renderWallet();}
+function renderWallet(){const packs=[[1000,100],[10000,1000],[100000,10000]];
+$("view-wallet").innerHTML='<h2>🪙 Yard Coins wallet</h2><p class="muted">Gift coins to friends, celebrate wins, cash out when you are ready.</p>'+
+'<div class="card" style="background:linear-gradient(135deg,var(--green2),var(--green));color:#fff"><p style="margin:0;opacity:.9">Your balance</p><h2 style="margin:4px 0;font-size:34px">🪙 '+fmtCoins(wallet.balance)+' coins</h2><p style="margin:0;opacity:.9">Cash-out value: ₦'+fmtCoins(Math.floor(wallet.balance/1000*80))+' · 1,000 coins = ₦80</p></div>'+
+'<h2>Buy coins</h2><div class="grid">'+packs.map(pk=>'<div class="card"><h3>🪙 '+fmtCoins(pk[0])+' coins</h3><p class="muted">₦'+fmtCoins(pk[1])+'</p><button class="btn orange" onclick="buyPack('+pk[0]+','+pk[1]+')">Buy — payment coming soon</button></div>').join("")+'</div>'+
+'<div class="card"><h3>💸 Cash out</h3><p class="muted">Rate: <b>1,000 coins = ₦80</b> on cash-out. Minimum 1,000 coins. Requests are reviewed by admin before payment.</p>'+
+'<input id="coCoins" type="number" min="1000" step="1000" placeholder="Coins to cash out (e.g. 10000)" oninput="cashoutPreview()"><p class="muted" id="coPayout"></p>'+
+'<input id="coBank" placeholder="Bank name"><input id="coAcctNum" inputmode="numeric" placeholder="Account number"><input id="coAcctName" placeholder="Account name">'+
+'<button class="btn" onclick="requestCashout()">Request cash-out</button><p class="muted">Requests reviewed by admin. Coins are held while your request is reviewed.</p></div>'+
+'<div class="card"><h3>Transaction history</h3>'+(wallet.tx.length?wallet.tx.map(t=>'<div class="row" style="margin:8px 0"><div class="grow"><b>'+esc(t.label)+'</b><br><span class="muted">'+esc(t.when)+'</span></div><b style="color:'+(t.amount>=0?"var(--green)":"#c2410c")+'">'+(t.amount>=0?"+":"−")+" "+fmtCoins(Math.abs(t.amount))+' 🪙</b></div>').join(""):'<p class="muted">No transactions yet.</p>')+'</div>';}
 function renderAuth(){$("view-auth").innerHTML='<h2>Join FUTES Yard</h2><p class="muted">Students only. Use your name exactly as it is on your school ID card. One person, one account. No lecturers, no staff.</p>'+
 '<div class="card"><h3>Create account</h3><input id="aName" placeholder="Full name exactly as on ID card"><input id="aEmail" type="email" placeholder="Email"><input id="aPass" type="password" placeholder="Password">'+
 '<label class="muted">Faculty</label><select id="aFac" onchange="fillDepts()">'+Object.keys(FACULTIES).map(f=>'<option>'+esc(f)+'</option>').join("")+'</select>'+
@@ -197,7 +230,7 @@ $("view-admin").innerHTML='<h2>🛡️ Admin</h2><div class="card"><h3>Private c
 '<div class="card"><h3>Verify badges</h3><p class="muted">Set course rep / SUG badges on student profiles from the backend.</p></div>';
 if(sb){sb.from("checkins").select("*").gt("expires_at",new Date().toISOString()).then(({data})=>{if(data)$("adminCheckins").innerHTML=data.map(c=>'<p>'+esc(c.status)+' · expires '+esc(c.expires_at)+'</p>').join("")||"None";});
 sb.from("reports").select("*").then(({data})=>{if(data)$("adminReports").innerHTML=data.map(r=>'<p>'+esc(r.target)+': '+esc(r.reason)+'</p>').join("")||"None";});}}
-function renderAll(){renderHome();renderGroups();renderAnon();renderArena();renderCheckin();renderAuth();renderAdmin();renderNav("home");}
+function renderAll(){renderHome();renderGroups();renderAnon();renderArena();renderCheckin();renderWallet();renderAuth();renderAdmin();renderNav("home");}
 function searchAll(q){q=q.toLowerCase();const res=[];
 students.filter(s=>(s.name+s.dept).toLowerCase().includes(q)).forEach(s=>res.push('<div class="card" onclick="openProfile(\''+s.id+'\')"><b>'+esc(s.name)+'</b><span class="dot"></span><p class="muted">'+esc(s.dept)+' · '+s.level+'L</p></div>'));
 Object.entries(FACULTIES).forEach(([f,ds])=>ds.filter(d=>d.toLowerCase().includes(q)).forEach(d=>res.push('<div class="card" onclick="openDept(\''+d+'\',\''+f+'\')"><b>'+esc(d)+'</b><p class="muted">'+esc(f)+'</p></div>')));
