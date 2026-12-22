@@ -1,5 +1,5 @@
 window.FY_CONFIG = {
-  supabaseUrl: "TO_FILL",
-  supabaseAnonKey: "TO_FILL",
-  adminEmail: "TO_FILL"
+  supabaseUrl: "https://cwuqylxydzbrofaoumgv.supabase.co",
+  supabaseAnonKey: "sb_publishable_jdwqB6XaLW5R7L3_HZJAgQ_xKPdhyxI",
+  adminEmail: ""
 };
