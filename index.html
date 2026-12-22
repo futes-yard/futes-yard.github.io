@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FUTES Yard — Students Only | FUTES-IYIN</title>
+<meta name="description" content="FUTES Yard: the students-only campus community of FUTES-IYIN.">
+<style>
+:root{--green:#0b6b3a;--green2:#084d29;--orange:#f07818;--bg:#f4f7f2;--card:#fff;--ink:#14231a;--mut:#5c6f63;--line:#dfe8dd}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,var(--green2),var(--green) 60%,#0e7d45);color:#fff;padding:18px 16px 14px;position:sticky;top:0;z-index:5}
+.brand{display:flex;gap:12px;align-items:center;max-width:980px;margin:auto}
+.crest{width:52px;height:52px;border-radius:50%;background:#fff;color:var(--green);display:grid;place-items:center;font-size:26px;border:3px solid var(--orange);flex:none}
+h1{margin:0;font-size:26px;letter-spacing:.3px}.motto{opacity:.92;font-size:13px}
+nav{max-width:980px;margin:12px auto 0;display:flex;gap:8px;flex-wrap:wrap}
+nav button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);padding:9px 14px;border-radius:999px;cursor:pointer;font:inherit}
+nav button.on{background:var(--orange);border-color:var(--orange);font-weight:700}
+main{max-width:980px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.place,.fac,.dept{cursor:pointer}.place:hover,.fac:hover,.dept:hover{border-color:var(--orange)}
+h2{margin:18px 0 4px}h3{margin:0 0 6px}.muted{color:var(--mut);font-size:14px}
+.badge{display:inline-block;background:#e7f4ec;color:var(--green2);border:1px solid #bfe0cd;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.badge.orange{background:#fff1e5;color:#9a4a05;border-color:#ffd9b8}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.row{display:flex;gap:10px;align-items:center}.grow{flex:1;min-width:0}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;margin:6px 0;background:#fff}
+.btn{background:var(--green);color:#fff;border:0;padding:12px 18px;border-radius:12px;cursor:pointer;font:inherit;font-weight:700}
+.btn.orange{background:var(--orange)}.btn.ghost{background:#fff;color:var(--green);border:1px solid var(--green)}
+.sendrow{display:flex;gap:8px}.sendrow input{flex:1}
+.chat{max-height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.bubble{background:#eef5ef;border-radius:14px;padding:9px 12px;max-width:85%}
+.bubble.mine{background:#ffe9d6;align-self:flex-end}.bubble small{display:block;color:var(--mut);font-size:12px}
+.bar{height:14px;background:#f3d9c2;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
+.hidden{display:none!important}.demo{background:#fff7e8;border:1px dashed var(--orange);padding:10px 14px;border-radius:12px}
+
+body.dark{--bg:#0d1712;--card:#16241b;--ink:#e8f2ea;--mut:#9db8a7;--line:#274233}
+body.dark input,body.dark select,body.dark textarea{background:#0f1d15;color:var(--ink)}
+.card{animation:rise .35s ease both}@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.btn,.place,.fac,.dept{transition:transform .15s,box-shadow .15s}.btn:hover,.place:hover,.fac:hover,.dept:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(11,107,58,.15)}
+.dot{width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block;margin-left:6px;box-shadow:0 0 0 3px #dcfce7}
+.skel{height:90px;border-radius:16px;background:linear-gradient(90deg,#e5eee6,#f7faf7,#e5eee6);background-size:200% 100%;animation:sh 1.2s infinite;margin:12px 0}@keyframes sh{to{background-position:-200% 0}}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--green2);color:#fff;padding:13px 20px;border-radius:999px;transition:.3s;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#toast.on{transform:translateX(-50%)}
+.like{background:none;border:0;cursor:pointer;font:inherit;color:var(--mut)}.like.liked{color:#e11d48;font-weight:700}
+.bell{position:relative}.bell b{position:absolute;top:-6px;right:-6px;background:var(--orange);color:#fff;border-radius:50%;font-size:11px;padding:2px 6px}
+@media(max-width:640px){h1{font-size:22px}main{padding:10px}.sendrow{flex-direction:row}}
+</style></head><body>
+<header><div class="brand"><div class="crest">⚙️</div><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
+<div class="grow"></div><div id="who"></div></div>
+<nav id="nav"></nav></header>
+<main><div id="toast"></div>
+<p id="demoNote" class="demo hidden">Preview mode — showing sample campus life. Real accounts switch on when the backend is connected.</p>
+<section id="view-home"></section>
+<section id="view-faculties" class="hidden"></section>
+<section id="view-department" class="hidden"></section>
+<section id="view-profile" class="hidden"></section>
+<section id="view-groups" class="hidden"></section>
+<section id="view-anon" class="hidden"></section>
+<section id="view-arena" class="hidden"></section>
+<section id="view-checkin" class="hidden"></section>
+<section id="view-auth" class="hidden"></section>
+<section id="view-admin" class="hidden"></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const FACULTIES={
+"Natural and Applied Sciences":["Biochemistry","Biology","Mathematics","Forensic Science","Geology","Chemistry","Microbiology","Physics","Statistics","Animal and Environmental Biology","Biotechnology","Science Laboratory Technology","Environmental Chemistry and Toxicology"],
+"Engineering and Technology":["Agricultural and Biosystems Engineering","Biomedical Engineering","Mining Engineering","Civil and Environmental Engineering","Computer Engineering","Electrical and Electronics Engineering","Mechanical Engineering","Mechatronics Engineering"],
+"Environmental Sciences, Design and Management":["Architecture","Building Technology","Estate Management","Environmental Science and Management","Industrial Design","Quantity Surveying","Surveying and Geoinformatics","Urban and Regional Planning","Forestry and Environmental Management"],
+"Computing":["Software Engineering","Computer Science","Cyber Security","Data Science","Information and Communication Technology","Artificial Intelligence"],
+"Basic Medical Sciences":["Human Anatomy","Human Physiology"]};
+const PLACES=[["🏛️","Admin Block","Official matters, records and enquiries"],["🏥","Clinic / Medical","Health centre — where students get treated"],["📚","Library","Read, research, borrow"],["💻","ICT Building","Computer labs and ICT services"],["🎤","500-Seater Auditorium","Big lectures and events"],["🛏️","Hostels","Student residence life"],["🛒","Market","Where things are sold — food, provisions, printing"],["🍛","Eateries","Food spots around campus"]];
+const cfg=window.FY_CONFIG||{};const DEMO=!cfg.supabaseUrl||cfg.supabaseUrl==="TO_FILL";
+let sb=null;if(!DEMO&&window.supabase)sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+const $=id=>document.getElementById(id);const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let me=JSON.parse(localStorage.getItem("fy_me")||"null");
+let students=[
+{id:"s1",name:"Adaeze Okafor",dept:"Mining Engineering",fac:"Engineering and Technology",level:200,badge:"course_rep",posts:["Mining 200L, tutorial moved to ICT Building by 4pm."]},
+{id:"s2",name:"Tunde Bello",dept:"Computer Science",fac:"Computing",level:200,badge:"",posts:["Who has the past questions for CSC 201?"]},
+{id:"s3",name:"Funmi Adeyemi",dept:"Architecture",fac:"Environmental Sciences, Design and Management",level:100,badge:"",posts:["Studio project loading…"]},
+{id:"s4",name:"Ibrahim Musa",dept:"Biochemistry",fac:"Natural and Applied Sciences",level:200,badge:"",posts:["Lab report due Friday, don't forget."]}];
+let feed=[
+{name:"Adaeze Okafor",dept:"Mining Engineering",level:200,body:"Holiday check: who is still in Iyin-Ekiti and who has travelled home?",when:"2h"},
+{name:"Tunde Bello",dept:"Computer Science",level:200,body:"FUTES Yard is live. Pioneer set, we move!",when:"5h"}];
+let anonPosts=[{body:"Anonymous: the library AC is the real MVP of this school.",when:"1h"}];
+let groups=[{id:"g1",name:"Pioneer Set '29",desc:"First set ever — history makers",members:["s1","s2"],msgs:[{from:"Adaeze Okafor",body:"We are the first set. Nobody can take that from us."}]}];
+let debate={topic:"Holiday classes: helpful or wicked?",a:"Helpful — finish syllabus early",b:"Wicked — holiday is for rest",va:14,vb:21,voted:null};
+let settlements=[{other:"Roommate",issue:"Generator fuel money wahala",status:"open"}];
+let deptMsgs={};let dmMsgs={};let myCheckin=null;
+function gradYear(level,years){const now=new Date().getFullYear();return now+(years-Math.round(level/100));}
+function yearsLeft(){if(!me)return"";const y=me.graduation_year-new Date().getFullYear();return y>0?y+" year(s) remaining":"final year";}
+function show(view){["home","faculties","department","profile","groups","anon","arena","checkin","auth","admin"].forEach(v=>$("view-"+v).classList.toggle("hidden",v!==view));renderNav(view);window.scrollTo(0,0);}
+function renderNav(active){const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"],["checkin","📍 Check-in"]];
+if(me&&cfg.adminEmail!=="TO_FILL"&&me.email===cfg.adminEmail)items.push(["admin","🛡️ Admin"]);
+$("nav").innerHTML=items.map(i=>'<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+"</button>").join("")+
+(me?'<button onclick="logout()">Log out</button>':'<button onclick="show(\'auth\')">Join / Log in</button>');
+$("who").innerHTML=me?'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span>":"";}
+
+function postCard(p){return '<div class="card"><div class="row"><div class="avatar">'+esc(p.name[0])+'</div><div class="grow"><b>'+esc(p.name)+'</b> <span class="muted">'+esc(p.dept)+' · '+esc(p.level)+'L · '+esc(p.when)+'</span></div></div><p>'+esc(p.body)+'</p></div>';}
+function renderHome(){
+$("view-home").innerHTML='<h2>Whole-school feed</h2><p class="muted">General messages every FUTES-IYIN student sees.</p>'+
+'<div class="card"><div class="sendrow"><input id="feedInput" placeholder="Drop a message for the whole school…" onkeydown="if(event.keyCode===13)postFeed()"><button class="btn orange" onclick="postFeed()">Post</button></div></div>'+
+'<div id="feedList">'+feed.map(postCard).join("")+'</div>'+
+'<h2>Campus places</h2><div class="grid">'+PLACES.map(p=>'<div class="card place"><h3>'+p[0]+" "+esc(p[1])+'</h3><p class="muted">'+esc(p[2])+'</p></div>').join("")+'</div>'+
+'<h2>Faculties</h2><div class="grid">'+Object.keys(FACULTIES).map(f=>'<div class="card fac" onclick="openFaculty(\''+f.replace(/'/g,"\\'")+'\')"><h3>🎓 '+esc(f)+'</h3><p class="muted">'+FACULTIES[f].length+' departments — tap to enter</p></div>').join("")+'</div>';
+}
+let feedSig="";
+function postFeed(){const v=$("feedInput").value.trim();if(!v)return;if(!me){show("auth");return;}
+feed.unshift({name:me.name,dept:me.department,level:me.level,body:v,when:"now"});$("feedInput").value="";refreshFeed(true);
+if(sb)sb.from("posts").insert({author_id:me.id,scope:"school",body:v});}
+function refreshFeed(force){const sig=feed.map(p=>p.name+p.body).join("|");if(!force&&sig===feedSig)return;feedSig=sig;const el=$("feedList");if(el)el.innerHTML=feed.map(postCard).join("");}
+function openFaculty(f){show("faculties");
+$("view-faculties").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Home</button><h2>'+esc(f)+'</h2><p class="muted">Tap your department to meet everybody there.</p><div class="grid">'+
+FACULTIES[f].map(d=>'<div class="card dept" onclick="openDept(\''+d.replace(/'/g,"\\'")+'\',\''+f.replace(/'/g,"\\'")+'\')"><h3>'+esc(d)+'</h3><p class="muted">'+students.filter(s=>s.dept===d).length+' students here</p></div>').join("")+'</div>';}
+let curDept="";
+function openDept(d,f){curDept=d;show("department");const members=students.filter(s=>s.dept===d);
+const rep=members.find(s=>s.badge==="course_rep");
+$("view-department").innerHTML='<button class="btn ghost" onclick="openFaculty(\''+f.replace(/'/g,"\\'")+'\')">← '+esc(f)+'</button><h2>'+esc(d)+'</h2>'+
+(rep?'<div class="card"><span class="badge orange">📌 Course Rep</span> <b>'+esc(rep.name)+'</b> <span class="muted">'+rep.level+'L</span></div>':'')+
+'<div class="card"><h3>Everybody here</h3>'+(members.length?members.map(s=>'<div class="row" style="margin:8px 0"><div class="avatar">'+esc(s.name[0])+'</div><div class="grow"><b>'+esc(s.name)+'</b> <span class="muted">'+s.level+'L</span>'+(s.badge?' <span class="badge">'+esc(s.badge.replace("_"," "))+'</span>':'')+'</div><button class="btn ghost" onclick="openProfile(\''+s.id+'\')">View</button></div>').join(""):'<p class="muted">No students yet — be the first to join this department.</p>')+'</div>'+
+'<div class="card"><h3>Department chat</h3><div class="chat" id="deptChat"></div><div class="sendrow"><input id="deptInput" placeholder="Message your department…" onkeydown="if(event.keyCode===13)sendDept()"><button class="btn" onclick="sendDept()">Send</button></div></div>';
+renderDeptChat();}
+function renderDeptChat(){const box=$("deptChat");if(!box)return;const msgs=deptMsgs[curDept]||[{from:"Adaeze Okafor",body:"Welcome to the department room!"}];
+box.innerHTML=msgs.map(m=>'<div class="bubble'+(me&&m.from===me.name?" mine":"")+'"><small>'+esc(m.from)+'</small>'+esc(m.body)+'</div>').join("");box.scrollTop=box.scrollHeight;}
+function sendDept(){const v=$("deptInput").value.trim();if(!v)return;if(!me){show("auth");return;}
+(deptMsgs[curDept]=deptMsgs[curDept]||[]).push({from:me.name,body:v});$("deptInput").value="";renderDeptChat();
+if(sb)sb.from("messages").insert({kind:"department",thread_key:curDept,sender_id:me.id,body:v});}
+function openProfile(id){const s=students.find(x=>x.id===id);if(!s)return;show("profile");
+$("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Back</button><div class="card"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:26px">'+esc(s.name[0])+'</div><div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(s.badge.replace("_"," "))+'</span>':'')+'</div></div>'+
+'<h3 style="margin-top:14px">Posts</h3>'+s.posts.map(p=>'<p>• '+esc(p)+'</p>').join("")+
+'<h3>Message</h3><div class="chat" id="dmChat"></div><div class="sendrow"><input id="dmInput" placeholder="Message '+esc(s.name.split(" ")[0])+'…" onkeydown="if(event.keyCode===13)sendDM(\''+s.id+'\')"><button class="btn orange" onclick="sendDM(\''+s.id+'\')">Send</button></div></div>';
+renderDM(id);}
+function renderDM(id){const box=$("dmChat");if(!box)return;const msgs=dmMsgs[id]||[];
+box.innerHTML=msgs.length?msgs.map(m=>'<div class="bubble'+(me&&m.from===me.name?" mine":"")+'"><small>'+esc(m.from)+'</small>'+esc(m.body)+'</div>').join(""):'<p class="muted">Say hello.</p>';box.scrollTop=box.scrollHeight;}
+function sendDM(id){const v=$("dmInput").value.trim();if(!v)return;if(!me){show("auth");return;}
+(dmMsgs[id]=dmMsgs[id]||[]).push({from:me.name,body:v});$("dmInput").value="";renderDM(id);}
+function renderGroups(){$("view-groups").innerHTML='<h2>Groups</h2><div class="card"><h3>Create a group</h3><input id="gName" placeholder="Group name"><input id="gDesc" placeholder="What is it about?"><button class="btn" onclick="createGroup()">Create group</button></div>'+
+groups.map(g=>'<div class="card"><h3>👥 '+esc(g.name)+'</h3><p class="muted">'+esc(g.desc)+' · '+g.members.length+' members</p><div class="chat">'+g.msgs.map(m=>'<div class="bubble"><small>'+esc(m.from)+'</small>'+esc(m.body)+'</div>').join("")+'</div><div class="sendrow"><input id="gi-'+g.id+'" placeholder="Message group…" onkeydown="if(event.keyCode===13)sendGroup(\''+g.id+'\')"><button class="btn ghost" onclick="joinGroup(\''+g.id+'\')">Join</button><button class="btn" onclick="sendGroup(\''+g.id+'\')">Send</button></div></div>').join("");}
+function createGroup(){const n=$("gName").value.trim();if(!n)return;if(!me){show("auth");return;}
+groups.unshift({id:"g"+Date.now(),name:n,desc:$("gDesc").value,members:[me.id||"me"],msgs:[]});renderGroups();}
+function joinGroup(id){if(!me){show("auth");return;}const g=groups.find(x=>x.id===id);if(g&&!g.members.includes(me.id||"me"))g.members.push(me.id||"me");renderGroups();}
+function sendGroup(id){const el=$("gi-"+id);const v=el.value.trim();if(!v)return;if(!me){show("auth");return;}
+groups.find(x=>x.id===id).msgs.push({from:me.name,body:v});renderGroups();}
+function renderAnon(){$("view-anon").innerHTML='<h2>🎭 Anonymous corner</h2><p class="muted">Your name is hidden from students. Keep it clean — abuse can be reported.</p><div class="card"><div class="sendrow"><input id="anonInput" placeholder="Drop an anonymous message…" onkeydown="if(event.keyCode===13)postAnon()"><button class="btn orange" onclick="postAnon()">Post</button></div></div>'+
+anonPosts.map(p=>'<div class="card"><span class="badge">Anonymous</span><p>'+esc(p.body)+'</p><p class="muted">'+esc(p.when)+'</p></div>').join("");}
+function postAnon(){const v=$("anonInput").value.trim();if(!v)return;if(!me){show("auth");return;}
+anonPosts.unshift({body:v,when:"now"});renderAnon();if(sb)sb.from("posts").insert({author_id:me.id,scope:"anonymous",body:v});}
+function renderArena(){const t=debate.va+debate.vb;const pa=Math.round(debate.va/t*100);
+$("view-arena").innerHTML='<h2>⚔️ Debate arena</h2><div class="card"><h3>'+esc(debate.topic)+'</h3><div class="bar"><i style="width:'+pa+'%"></i></div><p><b>'+pa+'%</b> '+esc(debate.a)+'<br><b>'+(100-pa)+'%</b> '+esc(debate.b)+'</p><div class="sendrow"><button class="btn" onclick="vote(\'a\')">Vote A</button><button class="btn orange" onclick="vote(\'b\')">Vote B</button></div>'+(debate.voted?'<p class="muted">Vote counted.</p>':'')+'</div>'+
+'<h2>🕊️ Settlement room</h2><p class="muted">Fight don finish? Request mediation and settle it like family.</p><div class="card"><input id="setOther" placeholder="Who is the other person?"><textarea id="setIssue" placeholder="What happened?"></textarea><button class="btn" onclick="requestSettlement()">Request settlement</button></div>'+
+settlements.map(s=>'<div class="card"><b>'+esc(s.other)+'</b> — '+esc(s.issue)+' <span class="badge">'+esc(s.status)+'</span></div>').join("");}
+function vote(side){if(debate.voted===side)return;if(debate.voted)debate["v"+debate.voted]--;debate["v"+side]++;debate.voted=side;renderArena();}
+function requestSettlement(){const o=$("setOther").value.trim(),i=$("setIssue").value.trim();if(!o||!i)return;if(!me){show("auth");return;}
+settlements.unshift({other:o,issue:i,status:"open"});renderArena();}
+function renderCheckin(){$("view-checkin").innerHTML='<h2>📍 Private check-in</h2><p class="muted">Only you and the site admin can see this, and only after an incident. It expires by itself. Students never see it.</p><div class="card">'+
+["In Lagos","On campus: Library","On campus: Hostel","On campus: Clinic / Medical","Visiting a friend","Arrived"].map(s=>'<button class="btn ghost" style="margin:4px" onclick="setCheckin(\''+s+'\')">'+s+'</button>').join("")+
+(myCheckin?'<p>Current: <b>'+esc(myCheckin.status)+'</b> · expires '+esc(myCheckin.expires)+'</p>':'<p class="muted">No active check-in.</p>')+'</div>';}
+function setCheckin(s){if(!me){show("auth");return;}const exp=new Date(Date.now()+6*3600*1000);
+myCheckin={status:s,expires:exp.toLocaleString()};renderCheckin();
+if(sb)sb.from("checkins").insert({user_id:me.id,status:s,expires_at:exp.toISOString()});}
+
+let notif=3,likes={};
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2600);}
+function toggleDark(){document.body.classList.toggle("dark");localStorage.setItem("fy_dark",document.body.classList.contains("dark")?"1":"");}
+function toggleLike(i){likes[i]=!likes[i];refreshFeed(true);if(likes[i])toast("❤️ Liked");}
+function renderAuth(){$("view-auth").innerHTML='<h2>Join FUTES Yard</h2><p class="muted">Students only. Use your name exactly as it is on your school ID card. One person, one account. No lecturers, no staff.</p>'+
+'<div class="card"><h3>Create account</h3><input id="aName" placeholder="Full name exactly as on ID card"><input id="aEmail" type="email" placeholder="Email"><input id="aPass" type="password" placeholder="Password">'+
+'<label class="muted">Faculty</label><select id="aFac" onchange="fillDepts()">'+Object.keys(FACULTIES).map(f=>'<option>'+esc(f)+'</option>').join("")+'</select>'+
+'<label class="muted">Department</label><select id="aDept"></select>'+
+'<div class="sendrow"><select id="aLevel">'+[100,200,300,400,500].map(l=>'<option>'+l+'</option>').join("")+'</select><select id="aYears">'+[3,4,5,6].map(y=>'<option value="'+y+'"'+(y===5?" selected":"")+'>'+y+'-year course</option>').join("")+'</select><select id="aEntry"><option>UTME</option><option>Direct Entry</option></select></div>'+
+'<p class="muted" id="gradNote"></p><button class="btn orange" onclick="signup()">Create account</button>'+
+'<div id="verifyBox" class="hidden"><p>Enter the 6-digit code sent to your email:</p><div class="sendrow"><input id="aCode" maxlength="6" inputmode="numeric" placeholder="123456"><button class="btn" onclick="verifyCode()">Verify</button></div></div></div>'+
+'<div class="card"><h3>Log in</h3><input id="lEmail" type="email" placeholder="Email"><input id="lPass" type="password" placeholder="Password"><button class="btn" onclick="login()">Log in</button></div>';
+fillDepts();updateGrad();}
+function fillDepts(){const f=$("aFac").value;$("aDept").innerHTML=FACULTIES[f].map(d=>'<option>'+esc(d)+'</option>').join("");}
+function updateGrad(){const g=gradYear(+$("aLevel").value,+$("aYears").value);$("gradNote").textContent="Graduation year: "+g+" — account ends after graduation.";}
+document.addEventListener("change",e=>{if(["aLevel","aYears"].includes(e.target.id))updateGrad();});
+let pending=null;
+async function signup(){const name=$("aName").value.trim(),email=$("aEmail").value.trim(),pass=$("aPass").value;
+if(!name||!email||!pass){toast("Fill name, email and password");return;}
+pending={name,email,faculty:$("aFac").value,department:$("aDept").value,level:+$("aLevel").value,course_years:+$("aYears").value,entry_type:$("aEntry").value,graduation_year:gradYear(+$("aLevel").value,+$("aYears").value)};
+if(sb){const {data,error}=await sb.auth.signUp({email,password:pass});if(error){toast(error.message);return;}pending.id=data.user&&data.user.id;}
+$("verifyBox").classList.remove("hidden");toast(DEMO?"Demo: enter any 6 digits":"Code sent to your email");}
+async function verifyCode(){const code=$("aCode").value.trim();if(!/^\d{6}$/.test(code)){toast("Enter the 6-digit code");return;}
+if(sb){const {data,error}=await sb.auth.verifyOtp({email:pending.email,token:code,type:"signup"});if(error){toast(error.message);return;}
+pending.id=data.user.id;await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year});}
+me=pending;localStorage.setItem("fy_me",JSON.stringify(me));toast("Welcome to FUTES Yard 🎓");renderAll();show("home");}
+async function login(){const email=$("lEmail").value.trim(),pass=$("lPass").value;
+if(sb){const {data,error}=await sb.auth.signInWithPassword({email,password:pass});if(error){toast(error.message);return;}
+const {data:prof}=await sb.from("profiles").select("*").eq("id",data.user.id).single();
+me={id:data.user.id,email,name:prof?prof.id_card_name:email,department:prof?prof.department:"",faculty:prof?prof.faculty:"",level:prof?prof.level:100,graduation_year:prof?prof.graduation_year:2030};}
+else me={name:email.split("@")[0],email,department:"Mining Engineering",faculty:"Engineering and Technology",level:200,graduation_year:gradYear(200,5)};
+localStorage.setItem("fy_me",JSON.stringify(me));toast("Welcome back");renderAll();show("home");}
+async function logout(){if(sb)await sb.auth.signOut();me=null;localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
+function renderAdmin(){if(!me||me.email!==cfg.adminEmail){$("view-admin").innerHTML='<div class="card">Admin only.</div>';return;}
+$("view-admin").innerHTML='<h2>🛡️ Admin</h2><div class="card"><h3>Private check-ins</h3><p class="muted">Loaded from backend; only this account can read them.</p><div id="adminCheckins">—</div></div>'+
+'<div class="card"><h3>Reports</h3><div id="adminReports">—</div></div>'+
+'<div class="card"><h3>Verify badges</h3><p class="muted">Set course rep / SUG badges on student profiles from the backend.</p></div>';
+if(sb){sb.from("checkins").select("*").gt("expires_at",new Date().toISOString()).then(({data})=>{if(data)$("adminCheckins").innerHTML=data.map(c=>'<p>'+esc(c.status)+' · expires '+esc(c.expires_at)+'</p>').join("")||"None";});
+sb.from("reports").select("*").then(({data})=>{if(data)$("adminReports").innerHTML=data.map(r=>'<p>'+esc(r.target)+': '+esc(r.reason)+'</p>').join("")||"None";});}}
+function renderAll(){renderHome();renderGroups();renderAnon();renderArena();renderCheckin();renderAuth();renderAdmin();renderNav("home");}
+function searchAll(q){q=q.toLowerCase();const res=[];
+students.filter(s=>(s.name+s.dept).toLowerCase().includes(q)).forEach(s=>res.push('<div class="card" onclick="openProfile(\''+s.id+'\')"><b>'+esc(s.name)+'</b><span class="dot"></span><p class="muted">'+esc(s.dept)+' · '+s.level+'L</p></div>'));
+Object.entries(FACULTIES).forEach(([f,ds])=>ds.filter(d=>d.toLowerCase().includes(q)).forEach(d=>res.push('<div class="card" onclick="openDept(\''+d+'\',\''+f+'\')"><b>'+esc(d)+'</b><p class="muted">'+esc(f)+'</p></div>')));
+$("searchResults").innerHTML=q?(res.join("")||'<div class="card muted">Nothing found. Try another name or department.</div>'):"";}
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;
+if(e.key==="/"){e.preventDefault();const s=$("searchBox");if(s)s.focus();}
+if(e.key==="d")toggleDark();if(e.key==="h")show("home");if(e.key==="f")show("faculties");});
+// PWA feel: inline manifest + theme
+(function(){const m={name:"FUTES Yard",short_name:"FUTES Yard",display:"standalone",background_color:"#084d29",theme_color:"#0b6b3a",start_url:".",icons:[]};
+const l=document.createElement("link");l.rel="manifest";l.href="data:application/manifest+json,"+encodeURIComponent(JSON.stringify(m));document.head.appendChild(l);
+const t=document.createElement("meta");t.name="theme-color";t.content="#0b6b3a";document.head.appendChild(t);})();
+if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
+if(DEMO)$("demoNote").classList.remove("hidden");
+$("view-home").innerHTML='<div class="skel"></div><div class="skel"></div>';
+setTimeout(()=>{renderAll();show("home");
+const h=$("view-home");h.insertAdjacentHTML("afterbegin",'<div class="card"><div class="sendrow"><input id="searchBox" placeholder="🔎 Search students or departments…  ( / )" oninput="searchAll(this.value)"><button class="btn ghost bell" onclick="notif=0;renderNav(\'home\');toast(\'No new notifications\')">🔔<b>'+notif+'</b></button><button class="btn ghost" onclick="toggleDark()" title="Dark mode (d)">🌙</button></div><div id="searchResults"></div></div><div class="card"><span class="badge orange">🔥 Trending debate</span> <b>'+esc(debate.topic)+'</b> <button class="btn ghost" onclick="show(\'arena\')">Vote</button></div>');
+},450);
+setInterval(()=>{refreshFeed(false);if(curDept&&!$("view-department").classList.contains("hidden"))renderDeptChat();},4000);
+if(sb){try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>refreshFeed(true)).subscribe();}catch(e){}}
+</script>
+</body></html>
