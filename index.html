@@ -29,7 +29,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);borde
 .bubble{background:#eef5ef;border-radius:14px;padding:9px 12px;max-width:85%}
 .bubble.mine{background:#ffe9d6;align-self:flex-end}.bubble small{display:block;color:var(--mut);font-size:12px}
 .bar{height:14px;background:#f3d9c2;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
-.hidden{display:none!important}.demo{background:#fff7e8;border:1px dashed var(--orange);padding:10px 14px;border-radius:12px}
+.hidden{display:none!important}
 
 body.dark{--bg:#0d1712;--card:#16241b;--ink:#e8f2ea;--mut:#9db8a7;--line:#274233}
 body.dark input,body.dark select,body.dark textarea{background:#0f1d15;color:var(--ink)}
@@ -122,7 +122,6 @@ nav button{padding:11px 15px}
  .bubble{font-size:14px;padding:7px 10px;border-radius:12px}
  .bubble small{font-size:11px}
  .bar{height:10px}
- .demo{padding:8px 10px;font-size:13px}
  .skel{height:64px;margin:8px 0;border-radius:12px}
  #toast{font-size:14px;padding:10px 16px;bottom:14px}
  #view-wallet .card h2{font-size:24px!important}
@@ -134,16 +133,42 @@ nav button{padding:11px 15px}
  .fyBox{padding:16px;border-radius:14px}
  .fyBox input{padding:9px 11px}
 }
+
+/* WhatsApp-style department/group chat */
+.waCard{padding:0;overflow:hidden}
+.waHead{background:var(--green2);color:#fff;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.waHead .avatar{background:rgba(255,255,255,.18);border:2px solid var(--orange)}
+.waHead b{font-size:16px}.waHead .muted{color:rgba(255,255,255,.85);font-size:12.5px}
+.waMembers{padding:8px 12px;border-bottom:1px solid var(--line);max-height:180px;overflow:auto}
+.chat.wa{background:#ece5dd;padding:10px;max-height:430px;gap:5px}
+body.dark .chat.wa{background:#0b141a}
+.chat.wa .bubble{background:#fff;align-self:flex-start;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.13);padding:6px 9px 5px;max-width:82%}
+.chat.wa .bubble.mine{background:#d9fdd3;align-self:flex-end}
+body.dark .chat.wa .bubble{background:#1f2c34}
+body.dark .chat.wa .bubble.mine{background:#005c4b}
+.bubble .bname{display:block;font-size:12px;font-weight:700;color:var(--green)}
+.bubble .btime{display:block;text-align:right;font-size:10.5px;color:var(--mut);margin-top:2px}
+.waSend{position:sticky;bottom:0;background:var(--card);padding:8px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.waSend input{flex:1;min-width:0;border-radius:999px;margin:0}
+.waSend .btn{border-radius:999px;flex:none}
+.pickRow{display:flex;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.pickRow .tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-weight:800;color:#fff}
+.pickRow.sel .tick{background:var(--green);border-color:var(--green)}
+.chipSel{display:inline-flex;gap:6px;align-items:center;background:#e7f4ec;color:var(--green2);border:1px solid #bfe0cd;padding:4px 6px 4px 10px;border-radius:999px;font-size:13px;font-weight:700;margin:3px 3px 0 0}
+.chipSel button{border:0;background:var(--green);color:#fff;border-radius:50%;width:20px;height:20px;min-height:20px;cursor:pointer;line-height:1;padding:0}
+.filterBtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.filterBtns .btn{padding:7px 12px;min-height:36px;font-size:13px}
+@media(max-width:640px){.chat.wa{max-height:380px}.waHead b{font-size:15px}.chat.wa .bubble{max-width:88%}}
 </style></head><body>
 <header><div class="brand" id="fyBrand"><div class="crest">⚙️</div><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
 <div class="grow"></div><div id="who"></div></div>
 <nav id="nav"></nav></header>
 <main><div id="toast"></div>
-<p id="demoNote" class="demo hidden">Preview mode — showing sample campus life. Real accounts switch on when the backend is connected.</p>
 <section id="view-home"></section>
 <section id="view-faculties" class="hidden"></section>
 <section id="view-department" class="hidden"></section>
 <section id="view-profile" class="hidden"></section>
+<section id="view-positions" class="hidden"></section>
 <section id="view-groups" class="hidden"></section>
 <section id="view-anon" class="hidden"></section>
 <section id="view-arena" class="hidden"></section>
@@ -162,88 +187,241 @@ const FACULTIES={
 "Computing":["Software Engineering","Computer Science","Cyber Security","Data Science","Information and Communication Technology","Artificial Intelligence"],
 "Basic Medical Sciences":["Human Anatomy","Human Physiology"]};
 const PLACES=[["🏛️","Admin Block","Official matters, records and enquiries"],["🏥","Clinic / Medical","Health centre — where students get treated"],["📚","Library","Read, research, borrow"],["💻","ICT Building","Computer labs and ICT services"],["🎤","500-Seater Auditorium","Big lectures and events"],["🛏️","Hostels","Student residence life"],["🛒","Market","Where things are sold — food, provisions, printing"],["🍛","Eateries","Food spots around campus"]];
-const cfg=window.FY_CONFIG||{};const DEMO=!cfg.supabaseUrl||cfg.supabaseUrl==="TO_FILL";
-let sb=null;if(!DEMO&&window.supabase)sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+const cfg=window.FY_CONFIG||{};const NO_BACKEND=!cfg.supabaseUrl||cfg.supabaseUrl==="TO_FILL";
+let sb=null;if(!NO_BACKEND&&window.supabase)sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
 const $=id=>document.getElementById(id);const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let me=JSON.parse(localStorage.getItem("fy_me")||"null");
-let students=[
-{id:"s1",name:"Adaeze Okafor",dept:"Mining Engineering",fac:"Engineering and Technology",level:200,badge:"course_rep",posts:["Mining 200L, tutorial moved to ICT Building by 4pm."]},
-{id:"s2",name:"Tunde Bello",dept:"Computer Science",fac:"Computing",level:200,badge:"",posts:["Who has the past questions for CSC 201?"]},
-{id:"s3",name:"Funmi Adeyemi",dept:"Architecture",fac:"Environmental Sciences, Design and Management",level:100,badge:"",posts:["Studio project loading…"]},
-{id:"s4",name:"Ibrahim Musa",dept:"Biochemistry",fac:"Natural and Applied Sciences",level:200,badge:"",posts:["Lab report due Friday, don't forget."]}];
-let feed=[
-{name:"Adaeze Okafor",dept:"Mining Engineering",level:200,body:"Holiday check: who is still in Iyin-Ekiti and who has travelled home?",when:"2h"},
-{name:"Tunde Bello",dept:"Computer Science",level:200,body:"FUTES Yard is live. Pioneer set, we move!",when:"5h"}];
-let anonPosts=[{body:"Anonymous: the library AC is the real MVP of this school.",when:"1h"}];
-let groups=[{id:"g1",name:"Pioneer Set '29",desc:"First set ever — history makers",members:["s1","s2"],msgs:[{from:"Adaeze Okafor",body:"We are the first set. Nobody can take that from us."}]}];
-let debate={topic:"Holiday classes: helpful or wicked?",a:"Helpful — finish syllabus early",b:"Wicked — holiday is for rest",va:14,vb:21,voted:null};
-let settlements=[{other:"Roommate",issue:"Generator fuel money wahala",status:"open"}];
+let students=[];
+let feed=[];
+let anonPosts=[];
+let groups=[];
+let debate=null;
+let settlements=[];
 let deptMsgs={};let dmMsgs={};let myCheckin=null;
+const POSITIONS=[
+["course_rep","📌","Course Rep","class"],["asst_course_rep","🤝","Assistant Course Rep","class"],
+["class_president","👑","Class President","class"],["vice_president","⭐","Vice President","class"],
+["governor","🏛️","Governor","class"],["pro","📣","PRO","class"],
+["secretary","📝","Secretary","class"],["treasurer","💰","Treasurer","class"],
+["sug_president","🎓","SUG President","sug"],["sug_vice_president","🌟","SUG Vice President","sug"],
+["sug_pro","📢","SUG PRO","sug"],["mediator","🕊️","Mediator","class"]];
+function positionOf(b){return POSITIONS.find(x=>x[0]===b)||null;}
+function badgeLabel(b,label){if(b==="custom")return "🎖️ "+(label||"Custom post");const x=positionOf(b);if(x)return x[1]+" "+x[2];return b==="sug_executive"?"🎓 SUG Executive":"";}
+function customHolder(name,scope){const n=name.trim().toLowerCase();return students.find(st=>st.badge==="custom"&&(st.badge_label||"").trim().toLowerCase()===n&&(st.badge_scope||"class")===scope&&(scope==="school"||(me&&st.dept===me.department&&String(st.level)===String(me.level))))||null;}
+function positionHolder(key,scope){return students.find(st=>st.badge===key&&(scope==="sug"||(me&&st.dept===me.department&&String(st.level)===String(me.level))))||null;}
+function renderPositions(){const el=$("view-positions");if(!el)return;const q=(($("posSearch")||{}).value||"").trim().toLowerCase();
+const mine=me&&me.badge?me.badge:null;
+el.innerHTML='<h2>🎖️ Class positions</h2><p class="muted">Search for your post and badge yourself. One badge per post in each class (department + level); SUG posts are one for the whole school. If a post is taken, talk to the holder — they can remove their own badge, then the real person claims it.</p>'
++(mine?'<div class="card"><span class="badge orange">'+esc(badgeLabel(me.badge,me.badge_label))+'</span> <b>You hold this post</b>'+(me.badge==="custom"?' <span class="muted">'+(me.badge_scope==="school"?"Whole school":"Your class")+'</span>':'')+' <button class="btn ghost" onclick="removeMyBadge()">Remove my badge</button></div>':'')
++'<div class="card"><div class="sendrow"><input id="posSearch" placeholder="Search a post — e.g. president, PRO, governor…" value="'+esc(q)+'" oninput="renderPositionList()" onkeydown="if(event.keyCode===13){event.preventDefault();renderPositionList()}"></div></div>'
++'<div class="card"><h3 style="margin-top:0">My post is not here — add it</h3><p class="muted">Type your own post name and claim it as your badge. One holder per post name in each class; whole-school posts are one for the whole school.</p><div class="sendrow"><input id="customPostName" maxlength="60" placeholder="Your post name — e.g. Welfare Director" onkeydown="if(event.keyCode===13){event.preventDefault();claimCustomBadge()}"><select id="customPostScope" onkeydown="if(event.keyCode===13){event.preventDefault();claimCustomBadge()}"><option value="class">My class (department + level)</option><option value="school">Whole school</option></select><button class="btn orange" onclick="claimCustomBadge()">Add &amp; claim</button></div></div><div id="posList"></div>';
+renderPositionList();}
+function renderPositionList(){const list=$("posList");if(!list)return;const q=(($("posSearch")||{}).value||"").trim().toLowerCase();
+const rows=POSITIONS.filter(x=>!q||x[2].toLowerCase().includes(q)||x[0].replace(/_/g," ").includes(q));
+const stdHtml=rows.map(x=>{const key=x[0],scope=x[3];const holder=positionHolder(key,scope);const isMine=me&&me.badge===key;
+let right;
+if(isMine)right='<span class="badge orange">You hold this</span> <button class="btn ghost" onclick="removeMyBadge()">Remove my badge</button>';
+else if(!me)right='<button class="btn orange" onclick="show(\'auth\')">Log in to claim</button>';
+else if(holder)right='<span class="badge">Taken by '+esc(holder.name)+'</span> <button class="btn ghost" onclick="openProfile(\''+holder.id+'\')">View</button><p class="muted">Talk to '+esc(holder.name)+' — if they remove their badge, the real '+esc(x[2])+' can claim it here.</p>';
+else right='<span class="badge">Free</span> <button class="btn orange" onclick="claimBadge(\''+key+'\')">Claim — I am the '+esc(x[2])+'</button>';
+return '<div class="card"><div class="row"><div class="grow"><b>'+x[1]+" "+esc(x[2])+'</b> <span class="muted">'+(scope==="sug"?"Whole school":"Your class"+(me?" · "+esc(me.department)+" "+esc(me.level)+"L":""))+'</span></div>'+right+'</div></div>';}).join("");
+const seenCustom=new Set();const customRows=students.filter(st=>st.badge==="custom"&&st.badge_label).filter(st=>{const scope=st.badge_scope||"class";const k=scope+"|"+st.badge_label.trim().toLowerCase()+(scope==="class"?"|"+st.dept+"|"+st.level:"");if(seenCustom.has(k))return false;seenCustom.add(k);return !q||st.badge_label.toLowerCase().includes(q)||(st.name||"").toLowerCase().includes(q);});
+const customHtml=customRows.map(st=>{const scope=st.badge_scope||"class";const isMine=me&&st.id===me.id;let right;
+if(isMine)right='<span class="badge orange">You hold this</span> <button class="btn ghost" onclick="removeMyBadge()">Remove my badge</button>';
+else right='<span class="badge">Taken by '+esc(st.name)+'</span> <button class="btn ghost" onclick="openProfile(\''+st.id+'\')">View</button><p class="muted">Talk to '+esc(st.name)+' — if they remove their badge, the real '+esc(st.badge_label)+' can claim it here.</p>';
+return '<div class="card"><div class="row"><div class="grow"><b>🎖️ '+esc(st.badge_label)+'</b> <span class="muted">'+(scope==="school"?"Whole school":esc(st.dept)+" "+esc(st.level)+"L")+' · custom post</span></div>'+right+'</div></div>';}).join("");
+list.innerHTML=(stdHtml+customHtml)||'<div class="card"><p class="muted">No post matches that search — add yours with the form above.</p></div>';}
+async function claimBadge(key){if(!me){show("auth");return;}const pos=positionOf(key);if(!pos)return;
+if(me.badge&&me.badge!==key&&!confirm("You already hold "+badgeLabel(me.badge,me.badge_label)+". Claiming "+pos[2]+" will replace it. Continue?"))return;
+let holder=positionHolder(key,pos[3]);
+if(sb){try{const{data}=await sb.from("profiles").select("id,id_card_name,department,level,badge").eq("badge",key);
+if(Array.isArray(data)){const h=data.find(r=>r.id!==me.id&&(pos[3]==="sug"||(r.department===me.department&&String(r.level)===String(me.level))));
+if(h)holder={id:h.id,name:h.id_card_name,dept:h.department,level:h.level,badge:h.badge};}}catch(e){}}
+if(holder&&holder.id!==me.id){toast("Taken by "+holder.name+" — talk to them; they can remove their badge, then you claim it.");renderPositions();return;}
+if(sb){const{error}=await sb.from("profiles").update({badge:key,badge_label:null,badge_scope:null}).eq("id",me.id);
+if(error){toast(/duplicate|unique/i.test(error.message)?"That post was just taken by someone else. Talk to the holder — they can remove their badge, then you claim it.":error.message);loadRealData();return;}}
+me.badge=key;me.badge_label="";me.badge_scope="";localStorage.setItem("fy_me",JSON.stringify(me));syncMeStudent();toast("🎖️ You are now badged as "+pos[2]);renderPositions();renderNav(curView);renderDataViews();}
+async function claimCustomBadge(){if(!me){show("auth");return;}
+const name=(($("customPostName")||{}).value||"").trim().replace(/\s+/g," ");const scope=(($("customPostScope")||{}).value==="school")?"school":"class";
+if(name.length<2||name.length>60){toast("Type your post name (2–60 characters)");return;}
+if(POSITIONS.some(x=>x[2].toLowerCase()===name.toLowerCase()||x[0].replace(/_/g," ")===name.toLowerCase())){toast("That post is already in the list — claim it below.");return;}
+const isSame=me.badge==="custom"&&(me.badge_label||"").trim().toLowerCase()===name.toLowerCase()&&(me.badge_scope||"class")===scope;
+if(isSame){toast("You already hold this post.");return;}
+if(me.badge&&!confirm("You already hold "+badgeLabel(me.badge,me.badge_label)+". Claiming "+name+" will replace it. Continue?"))return;
+let holder=customHolder(name,scope);
+if(sb){try{const{data}=await sb.from("profiles").select("id,id_card_name,department,level,badge,badge_label,badge_scope").eq("badge","custom");
+if(Array.isArray(data)){const h=data.find(r=>r.id!==me.id&&(r.badge_label||"").trim().toLowerCase()===name.toLowerCase()&&(r.badge_scope||"class")===scope&&(scope==="school"||(r.department===me.department&&String(r.level)===String(me.level))));
+if(h)holder={id:h.id,name:h.id_card_name,dept:h.department,level:h.level,badge:h.badge,badge_label:h.badge_label,badge_scope:h.badge_scope};}}catch(e){}}
+if(holder&&holder.id!==me.id){toast("Taken by "+holder.name+" — talk to them; they can remove their badge, then you claim it.");renderPositions();return;}
+if(sb){const{error}=await sb.from("profiles").update({badge:"custom",badge_label:name,badge_scope:scope}).eq("id",me.id);
+if(error){toast(/duplicate|unique/i.test(error.message)?"That post was just taken by someone else. Talk to the holder — they can remove their badge, then you claim it.":error.message);loadRealData();return;}}
+me.badge="custom";me.badge_label=name;me.badge_scope=scope;localStorage.setItem("fy_me",JSON.stringify(me));syncMeStudent();toast("🎖️ You are now badged as "+name);renderPositions();renderNav(curView);renderDataViews();}
+async function removeMyBadge(){if(!me||!me.badge)return;const label=badgeLabel(me.badge,me.badge_label);
+if(sb){const{error}=await sb.from("profiles").update({badge:null,badge_label:null,badge_scope:null}).eq("id",me.id);if(error){toast(error.message);return;}}
+me.badge="";me.badge_label="";me.badge_scope="";localStorage.setItem("fy_me",JSON.stringify(me));syncMeStudent();toast("Badge removed: "+label);renderPositions();renderNav(curView);renderDataViews();}
+function whenText(t){if(!t)return"";const d=new Date(t);if(isNaN(d))return String(t);const mins=Math.floor((Date.now()-d)/60000);if(mins<1)return"now";if(mins<60)return mins+"m";const h=Math.floor(mins/60);if(h<24)return h+"h";return d.toLocaleDateString();}
+function fmtTime(t){if(!t)return"";const d=new Date(t);if(isNaN(d))return"";const time=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});return d.toDateString()===new Date().toDateString()?time:d.toLocaleDateString()+" "+time;}
+function bubbleHtml(m){const mine=me&&((m.sender_id&&me.id&&m.sender_id===me.id)||m.from===me.name);
+return '<div class="bubble'+(mine?" mine":"")+'">'+(mine?"":'<span class="bname">'+esc(m.from)+'</span>')+esc(m.body)+(m.at?'<span class="btime">'+esc(fmtTime(m.at))+'</span>':"")+'</div>';}
+function scrollChat(box){if(box)requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});}
+function memberRow(st){return '<div class="row" style="margin:6px 0"><div class="avatar">'+esc((st.name||"S")[0])+'</div><div class="grow"><b>'+esc(st.name)+'</b> <span class="muted">'+esc(st.dept)+' · '+esc(st.level)+'L</span>'+(st.badge?' <span class="badge orange">'+esc(badgeLabel(st.badge,st.badge_label))+'</span>':'')+'</div><button class="btn ghost" onclick="openProfile(\''+st.id+'\')">View</button></div>';}
+function syncMeStudent(){if(!me||!me.name)return;const mine={id:me.id||"me",name:me.name,dept:me.department||"",fac:me.faculty||"",level:me.level||"",badge:me.badge||"",badge_label:me.badge_label||"",badge_scope:me.badge_scope||"",posts:(students.find(x=>x.id===(me.id||"me"))||{}).posts||[]};
+const i=students.findIndex(x=>x.id===mine.id);if(i>=0)students[i]={...students[i],...mine,posts:students[i].posts&&students[i].posts.length?students[i].posts:mine.posts};else students.unshift(mine);}
+async function loadRealData(){syncMeStudent();
+if(!sb){renderDataViews();return;}
+try{let r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,created_at").order("created_at",{ascending:true});
+if(r.error)r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,created_at").order("created_at",{ascending:true});
+const profs=r.data;
+if(Array.isArray(profs))students=profs.map(x=>({id:x.id,name:x.id_card_name,dept:x.department,fac:x.faculty,level:x.level,badge:x.badge||"",badge_label:x.badge_label||"",badge_scope:x.badge_scope||"",posts:[]}));}catch(e){}
+syncMeStudent();
+try{const{data:posts}=await sb.from("posts").select("id,author_id,scope,department,body,created_at").order("created_at",{ascending:false}).limit(200);
+if(Array.isArray(posts)){const byId={};students.forEach(x=>byId[x.id]=x);
+feed=posts.filter(x=>x.scope==="school").map(x=>{const a=byId[x.author_id]||{};return{id:x.id,author_id:x.author_id,name:a.name||"Student",dept:a.dept||x.department||"",level:a.level||"",badge:a.badge||"",badge_label:a.badge_label||"",body:x.body,when:whenText(x.created_at)};});
+anonPosts=posts.filter(x=>x.scope==="anonymous").map(x=>({id:x.id,body:x.body,when:whenText(x.created_at)}));
+students.forEach(st=>st.posts=posts.filter(x=>x.author_id===st.id&&x.scope!=="anonymous").map(x=>x.body));}}catch(e){}
+try{const{data:gs}=await sb.from("groups").select("id,name,description,created_by,created_at").order("created_at",{ascending:false});
+if(Array.isArray(gs)){let members=[],gmsgs=[];
+try{const r=await sb.from("group_members").select("group_id,user_id");if(Array.isArray(r.data))members=r.data;}catch(e){}
+try{const r=await sb.from("messages").select("id,kind,thread_key,sender_id,body,created_at").eq("kind","group").order("created_at",{ascending:true}).limit(500);if(Array.isArray(r.data))gmsgs=r.data;}catch(e){}
+const byId={};students.forEach(x=>byId[x.id]=x);
+groups=gs.map(g=>({id:g.id,name:g.name,desc:g.description||"",created_by:g.created_by,members:members.filter(m=>m.group_id===g.id).map(m=>m.user_id),msgs:gmsgs.filter(m=>m.thread_key===g.id).map(m=>({from:(byId[m.sender_id]||{}).name||"Student",sender_id:m.sender_id,body:m.body,at:m.created_at}))}));}}catch(e){}
+try{const{data:ds}=await sb.from("debates").select("id,topic,side_a,side_b,created_at").order("created_at",{ascending:false}).limit(1);
+if(Array.isArray(ds)&&ds.length){const d=ds[0];let va=0,vb=0,voted=null;
+try{const{data:votes}=await sb.from("debate_votes").select("user_id,side").eq("debate_id",d.id);
+if(Array.isArray(votes)){va=votes.filter(v=>v.side==="a").length;vb=votes.filter(v=>v.side==="b").length;const mine=me&&votes.find(v=>v.user_id===me.id);voted=mine?mine.side:null;}}catch(e){}
+debate={id:d.id,topic:d.topic,a:d.side_a,b:d.side_b,va:va,vb:vb,voted:voted};}else debate=null;}catch(e){}
+try{const{data:ss}=await sb.from("settlements").select("id,other_party,issue,status,created_at").order("created_at",{ascending:false}).limit(50);
+if(Array.isArray(ss))settlements=ss.map(x=>({id:x.id,other:x.other_party,issue:x.issue,status:x.status}));}catch(e){}
+renderDataViews();}
+function renderDataViews(){const q=($("searchBox")||{}).value||"";renderHome();const sbx=$("searchBox");if(sbx&&q){sbx.value=q;searchAll(q);}renderGroups();renderAnon();renderArena();renderNav(curView);if(curView==="positions")renderPositionList();
+if(curDept&&!$("view-department").classList.contains("hidden")){const st=students.find(x=>x.dept===curDept);openDept(curDept,st?st.fac:(me?me.faculty:""));}
+if(typeof fyOwner!=="undefined"&&fyOwner)renderAdmin();}
 function gradYear(level,years){const now=new Date().getFullYear();return now+(years-Math.round(level/100));}
 function yearsLeft(){if(!me)return"";const y=me.graduation_year-new Date().getFullYear();return y>0?y+" year(s) remaining":"final year";}
-let curView="home";function show(view){curView=view;["home","faculties","department","profile","groups","anon","arena","checkin","wallet","auth","admin"].forEach(v=>$("view-"+v).classList.toggle("hidden",v!==view));renderNav(view);window.scrollTo(0,0);}
-function renderNav(active){const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"],["checkin","📍 Check-in"],["wallet","🪙 Wallet"]];
+let curView="home";function show(view){curView=view;["home","faculties","department","profile","positions","groups","anon","arena","checkin","wallet","auth","admin"].forEach(v=>$("view-"+v).classList.toggle("hidden",v!==view));renderNav(view);if(view==="positions")renderPositions();window.scrollTo(0,0);}
+function renderNav(active){const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["positions","🎖️ Positions"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"],["checkin","📍 Check-in"],["wallet","🪙 Wallet"]];
 if(me&&cfg.adminEmail!=="TO_FILL"&&me.email===cfg.adminEmail)items.push(["admin","🛡️ Admin"]);
 $("nav").innerHTML=items.map(i=>'<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+"</button>").join("")+
 (me?'<button onclick="logout()">Log out</button>':'<button onclick="show(\'auth\')">Join / Log in</button>');
 $("who").innerHTML=(me?'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span> ":"")+'<button class="badge" style="cursor:pointer;font:inherit" onclick="show(\'wallet\')" title="Yard Coins wallet">🪙 '+fmtCoins(wallet.balance)+'</button>';}
 
-function postCard(p){return '<div class="card"><div class="row"><div class="avatar">'+esc(p.name[0])+'</div><div class="grow"><b>'+esc(p.name)+'</b> <span class="muted">'+esc(p.dept)+' · '+esc(p.level)+'L · '+esc(p.when)+'</span></div></div><p>'+esc(p.body)+'</p></div>';}
+function postCard(p){return '<div class="card"><div class="row"><div class="avatar">'+esc((p.name||"S")[0])+'</div><div class="grow"><b>'+esc(p.name)+'</b>'+(p.badge?' <span class="badge orange">'+esc(badgeLabel(p.badge,p.badge_label))+'</span>':'')+' <span class="muted">'+esc(p.dept)+(p.level?' · '+esc(p.level)+'L':'')+' · '+esc(p.when)+'</span></div></div><p>'+esc(p.body)+'</p></div>';}
 function renderHome(){
-$("view-home").innerHTML='<h2>Whole-school feed</h2><p class="muted">General messages every FUTES-IYIN student sees.</p>'+
+$("view-home").innerHTML='<div class="card"><div class="sendrow"><input id="searchBox" placeholder="🔎 Search students or departments…  ( / )" oninput="searchAll(this.value)" onkeydown="if(event.keyCode===13){event.preventDefault();searchAll(this.value)}"><button class="btn ghost bell" onclick="notif=0;renderHome();toast(\'No new notifications\')">🔔'+(notif?'<b>'+notif+'</b>':'')+'</button><button class="btn ghost" onclick="toggleDark()" title="Dark mode (d)">🌙</button></div><div id="searchResults"></div></div>'+
+(debate?'<div class="card"><span class="badge orange">🔥 Trending debate</span> <b>'+esc(debate.topic)+'</b> <button class="btn ghost" onclick="show(\'arena\')">Vote</button></div>':'')+
+'<h2>Whole-school feed</h2><p class="muted">General messages every FUTES-IYIN student sees.</p>'+
 '<div class="card"><div class="sendrow"><input id="feedInput" placeholder="Drop a message for the whole school…" onkeydown="if(event.keyCode===13)postFeed()"><button class="btn orange" onclick="postFeed()">Post</button></div></div>'+
-'<div id="feedList">'+feed.map(postCard).join("")+'</div>'+
+'<div id="feedList">'+(feed.length?feed.map(postCard).join(""):'<div class="card"><p class="muted">No posts yet — be the first to drop a message for the whole school.</p></div>')+'</div>'+
 '<h2>Campus places</h2><div class="grid">'+PLACES.map(p=>'<div class="card place"><h3>'+p[0]+" "+esc(p[1])+'</h3><p class="muted">'+esc(p[2])+'</p></div>').join("")+'</div>'+
 '<h2>Faculties</h2><div class="grid">'+Object.keys(FACULTIES).map(f=>'<div class="card fac" onclick="openFaculty(\''+f.replace(/'/g,"\\'")+'\')"><h3>🎓 '+esc(f)+'</h3><p class="muted">'+FACULTIES[f].length+' departments — tap to enter</p></div>').join("")+'</div>';
 }
 let feedSig="";
 function postFeed(){const v=$("feedInput").value.trim();if(!v)return;if(!me){show("auth");return;}
-feed.unshift({name:me.name,dept:me.department,level:me.level,body:v,when:"now"});$("feedInput").value="";refreshFeed(true);
+feed.unshift({author_id:me.id,name:me.name,dept:me.department,level:me.level,badge:me.badge||"",badge_label:me.badge_label||"",body:v,when:"now"});const _st=students.find(x=>x.id===me.id);if(_st)_st.posts.unshift(v);$("feedInput").value="";refreshFeed(true);
 if(sb)sb.from("posts").insert({author_id:me.id,scope:"school",body:v});}
-function refreshFeed(force){const sig=feed.map(p=>p.name+p.body).join("|");if(!force&&sig===feedSig)return;feedSig=sig;const el=$("feedList");if(el)el.innerHTML=feed.map(postCard).join("");}
+function refreshFeed(force){const sig=feed.map(p=>p.name+p.body).join("|");if(!force&&sig===feedSig)return;feedSig=sig;const el=$("feedList");if(el)el.innerHTML=feed.length?feed.map(postCard).join(""):'<div class="card"><p class="muted">No posts yet — be the first to drop a message for the whole school.</p></div>';}
 function openFaculty(f){show("faculties");
 $("view-faculties").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Home</button><h2>'+esc(f)+'</h2><p class="muted">Tap your department to meet everybody there.</p><div class="grid">'+
 FACULTIES[f].map(d=>'<div class="card dept" onclick="openDept(\''+d.replace(/'/g,"\\'")+'\',\''+f.replace(/'/g,"\\'")+'\')"><h3>'+esc(d)+'</h3><p class="muted">'+students.filter(s=>s.dept===d).length+' students here</p></div>').join("")+'</div>';}
 let curDept="";
-function openDept(d,f){curDept=d;show("department");const members=students.filter(s=>s.dept===d);
+function openDept(d,f){const prevInput=(curDept===d&&$("deptInput"))?$("deptInput").value:"";curDept=d;show("department");const members=students.filter(s=>s.dept===d);
 const rep=members.find(s=>s.badge==="course_rep");
-$("view-department").innerHTML='<button class="btn ghost" onclick="openFaculty(\''+f.replace(/'/g,"\\'")+'\')">← '+esc(f)+'</button><h2>'+esc(d)+'</h2>'+
-(rep?'<div class="card"><span class="badge orange">📌 Course Rep</span> <b>'+esc(rep.name)+'</b> <span class="muted">'+rep.level+'L</span></div>':'')+
-'<div class="card"><h3>Everybody here</h3>'+(members.length?members.map(s=>'<div class="row" style="margin:8px 0"><div class="avatar">'+esc(s.name[0])+'</div><div class="grow"><b>'+esc(s.name)+'</b> <span class="muted">'+s.level+'L</span>'+(s.badge?' <span class="badge">'+esc(s.badge.replace("_"," "))+'</span>':'')+'</div><button class="btn ghost" onclick="openProfile(\''+s.id+'\')">View</button></div>').join(""):'<p class="muted">No students yet — be the first to join this department.</p>')+'</div>'+
-'<div class="card"><h3>Department chat</h3><div class="chat" id="deptChat"></div><div class="sendrow"><input id="deptInput" placeholder="Message your department…" onkeydown="if(event.keyCode===13)sendDept()"><button class="btn" onclick="sendDept()">Send</button></div></div>';
-renderDeptChat();}
-function renderDeptChat(){const box=$("deptChat");if(!box)return;const msgs=deptMsgs[curDept]||[{from:"Adaeze Okafor",body:"Welcome to the department room!"}];
-box.innerHTML=msgs.map(m=>'<div class="bubble'+(me&&m.from===me.name?" mine":"")+'"><small>'+esc(m.from)+'</small>'+esc(m.body)+'</div>').join("");box.scrollTop=box.scrollHeight;}
+$("view-department").innerHTML='<button class="btn ghost" onclick="openFaculty(\''+f.replace(/'/g,"\\'")+'\')">← '+esc(f)+'</button> '+
+'<button class="btn orange" onclick="goCreateGroup()">👥 Create group</button>'+
+'<div class="card waCard"><div class="waHead"><div class="avatar">'+esc(d[0])+'</div><div class="grow"><b>'+esc(d)+'</b><div class="muted">'+members.length+' member'+(members.length===1?"":"s")+' · '+esc(f)+' · general departmental group</div></div></div>'+
+'<div class="waMembers"><b>Everybody here</b>'+(rep?' <span class="badge orange">📌 Course Rep: '+esc(rep.name)+'</span>':'')+
+(members.length?members.map(memberRow).join(""):'<p class="muted">No students yet — be the first from your department.</p>')+'</div>'+
+'<div class="chat wa" id="deptChat"></div>'+
+'<div class="waSend"><input id="deptInput" placeholder="Message '+esc(d)+'…" value="'+esc(prevInput)+'" onkeydown="if(event.keyCode===13){event.preventDefault();sendDept()}"><button class="btn" onclick="sendDept()">Send ➤</button></div></div>';
+renderDeptChat();loadDeptChat();}
+async function loadDeptChat(){if(!sb||!curDept)return;try{const{data}=await sb.from("messages").select("id,sender_id,body,created_at").eq("kind","department").eq("thread_key",curDept).order("created_at",{ascending:true}).limit(200);
+if(Array.isArray(data)){const byId={};students.forEach(x=>byId[x.id]=x);deptMsgs[curDept]=data.map(m=>({from:(byId[m.sender_id]||{}).name||"Student",sender_id:m.sender_id,body:m.body,at:m.created_at}));renderDeptChat();}}catch(e){}}
+function renderDeptChat(){const box=$("deptChat");if(!box)return;const msgs=deptMsgs[curDept]||[];
+box.innerHTML=msgs.length?msgs.map(bubbleHtml).join(""):'<p class="muted">No messages yet — start the conversation in your department.</p>';scrollChat(box);}
 function sendDept(){const v=$("deptInput").value.trim();if(!v)return;if(!me){show("auth");return;}
-(deptMsgs[curDept]=deptMsgs[curDept]||[]).push({from:me.name,body:v});$("deptInput").value="";renderDeptChat();
+(deptMsgs[curDept]=deptMsgs[curDept]||[]).push({from:me.name,sender_id:me.id,body:v,at:Date.now()});$("deptInput").value="";renderDeptChat();
 if(sb)sb.from("messages").insert({kind:"department",thread_key:curDept,sender_id:me.id,body:v});}
 function openProfile(id){const s=students.find(x=>x.id===id);if(!s)return;show("profile");
-$("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Back</button><div class="card"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:26px">'+esc(s.name[0])+'</div><div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(s.badge.replace("_"," "))+'</span>':'')+'</div></div>'+
-'<h3 style="margin-top:14px">Posts</h3>'+s.posts.map(p=>'<p>• '+esc(p)+'</p>').join("")+
-'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Coins to gift '+esc(s.name.split(" ")[0])+'"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Your balance: 🪙 '+fmtCoins(wallet.balance)+' coins</p>'+'<h3>Message</h3><div class="chat" id="dmChat"></div><div class="sendrow"><input id="dmInput" placeholder="Message '+esc(s.name.split(" ")[0])+'…" onkeydown="if(event.keyCode===13)sendDM(\''+s.id+'\')"><button class="btn orange" onclick="sendDM(\''+s.id+'\')">Send</button></div></div>';
-renderDM(id);}
+$("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Back</button><div class="card"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:26px">'+esc(s.name[0])+'</div><div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+((me&&s.id===me.id)?' <button class="btn ghost" onclick="show(\'positions\')">🎖️ '+(s.badge?'My post':'Claim my post')+'</button>':'')+'</div></div>'+
+'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
+'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Coins to gift '+esc(s.name.split(" ")[0])+'"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Your balance: 🪙 '+fmtCoins(wallet.balance)+' coins</p>'+'<h3>Message</h3><div class="chat wa" id="dmChat"></div><div class="sendrow"><input id="dmInput" placeholder="Message '+esc(s.name.split(" ")[0])+'…" onkeydown="if(event.keyCode===13)sendDM(\''+s.id+'\')"><button class="btn orange" onclick="sendDM(\''+s.id+'\')">Send</button></div></div>';
+renderDM(id);loadDM(id);}
 function renderDM(id){const box=$("dmChat");if(!box)return;const msgs=dmMsgs[id]||[];
-box.innerHTML=msgs.length?msgs.map(m=>'<div class="bubble'+(me&&m.from===me.name?" mine":"")+'"><small>'+esc(m.from)+'</small>'+esc(m.body)+'</div>').join(""):'<p class="muted">Say hello.</p>';box.scrollTop=box.scrollHeight;}
+box.innerHTML=msgs.length?msgs.map(bubbleHtml).join(""):'<p class="muted">No messages yet — say hello.</p>';scrollChat(box);}
+function dmKey(id){return [String(me&&me.id||"me"),String(id)].sort().join(":");}
+async function loadDM(id){if(!sb||!me||!me.id)return;try{const{data}=await sb.from("messages").select("id,sender_id,body,created_at").eq("kind","dm").eq("thread_key",dmKey(id)).order("created_at",{ascending:true}).limit(200);
+if(Array.isArray(data)){const byId={};students.forEach(x=>byId[x.id]=x);dmMsgs[id]=data.map(m=>({from:(byId[m.sender_id]||{}).name||"Student",sender_id:m.sender_id,body:m.body,at:m.created_at}));renderDM(id);}}catch(e){}}
 function sendDM(id){const v=$("dmInput").value.trim();if(!v)return;if(!me){show("auth");return;}
-(dmMsgs[id]=dmMsgs[id]||[]).push({from:me.name,body:v});$("dmInput").value="";renderDM(id);}
-function renderGroups(){$("view-groups").innerHTML='<h2>Groups</h2><div class="card"><h3>Create a group</h3><input id="gName" placeholder="Group name" onkeydown="if(event.keyCode===13){event.preventDefault();createGroup()}"><input id="gDesc" placeholder="What is it about?" onkeydown="if(event.keyCode===13){event.preventDefault();createGroup()}"><button class="btn" onclick="createGroup()">Create group</button></div>'+
-groups.map(g=>'<div class="card"><h3>👥 '+esc(g.name)+'</h3><p class="muted">'+esc(g.desc)+' · '+g.members.length+' members</p><div class="chat">'+g.msgs.map(m=>'<div class="bubble"><small>'+esc(m.from)+'</small>'+esc(m.body)+'</div>').join("")+'</div><div class="sendrow"><input id="gi-'+g.id+'" placeholder="Message group…" onkeydown="if(event.keyCode===13)sendGroup(\''+g.id+'\')"><button class="btn ghost" onclick="joinGroup(\''+g.id+'\')">Join</button><button class="btn" onclick="sendGroup(\''+g.id+'\')">Send</button></div></div>').join("");}
-function createGroup(){const n=$("gName").value.trim();if(!n)return;if(!me){show("auth");return;}
-groups.unshift({id:"g"+Date.now(),name:n,desc:$("gDesc").value,members:[me.id||"me"],msgs:[]});renderGroups();}
-function joinGroup(id){if(!me){show("auth");return;}const g=groups.find(x=>x.id===id);if(g&&!g.members.includes(me.id||"me"))g.members.push(me.id||"me");renderGroups();}
-function sendGroup(id){const el=$("gi-"+id);const v=el.value.trim();if(!v)return;if(!me){show("auth");return;}
-groups.find(x=>x.id===id).msgs.push({from:me.name,body:v});renderGroups();}
+(dmMsgs[id]=dmMsgs[id]||[]).push({from:me.name,sender_id:me.id,body:v,at:Date.now()});$("dmInput").value="";renderDM(id);
+if(sb&&me.id)sb.from("messages").insert({kind:"dm",thread_key:dmKey(id),sender_id:me.id,body:v});}
+let gFormOpen=false,gPickFilter="everyone",gPickQuery="",gNameVal="",gDescVal="",gSelected=new Set(),gDrafts={};
+function goCreateGroup(){gFormOpen=true;show("groups");renderGroups();const el=$("gName");if(el)el.focus();}
+function toggleGroupForm(){gFormOpen=!gFormOpen;renderGroups();if(gFormOpen){const el=$("gName");if(el)el.focus();}}
+function setPickFilter(f){gPickFilter=f;renderGroups();const el=$("gPickSearch");if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}
+function togglePick(id){gSelected.has(id)?gSelected.delete(id):gSelected.add(id);renderGroups();const el=$("gPickSearch");if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}
+function pickCandidates(){const q=gPickQuery.trim().toLowerCase();
+return students.filter(st=>me?st.id!==me.id:true)
+.filter(st=>gPickFilter==="dept"?(me&&st.dept===me.department):gPickFilter==="fac"?(me&&st.fac===me.faculty):true)
+.filter(st=>!q||(st.name+" "+st.dept+" "+st.level+" "+st.fac+" "+(st.badge_label||"")).toLowerCase().includes(q))
+.slice(0,40);}
+function renderGroups(){const cands=pickCandidates();const selStudents=[...gSelected].map(id=>students.find(x=>x.id===id)).filter(Boolean);
+const form=gFormOpen?'<div class="card"><h3 style="margin-top:0">Create a group</h3><p class="muted">Add several people from anywhere — your department, other levels, any faculty.</p>'+
+'<input id="gName" placeholder="Group name" value="'+esc(gNameVal)+'" oninput="gNameVal=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();document.getElementById(\'gPickSearch\').focus()}">'+
+'<input id="gDesc" placeholder="What is it about? (optional)" value="'+esc(gDescVal)+'" oninput="gDescVal=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();document.getElementById(\'gPickSearch\').focus()}">'+
+'<b>Add people</b>'+(selStudents.length?'<div>'+selStudents.map(st=>'<span class="chipSel">'+esc(st.name)+'<button title="Remove" onclick="togglePick(\''+st.id+'\')">×</button></span>').join("")+'</div>':'<p class="muted">Nobody added yet — search and tap people below.</p>')+
+'<div class="filterBtns">'+[["everyone","🌍 Everyone"],["dept","🎓 My department"],["fac","🏫 My faculty"]].map(x=>'<button class="btn '+(gPickFilter===x[0]?"orange":"ghost")+'" onclick="setPickFilter(\''+x[0]+'\')">'+x[1]+'</button>').join("")+'</div>'+
+'<input id="gPickSearch" placeholder="🔎 Search all students by name, department, level…" value="'+esc(gPickQuery)+'" oninput="gPickQuery=this.value;renderGroups();const e=document.getElementById(\'gPickSearch\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" onkeydown="if(event.keyCode===13){event.preventDefault()}">'+
+'<div>'+(cands.length?cands.map(st=>'<div class="pickRow'+(gSelected.has(st.id)?" sel":"")+'" onclick="togglePick(\''+st.id+'\')"><div class="tick">'+(gSelected.has(st.id)?"✓":"")+'</div><div class="avatar">'+esc((st.name||"S")[0])+'</div><div class="grow"><b>'+esc(st.name)+'</b>'+(st.badge?' <span class="badge orange">'+esc(badgeLabel(st.badge,st.badge_label))+'</span>':'')+'<div class="muted">'+esc(st.dept)+' · '+esc(st.level)+'L · '+esc(st.fac)+'</div></div></div>').join(""):'<p class="muted">No students match — try another search or filter.</p>')+'</div>'+
+'<button class="btn orange" style="margin-top:10px" onclick="createGroup()">Create group'+(selStudents.length?' with '+selStudents.length+' '+(selStudents.length===1?"person":"people"):'')+'</button></div>':'';
+$("view-groups").innerHTML='<h2>👥 Groups</h2><p class="muted">Outside-department groups — mix with students from any department, level or faculty.</p>'+
+'<button class="btn orange" onclick="toggleGroupForm()">'+(gFormOpen?"✕ Close":"➕ Create group")+'</button>'+form+
+(groups.length?groups.map(g=>{const isMember=me&&g.members.includes(me.id);
+const memStudents=g.members.map(id=>students.find(x=>x.id===id)).filter(Boolean);
+return '<div class="card waCard"><div class="waHead"><div class="avatar">👥</div><div class="grow"><b>'+esc(g.name)+'</b><div class="muted">'+g.members.length+' member'+(g.members.length===1?"":"s")+(g.desc?' · '+esc(g.desc):'')+'</div></div></div>'+
+(memStudents.length?'<div class="waMembers">'+memStudents.map(memberRow).join("")+'</div>':'')+
+'<div class="chat wa" id="gchat-'+g.id+'">'+(g.msgs.length?g.msgs.map(bubbleHtml).join(""):'<p class="muted">No messages yet — say hello to the group.</p>')+'</div>'+
+(isMember?'<div class="waSend"><input id="gi-'+g.id+'" placeholder="Message '+esc(g.name)+'…" value="'+esc(gDrafts[g.id]||"")+'" oninput="gDrafts[\''+g.id+'\']=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();sendGroup(\''+g.id+'\')}"><button class="btn" onclick="sendGroup(\''+g.id+'\')">Send ➤</button></div>'
+:'<div class="waSend"><span class="muted grow">Only members can send messages here.</span>'+(me?'<button class="btn orange" onclick="joinGroup(\''+g.id+'\')">Join group</button>':'<button class="btn orange" onclick="show(\'auth\')">Log in to join</button>')+'</div>')+
+'</div>';}).join(""):'<div class="card"><p class="muted">No groups yet — tap Create group and add your people.</p></div>');
+groups.forEach(g=>scrollChat($("gchat-"+g.id)));}
+async function createGroup(){const n=gNameVal.trim();if(!n){toast("Give your group a name");return;}if(!me){show("auth");return;}
+const picked=[...gSelected].filter(id=>id!==me.id);
+const g={id:"g"+Date.now(),name:n,desc:gDescVal.trim(),members:[me.id,...picked],msgs:[]};
+groups.unshift(g);gNameVal="";gDescVal="";gPickQuery="";gSelected=new Set();gFormOpen=false;renderGroups();toast("👥 Group created: "+n);
+if(sb&&me.id){try{const{data,error}=await sb.from("groups").insert({name:g.name,description:g.desc,created_by:me.id}).select().single();
+if(error||!data){toast("Group saved on this device only — "+(error?error.message:"backend error"));return;}
+g.id=data.id;const rows=[me.id,...picked].map(uid=>({group_id:data.id,user_id:uid}));
+const{error:e2}=await sb.from("group_members").insert(rows);
+if(e2)toast("Group created, but adding people failed: "+e2.message);
+renderGroups();}catch(e){toast("Group saved on this device only");}}}
+async function joinGroup(id){if(!me){show("auth");return;}const g=groups.find(x=>x.id===id);if(!g||g.members.includes(me.id))return;
+g.members.push(me.id);renderGroups();toast("You joined "+g.name);
+if(sb&&me.id&&/^[0-9a-f-]{36}$/i.test(id)){const{error}=await sb.from("group_members").insert({group_id:id,user_id:me.id});if(error)toast(error.message);}}
+function sendGroup(id){const el=$("gi-"+id);if(!el)return;const v=el.value.trim();if(!v)return;if(!me){show("auth");return;}
+const g=groups.find(x=>x.id===id);if(!g)return;
+if(!g.members.includes(me.id)){toast("Join the group first — only members can send.");return;}
+g.msgs.push({from:me.name,sender_id:me.id,body:v,at:Date.now()});gDrafts[id]="";renderGroups();
+const inp=$("gi-"+id);if(inp)inp.focus();
+if(sb&&me.id&&/^[0-9a-f-]{36}$/i.test(id))sb.from("messages").insert({kind:"group",thread_key:id,sender_id:me.id,body:v});}
 function renderAnon(){$("view-anon").innerHTML='<h2>🎭 Anonymous corner</h2><p class="muted">Your name is hidden from students. Keep it clean — abuse can be reported.</p><div class="card"><div class="sendrow"><input id="anonInput" placeholder="Drop an anonymous message…" onkeydown="if(event.keyCode===13)postAnon()"><button class="btn orange" onclick="postAnon()">Post</button></div></div>'+
-anonPosts.map(p=>'<div class="card"><span class="badge">Anonymous</span><p>'+esc(p.body)+'</p><p class="muted">'+esc(p.when)+'</p></div>').join("");}
+(anonPosts.length?anonPosts.map(p=>'<div class="card"><span class="badge">Anonymous</span><p>'+esc(p.body)+'</p><p class="muted">'+esc(p.when)+'</p></div>').join(""):'<div class="card"><p class="muted">No anonymous messages yet — drop the first one.</p></div>');}
 function postAnon(){const v=$("anonInput").value.trim();if(!v)return;if(!me){show("auth");return;}
 anonPosts.unshift({body:v,when:"now"});renderAnon();if(sb)sb.from("posts").insert({author_id:me.id,scope:"anonymous",body:v});}
-function renderArena(){const t=debate.va+debate.vb;const pa=Math.round(debate.va/t*100);
-$("view-arena").innerHTML='<h2>⚔️ Debate arena</h2><div class="card"><h3>'+esc(debate.topic)+'</h3><div class="bar"><i style="width:'+pa+'%"></i></div><p><b>'+pa+'%</b> '+esc(debate.a)+'<br><b>'+(100-pa)+'%</b> '+esc(debate.b)+'</p><div class="sendrow"><button class="btn" onclick="vote(\'a\')">Vote A</button><button class="btn orange" onclick="vote(\'b\')">Vote B</button></div>'+(debate.voted?'<p class="muted">Vote counted.</p>':'')+'</div>'+
+function renderArena(){let debateHtml;
+if(debate){const t=debate.va+debate.vb;const pa=t?Math.round(debate.va/t*100):50;
+debateHtml='<div class="card"><h3>'+esc(debate.topic)+'</h3><div class="bar"><i style="width:'+pa+'%"></i></div><p><b>'+pa+'%</b> '+esc(debate.a)+'<br><b>'+(100-pa)+'%</b> '+esc(debate.b)+'</p><p class="muted">'+t+' vote(s)</p><div class="sendrow"><button class="btn" onclick="vote(\'a\')">Vote A</button><button class="btn orange" onclick="vote(\'b\')">Vote B</button></div>'+(debate.voted?'<p class="muted">Vote counted.</p>':'')+'</div>';}
+else debateHtml='<div class="card"><p class="muted">No debate yet — start the first debate.</p><input id="debTopic" placeholder="Debate topic" onkeydown="if(event.keyCode===13){event.preventDefault();createDebate()}"><input id="debA" placeholder="Side A" onkeydown="if(event.keyCode===13){event.preventDefault();createDebate()}"><input id="debB" placeholder="Side B" onkeydown="if(event.keyCode===13){event.preventDefault();createDebate()}"><button class="btn" onclick="createDebate()">Start debate</button></div>';
+$("view-arena").innerHTML='<h2>⚔️ Debate arena</h2>'+debateHtml+
 '<h2>🕊️ Settlement room</h2><p class="muted">Fight don finish? Request mediation and settle it like family.</p><div class="card"><input id="setOther" placeholder="Who is the other person?" onkeydown="if(event.keyCode===13){event.preventDefault();requestSettlement()}"><textarea id="setIssue" placeholder="What happened?" onkeydown="if(event.keyCode===13&&!event.shiftKey){event.preventDefault();requestSettlement()}"></textarea><button class="btn" onclick="requestSettlement()">Request settlement</button></div>'+
-settlements.map(s=>'<div class="card"><b>'+esc(s.other)+'</b> — '+esc(s.issue)+' <span class="badge">'+esc(s.status)+'</span></div>').join("");}
-function vote(side){if(debate.voted===side)return;if(debate.voted)debate["v"+debate.voted]--;debate["v"+side]++;debate.voted=side;renderArena();}
+(settlements.length?settlements.map(x=>'<div class="card"><b>'+esc(x.other)+'</b> — '+esc(x.issue)+' <span class="badge">'+esc(x.status)+'</span></div>').join(""):'<div class="card"><p class="muted">No settlement requests yet.</p></div>');}
+async function createDebate(){const topic=$("debTopic").value.trim(),a=$("debA").value.trim(),b=$("debB").value.trim();if(!topic||!a||!b){toast("Fill topic, Side A and Side B");return;}if(!me){show("auth");return;}
+debate={id:null,topic:topic,a:a,b:b,va:0,vb:0,voted:null};renderArena();renderHome();
+if(sb&&me.id){const{data}=await sb.from("debates").insert({topic:topic,side_a:a,side_b:b,created_by:me.id}).select().single();if(data)debate.id=data.id;}}
+function vote(side){if(!me){show("auth");return;}if(!debate||debate.voted===side)return;if(debate.voted)debate["v"+debate.voted]--;debate["v"+side]++;debate.voted=side;renderArena();
+if(sb&&me.id&&debate.id)sb.from("debate_votes").upsert({debate_id:debate.id,user_id:me.id,side:side},{onConflict:"debate_id,user_id"});}
 function requestSettlement(){const o=$("setOther").value.trim(),i=$("setIssue").value.trim();if(!o||!i)return;if(!me){show("auth");return;}
-settlements.unshift({other:o,issue:i,status:"open"});renderArena();}
+settlements.unshift({other:o,issue:i,status:"open"});renderArena();
+if(sb&&me.id)sb.from("settlements").insert({requester_id:me.id,other_party:o,issue:i});}
 function renderCheckin(){$("view-checkin").innerHTML='<h2>📍 Private check-in</h2><p class="muted">Only you and the site admin can see this, and only after an incident. It expires by itself. Students never see it.</p><div class="card">'+
 ["In Lagos","On campus: Library","On campus: Hostel","On campus: Clinic / Medical","Visiting a friend","Arrived"].map(s=>'<button class="btn ghost" style="margin:4px" onclick="setCheckin(\''+s+'\')">'+s+'</button>').join("")+
 (myCheckin?'<p>Current: <b>'+esc(myCheckin.status)+'</b> · expires '+esc(myCheckin.expires)+'</p>':'<p class="muted">No active check-in.</p>')+'</div>';}
@@ -251,12 +429,12 @@ function setCheckin(s){if(!me){show("auth");return;}const exp=new Date(Date.now(
 myCheckin={status:s,expires:exp.toLocaleString()};renderCheckin();
 if(sb)sb.from("checkins").insert({user_id:me.id,status:s,expires_at:exp.toISOString()});}
 
-let notif=3,likes={};
+let notif=0,likes={};
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2600);}
 function toggleDark(){document.body.classList.toggle("dark");localStorage.setItem("fy_dark",document.body.classList.contains("dark")?"1":"");}
 function toggleLike(i){likes[i]=!likes[i];refreshFeed(true);if(likes[i])toast("❤️ Liked");}
 
-// ---- Yard Coins wallet (demo: localStorage; backend tables in schema.sql) ----
+// ---- Yard Coins wallet (localStorage; backend tables in schema.sql) ----
 let wallet=JSON.parse(localStorage.getItem("fy_wallet")||"null");
 if(!wallet||typeof wallet.balance!=="number"){wallet={balance:2500,tx:[{label:"Welcome bonus",amount:2500,when:"start"}]};saveWallet();}
 let gifted=JSON.parse(localStorage.getItem("fy_gifted")||"{}");
@@ -272,7 +450,10 @@ localStorage.setItem("fy_pay_account",JSON.stringify(remotePayAccount));renderWa
 function coinPurchases(){try{return JSON.parse(localStorage.getItem("fy_coin_purchases")||"[]");}catch(e){return[];}}
 function savePurchases(a){localStorage.setItem("fy_coin_purchases",JSON.stringify(a));}
 function cashoutReqs(){let a=null;try{a=JSON.parse(localStorage.getItem("fy_cashouts")||"null");}catch(e){}
-if(!Array.isArray(a)){a=[{id:"demo1",who:"Demo Student D",coins:10000,payout:800,bank:"OPay",status:"pending",demo:true},{id:"demo2",who:"Demo Student E",coins:5000,payout:400,bank:"OPay",status:"pending",demo:true}];localStorage.setItem("fy_cashouts",JSON.stringify(a));}return a;}
+if(!Array.isArray(a))a=[];
+const clean=a.filter(x=>x&&!/^[a-z]{4}\d$/.test(String(x.id||""))&&!/^[A-Za-z]+ Student [A-Z]$/.test(String(x.who||"")));
+if(clean.length!==a.length)localStorage.setItem("fy_cashouts",JSON.stringify(clean));
+return clean;}
 function saveCashouts(a){localStorage.setItem("fy_cashouts",JSON.stringify(a));}
 function buyPack(coins,naira){if(!me){show("auth");toast("Log in first to buy coins");return;}buySel={coins:coins,naira:naira};receiptData="";receiptName="";renderWallet();loadPayAccount();const el=$("buyBox");if(el)el.scrollIntoView({behavior:"smooth"});}
 function copyAcct(){const a=payAccount();if(a&&navigator.clipboard)navigator.clipboard.writeText(a.number).then(()=>toast("Account number copied"));}
@@ -338,18 +519,18 @@ async function signup(){const name=$("aName").value.trim(),email=$("aEmail").val
 if(!name||!email||!pass){toast("Fill name, email and password");return;}
 pending={name,email,faculty:$("aFac").value,department:$("aDept").value,level:+$("aLevel").value,course_years:+$("aYears").value,entry_type:$("aEntry").value,graduation_year:gradYear(+$("aLevel").value,+$("aYears").value)};
 if(sb){const {data,error}=await sb.auth.signUp({email,password:pass});if(error){toast(error.message);return;}pending.id=data.user&&data.user.id;}
-$("verifyBox").classList.remove("hidden");toast(DEMO?"Demo: enter any 6 digits":"Code sent to your email");}
+$("verifyBox").classList.remove("hidden");toast("Code sent to your email");}
 async function verifyCode(){const code=$("aCode").value.trim();if(!/^\d{6}$/.test(code)){toast("Enter the 6-digit code");return;}
 if(sb){const {data,error}=await sb.auth.verifyOtp({email:pending.email,token:code,type:"signup"});if(error){toast(error.message);return;}
 pending.id=data.user.id;await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year});}
-me=pending;localStorage.setItem("fy_me",JSON.stringify(me));toast("Welcome to FUTES Yard 🎓");renderAll();show("home");}
+me=pending;me.badge="";me.badge_label="";me.badge_scope="";localStorage.setItem("fy_me",JSON.stringify(me));toast("Welcome to FUTES Yard 🎓");renderAll();show("home");loadRealData();}
 async function login(){const email=$("lEmail").value.trim(),pass=$("lPass").value;
 if(sb){const {data,error}=await sb.auth.signInWithPassword({email,password:pass});if(error){toast(error.message);return;}
 const {data:prof}=await sb.from("profiles").select("*").eq("id",data.user.id).single();
-me={id:data.user.id,email,name:prof?prof.id_card_name:email,department:prof?prof.department:"",faculty:prof?prof.faculty:"",level:prof?prof.level:100,graduation_year:prof?prof.graduation_year:2030};}
-else me={name:email.split("@")[0],email,department:"Mining Engineering",faculty:"Engineering and Technology",level:200,graduation_year:gradYear(200,5)};
-localStorage.setItem("fy_me",JSON.stringify(me));toast("Welcome back");renderAll();show("home");}
-async function logout(){if(sb)await sb.auth.signOut();me=null;localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
+me={id:data.user.id,email,name:prof?prof.id_card_name:email,department:prof?prof.department:"",faculty:prof?prof.faculty:"",level:prof?prof.level:100,badge:prof?(prof.badge||""):"",badge_label:prof?(prof.badge_label||""):"",badge_scope:prof?(prof.badge_scope||""):"",graduation_year:prof?prof.graduation_year:2030};}
+else{toast("Backend not connected — please try again shortly.");return;}
+localStorage.setItem("fy_me",JSON.stringify(me));toast("Welcome back");renderAll();show("home");loadRealData();}
+async function logout(){if(sb)await sb.auth.signOut();me=null;students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];deptMsgs={};dmMsgs={};myCheckin=null;localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
 function renderAdmin(){if(!me||me.email!==cfg.adminEmail){$("view-admin").innerHTML='<div class="card">Admin only.</div>';return;}
 $("view-admin").innerHTML='<h2>🛡️ Admin</h2><div class="card"><h3>Private check-ins</h3><p class="muted">Loaded from backend; only this account can read them.</p><div id="adminCheckins">—</div></div>'+
 '<div class="card"><h3>Reports</h3><div id="adminReports">—</div></div>'+
@@ -358,7 +539,7 @@ if(sb){sb.from("checkins").select("*").gt("expires_at",new Date().toISOString())
 sb.from("reports").select("*").then(({data})=>{if(data)$("adminReports").innerHTML=data.map(r=>'<p>'+esc(r.target)+': '+esc(r.reason)+'</p>').join("")||"None";});}}
 function renderAll(){renderHome();renderGroups();renderAnon();renderArena();renderCheckin();renderWallet();renderAuth();renderAdmin();renderNav("home");}
 function searchAll(q){q=q.toLowerCase();const res=[];
-students.filter(s=>(s.name+s.dept).toLowerCase().includes(q)).forEach(s=>res.push('<div class="card" onclick="openProfile(\''+s.id+'\')"><b>'+esc(s.name)+'</b><span class="dot"></span><p class="muted">'+esc(s.dept)+' · '+s.level+'L</p></div>'));
+students.filter(s=>(s.name+" "+s.dept+" "+(s.badge_label||"")+" "+badgeLabel(s.badge,s.badge_label)).toLowerCase().includes(q)).forEach(s=>res.push('<div class="card" onclick="openProfile(\''+s.id+'\')"><b>'+esc(s.name)+'</b>'+(s.badge?' <span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+'<p class="muted">'+esc(s.dept)+' · '+s.level+'L</p></div>'));
 Object.entries(FACULTIES).forEach(([f,ds])=>ds.filter(d=>d.toLowerCase().includes(q)).forEach(d=>res.push('<div class="card" onclick="openDept(\''+d+'\',\''+f+'\')"><b>'+esc(d)+'</b><p class="muted">'+esc(f)+'</p></div>')));
 $("searchResults").innerHTML=q?(res.join("")||'<div class="card muted">Nothing found. Try another name or department.</div>'):"";}
 document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;
@@ -369,14 +550,11 @@ if(e.key==="d")toggleDark();if(e.key==="h")show("home");if(e.key==="f")show("fac
 const l=document.createElement("link");l.rel="manifest";l.href="data:application/manifest+json,"+encodeURIComponent(JSON.stringify(m));document.head.appendChild(l);
 const t=document.createElement("meta");t.name="theme-color";t.content="#0b6b3a";document.head.appendChild(t);})();
 if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
-if(DEMO)$("demoNote").classList.remove("hidden");
 $("view-home").innerHTML='<div class="skel"></div><div class="skel"></div>';
-setTimeout(()=>{renderAll();show("home");
-const h=$("view-home");h.insertAdjacentHTML("afterbegin",'<div class="card"><div class="sendrow"><input id="searchBox" placeholder="🔎 Search students or departments…  ( / )" oninput="searchAll(this.value)" onkeydown="if(event.keyCode===13){event.preventDefault();searchAll(this.value)}"><button class="btn ghost bell" onclick="notif=0;renderNav(\'home\');toast(\'No new notifications\')">🔔<b>'+notif+'</b></button><button class="btn ghost" onclick="toggleDark()" title="Dark mode (d)">🌙</button></div><div id="searchResults"></div></div><div class="card"><span class="badge orange">🔥 Trending debate</span> <b>'+esc(debate.topic)+'</b> <button class="btn ghost" onclick="show(\'arena\')">Vote</button></div>');
-},450);
+setTimeout(()=>{renderAll();show("home");loadRealData();},450);
 setInterval(()=>{refreshFeed(false);if(curDept&&!$("view-department").classList.contains("hidden"))renderDeptChat();},4000);
 loadPayAccount();
-if(sb){try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>refreshFeed(true)).subscribe();}catch(e){}}
+if(sb){try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>loadRealData()).subscribe();}catch(e){}}
 
 // ---- hidden owner corner (no UI trace) ----
 let fyOwner=false,fyTaps=[];
@@ -401,13 +579,10 @@ const tries=(L.tries||0)+1;const box=$("fyBox");box.classList.remove("fyShake");
 if(tries>=5){localStorage.setItem("fy_admin_lock",JSON.stringify({tries:0,until:Date.now()+5*60000}));$("fyErr").textContent="Too many wrong tries. Locked for 5 minutes.";}
 else{localStorage.setItem("fy_admin_lock",JSON.stringify({tries}));$("fyErr").textContent="Incorrect passkey ("+tries+"/5)";}}
 function fyLockOwner(){fyOwner=false;$("view-admin").innerHTML="";show("home");}
-const fyDemoCheckins=[{who:"Demo Student A",status:"In Lagos",when:"2h ago"},{who:"Demo Student B",status:"On campus: Library",when:"40m ago"},{who:"Demo Student C",status:"Visiting a friend — arrived",when:"15m ago"}];
-const fyDemoCashouts=[{who:"Demo Student D",coins:10000,payout:800,status:"pending"},{who:"Demo Student E",coins:5000,payout:400,status:"pending"}];
-const fyDemoReports=[{target:"Anonymous post",reason:"Demo report: rude words"},{target:"Group chat",reason:"Demo report: spam link"}];
 function fyList(id,rows){const el=$(id);if(el)el.innerHTML=rows.length?rows.join(""):'<p class="muted">None yet.</p>';}
 async function fyLoadReal(){if(!sb)return;
 try{const{data}=await sb.from("checkins").select("*").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(50);
-if(data&&data.length)fyList("fyCheckins",data.map(c=>'<p>📍 '+esc(c.status)+' <span class="muted">expires '+esc(String(c.expires_at).slice(0,16).replace("T"," "))+'</span></p>'));}catch(e){}
+fyList("fyCheckins",(data||[]).length?data.map(c=>'<p>📍 '+esc(c.status)+' <span class="muted">expires '+esc(String(c.expires_at).slice(0,16).replace("T"," "))+'</span></p>'):[]);}catch(e){}
 try{const{data}=await sb.from("coin_purchases").select("*").eq("status","pending").order("created_at",{ascending:false}).limit(50);
 const localDb=coinPurchases().map(x=>x.dbId).filter(Boolean);
 const rows=(data||[]).filter(c=>!localDb.includes(c.id));
@@ -417,8 +592,10 @@ const localDb2=cashoutReqs().map(x=>x.dbId).filter(Boolean);
 const rows2=(data||[]).filter(c=>!localDb2.includes(c.id));
 if(rows2.length)fyList("fyDbCashouts",rows2.map(c=>'<p>🪙 '+esc(fmtCoins(c.coins))+' coins → ₦'+esc(fmtCoins(c.payout_naira))+'<br><span class="muted">'+esc(c.bank_name)+' · '+esc(c.account_number)+' · '+esc(c.account_name)+' · backend</span><br><button class="btn orange" onclick="fyReviewDbCashout(\''+c.id+'\',true)">Approve — mark paid</button> <button class="btn ghost" onclick="fyReviewDbCashout(\''+c.id+'\',false)">Reject</button></p>'));}catch(e){}
 try{const{data}=await sb.from("reports").select("*").order("created_at",{ascending:false}).limit(50);
-if(data&&data.length)fyList("fyReports",data.map(r=>'<p>🚩 '+esc(r.target)+': '+esc(r.reason)+'</p>'));}catch(e){}
-try{const{count}=await sb.from("profiles").select("*",{count:"exact",head:true});if(count!=null&&$("fyStatStudents"))$("fyStatStudents").textContent=count;}catch(e){}}
+fyList("fyReports",(data||[]).map(r=>'<p>🚩 '+esc(r.target)+': '+esc(r.reason)+'</p>'));}catch(e){}
+try{const{count}=await sb.from("profiles").select("*",{count:"exact",head:true});if(count!=null&&$("fyStatStudents"))$("fyStatStudents").textContent=count;}catch(e){}
+try{const{count}=await sb.from("posts").select("*",{count:"exact",head:true}).eq("scope","school");if(count!=null&&$("fyStatPosts"))$("fyStatPosts").textContent=count;}catch(e){}
+try{const{count}=await sb.from("groups").select("*",{count:"exact",head:true});if(count!=null&&$("fyStatGroups"))$("fyStatGroups").textContent=count;}catch(e){}}
 async function fySavePayAccount(){const bank=$("fyPayBank").value.trim()||"OPay",number=$("fyPayNumber").value.trim(),name=$("fyPayName").value.trim();
 if(!number||!name){toast("Enter account number and account name");return;}
 const acct={bank:bank,number:number,name:name};remotePayAccount=acct;
@@ -454,20 +631,22 @@ const rows=pend.length?pend.map(x=>'<div class="row" style="align-items:flex-sta
 const done=all.filter(x=>x.status!=="pending").slice(0,5).map(x=>'<p class="muted">'+esc(x.who)+' · 🪙 '+fmtCoins(x.coins)+' · <span class="badge">'+esc(x.status)+'</span></p>').join("");
 return rows+done+'<div id="fyDbPurchases"></div>';}
 function fyCashoutsHtml(){const all=cashoutReqs();const pend=all.filter(x=>x.status==="pending");
-const rows=pend.length?pend.map(c=>'<p><b>'+esc(c.who)+'</b> · '+fmtCoins(c.coins)+' coins → ₦'+fmtCoins(c.payout)+(c.demo?' <span class="muted">demo</span>':"")+'<br><span class="muted">'+esc(c.bank||"")+(c.number?" · "+esc(c.number):"")+(c.acctName?" · "+esc(c.acctName):"")+'</span><br><button class="btn orange" onclick="fyApproveCashout(\''+c.id+'\')">Approve — mark paid</button> <button class="btn ghost" onclick="fyRejectCashout(\''+c.id+'\')">Reject</button></p>').join(""):'<p class="muted">No pending cash-out requests.</p>';
+const rows=pend.length?pend.map(c=>'<p><b>'+esc(c.who)+'</b> · '+fmtCoins(c.coins)+' coins → ₦'+fmtCoins(c.payout)+'<br><span class="muted">'+esc(c.bank||"")+(c.number?" · "+esc(c.number):"")+(c.acctName?" · "+esc(c.acctName):"")+'</span><br><button class="btn orange" onclick="fyApproveCashout(\''+c.id+'\')">Approve — mark paid</button> <button class="btn ghost" onclick="fyRejectCashout(\''+c.id+'\')">Reject</button></p>').join(""):'<p class="muted">No pending cash-out requests.</p>';
 const done=all.filter(x=>x.status!=="pending").slice(0,5).map(c=>'<p class="muted">'+esc(c.who)+' · '+fmtCoins(c.coins)+' coins · <span class="badge">'+esc(c.status)+'</span></p>').join("");
 return rows+done+'<div id="fyDbCashouts"></div>';}
-function fySetBadge(){const id=$("fyBadgeStudent").value,b=$("fyBadgeKind").value;const st=students.find(x=>x.id===id);if(st){st.badge=b;toast("Badge updated for "+st.name);}renderAdmin();}
+async function fySetBadge(){const sel=$("fyBadgeStudent");if(!sel||!sel.value){toast("No students yet");return;}const id=sel.value,b=$("fyBadgeKind").value;const st=students.find(x=>x.id===id);
+if(sb){const{error}=await sb.from("profiles").update({badge:b||null,badge_label:null,badge_scope:null}).eq("id",id);if(error){toast(error.message);return;}}
+if(st){st.badge=b;st.badge_label="";st.badge_scope="";if(me&&me.id===id){me.badge=b;me.badge_label="";me.badge_scope="";localStorage.setItem("fy_me",JSON.stringify(me));}toast("Badge updated for "+st.name);}renderAdmin();renderDataViews();}
 function renderAdmin(){if(!fyOwner){$("view-admin").innerHTML="";return;}
 const coinsIssued=typeof wallet!=="undefined"&&wallet?wallet.balance:2500;
 $("view-admin").innerHTML='<div class="ownerProof"><div class="crown">👑</div><h2>Owner Verified</h2><p style="font-size:19px;margin:4px 0">This is your site.</p><p style="opacity:.85">FUTES Yard · students-only campus of FUTES-IYIN</p></div>'+
-'<div class="statGrid"><div class="card"><b id="fyStatStudents">'+students.length+'</b>Students</div><div class="card"><b>'+feed.length+'</b>School posts</div><div class="card"><b>'+groups.length+'</b>Groups</div><div class="card"><b>🪙 '+coinsIssued+'</b>Coins (demo)</div></div>'+
-'<div class="card"><h3>📍 Private check-ins</h3><p class="muted">'+(sb?"Live from backend where available.":"Demo data — real check-ins load here once the backend is connected.")+'</p><div id="fyCheckins">'+fyDemoCheckins.map(c=>'<p>📍 <b>'+esc(c.who)+'</b> — '+esc(c.status)+' <span class="muted">'+esc(c.when)+' · demo</span></p>').join("")+'</div></div>'+
+'<div class="statGrid"><div class="card"><b id="fyStatStudents">'+students.length+'</b>Students</div><div class="card"><b id="fyStatPosts">'+feed.length+'</b>School posts</div><div class="card"><b id="fyStatGroups">'+groups.length+'</b>Groups</div><div class="card"><b>🪙 '+fmtCoins(coinsIssued)+'</b>Your coins</div></div>'+
+'<div class="card"><h3>📍 Private check-ins</h3><p class="muted">Live from the backend. Only you can read these.</p><div id="fyCheckins"><p class="muted">None yet.</p></div></div>'+
 '<div class="card"><h3>🏦 Coin payment account</h3><p class="muted">Students see this account when buying coins, on every device. Set it here and it is saved to the backend for all students.</p>'+(function(){const a=payAccount()||{};return '<input id="fyPayBank" placeholder="Bank (e.g. OPay)" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.bank||"OPay")+'"><input id="fyPayNumber" inputmode="numeric" placeholder="Account number" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.number||"")+'"><input id="fyPayName" placeholder="Account name" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.name||"")+'">';})()+'<button class="btn orange" onclick="fySavePayAccount()">Save payment account</button></div>'+
 '<div class="card"><h3>🧾 Pending coin purchases</h3><p class="muted">Check the receipt, then approve to credit coins to the student wallet.</p><div id="fyPurchases">'+fyPurchasesHtml()+'</div></div>'+
 '<div class="card"><h3>🪙 Cash-out requests</h3><p class="muted">Send the money, then approve to mark paid.</p><div id="fyCashouts">'+fyCashoutsHtml()+'</div></div>'+
-'<div class="card"><h3>🚩 Reports</h3><div id="fyReports">'+fyDemoReports.map(r=>'<p>🚩 '+esc(r.target)+': '+esc(r.reason)+' <span class="muted">demo</span></p>').join("")+'</div></div>'+
-'<div class="card"><h3>🎖️ Badge manager</h3><div class="sendrow"><select id="fyBadgeStudent" onkeydown="if(event.keyCode===13){event.preventDefault();fySetBadge()}">'+students.map(x=>'<option value="'+x.id+'">'+esc(x.name)+' ('+esc(x.dept)+')</option>').join("")+'</select><select id="fyBadgeKind" onkeydown="if(event.keyCode===13){event.preventDefault();fySetBadge()}"><option value="">No badge</option><option value="course_rep">Course Rep</option><option value="sug_president">SUG President</option><option value="sug_executive">SUG Executive</option><option value="mediator">Mediator</option></select><button class="btn orange" onclick="fySetBadge()">Set badge</button></div><p class="muted">Current: '+students.filter(x=>x.badge).map(x=>esc(x.name)+" = "+esc(x.badge)).join(", ")+'</p></div>'+
+'<div class="card"><h3>🚩 Reports</h3><div id="fyReports"><p class="muted">None yet.</p></div></div>'+
+'<div class="card"><h3>🎖️ Badge manager</h3><div class="sendrow"><select id="fyBadgeStudent" onkeydown="if(event.keyCode===13){event.preventDefault();fySetBadge()}">'+(students.length?students.map(x=>'<option value="'+x.id+'">'+esc(x.name)+' ('+esc(x.dept)+')</option>').join(""):'<option value="">No students yet</option>')+'</select><select id="fyBadgeKind" onkeydown="if(event.keyCode===13){event.preventDefault();fySetBadge()}"><option value="">No badge</option>'+POSITIONS.map(x=>'<option value="'+x[0]+'">'+esc(x[2])+'</option>').join("")+'</select><button class="btn orange" onclick="fySetBadge()">Set badge</button></div><p class="muted">Current: '+(students.filter(x=>x.badge).length?students.filter(x=>x.badge).map(x=>esc(x.name)+" = "+esc(badgeLabel(x.badge,x.badge_label))).join(", "):"None yet — no badges given.")+'</p></div>'+
 '<button class="btn" onclick="fyLockOwner()">🔒 Lock owner panel</button>';
 fyLoadReal();}
 document.addEventListener("click",e=>{const b=e.target.closest?e.target.closest("#fyBrand"):null;if(!b)return;const now=Date.now();fyTaps=fyTaps.filter(t=>now-t<2500);fyTaps.push(now);if(fyTaps.length>=5){fyTaps=[];fyOpenGate();}});
