@@ -52,6 +52,42 @@ body.dark input,body.dark select,body.dark textarea{background:#0f1d15;color:var
 .ownerProof .crown{font-size:64px}.ownerProof h2{margin:6px 0;font-size:30px}
 .statGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .statGrid .card{text-align:center}.statGrid b{font-size:26px;display:block;color:var(--green2,#0b6b3a)}
+
+/* Mobile responsiveness pass */
+html,body{overflow-x:hidden}img,video{max-width:100%;height:auto}
+*{overflow-wrap:break-word}
+input,select,textarea{font-size:16px;min-height:48px}
+button,.btn{min-height:44px}
+nav button{padding:11px 15px}
+#who{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#who button.badge{min-height:44px;padding:10px 14px;font-size:14px}
+.like{min-height:44px;padding:10px 8px}
+#toast{max-width:calc(100vw - 32px);text-align:center}
+.bubble{overflow-wrap:anywhere}
+@media(max-width:640px){
+ header{padding:14px 12px 10px}
+ .brand{flex-wrap:wrap;gap:8px}
+ .crest{width:44px;height:44px;font-size:22px}
+ h1{font-size:21px}.motto{font-size:12px}
+ #who{order:3;width:100%;justify-content:flex-start}
+ nav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;scrollbar-width:none}
+ nav::-webkit-scrollbar{display:none}
+ nav button{flex:none;white-space:nowrap}
+ main{padding:10px}
+ .card{padding:14px;border-radius:14px}
+ .grid{grid-template-columns:1fr 1fr;gap:10px}
+ .grid .card{margin:0}
+ .sendrow{flex-wrap:wrap}
+ .sendrow input{flex:1 1 180px;min-width:0}
+ .sendrow select{flex:1 1 30%;min-width:0;width:auto}
+ .sendrow .btn{flex:none}
+ .row{flex-wrap:wrap}
+ .statGrid{grid-template-columns:1fr 1fr}
+ .ownerProof{padding:26px 12px}.ownerProof h2{font-size:26px}
+ .fyBox{padding:18px;max-height:90vh;overflow:auto}
+ h2{font-size:20px}
+}
+@media(max-width:400px){.grid{grid-template-columns:1fr 1fr;gap:8px}.card{padding:12px}h3{font-size:15px}}
 </style></head><body>
 <header><div class="brand" id="fyBrand"><div class="crest">⚙️</div><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
 <div class="grow"></div><div id="who"></div></div>
