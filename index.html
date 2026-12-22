@@ -181,7 +181,39 @@ let gifted=JSON.parse(localStorage.getItem("fy_gifted")||"{}");
 function saveWallet(){localStorage.setItem("fy_wallet",JSON.stringify(wallet));}
 function fmtCoins(n){return Number(n||0).toLocaleString("en-NG");}
 function addTx(label,amount){wallet.tx.unshift({label:label,amount:amount,when:new Date().toLocaleString()});saveWallet();renderNav(curView);}
-function buyPack(coins,naira){toast("💳 Payment coming soon — "+fmtCoins(coins)+" coins for ₦"+fmtCoins(naira)+" will open shortly.");}
+let buySel=null,receiptData="",receiptName="";
+let remotePayAccount=null;
+function payAccount(){if(remotePayAccount)return remotePayAccount;try{return JSON.parse(localStorage.getItem("fy_pay_account")||"null");}catch(e){return null;}}
+async function loadPayAccount(){if(!sb)return;try{const{data,error}=await sb.from("site_settings").select("value").eq("key","pay_account").maybeSingle();
+if(!error&&data&&data.value&&data.value.number&&data.value.name){remotePayAccount={bank:data.value.bank||"OPay",number:String(data.value.number),name:String(data.value.name)};
+localStorage.setItem("fy_pay_account",JSON.stringify(remotePayAccount));renderWallet();if(typeof fyOwner!=="undefined"&&fyOwner)renderAdmin();}}catch(e){}}
+function coinPurchases(){try{return JSON.parse(localStorage.getItem("fy_coin_purchases")||"[]");}catch(e){return[];}}
+function savePurchases(a){localStorage.setItem("fy_coin_purchases",JSON.stringify(a));}
+function cashoutReqs(){let a=null;try{a=JSON.parse(localStorage.getItem("fy_cashouts")||"null");}catch(e){}
+if(!Array.isArray(a)){a=[{id:"demo1",who:"Demo Student D",coins:10000,payout:800,bank:"OPay",status:"pending",demo:true},{id:"demo2",who:"Demo Student E",coins:5000,payout:400,bank:"OPay",status:"pending",demo:true}];localStorage.setItem("fy_cashouts",JSON.stringify(a));}return a;}
+function saveCashouts(a){localStorage.setItem("fy_cashouts",JSON.stringify(a));}
+function buyPack(coins,naira){if(!me){show("auth");toast("Log in first to buy coins");return;}buySel={coins:coins,naira:naira};receiptData="";receiptName="";renderWallet();loadPayAccount();const el=$("buyBox");if(el)el.scrollIntoView({behavior:"smooth"});}
+function copyAcct(){const a=payAccount();if(a&&navigator.clipboard)navigator.clipboard.writeText(a.number).then(()=>toast("Account number copied"));}
+function previewReceipt(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;if(!/^image\//.test(f.type)){toast("Upload a receipt image");return;}
+receiptName=f.name;const r=new FileReader();r.onload=()=>{receiptData=r.result;const img=$("receiptPreview");if(img){img.src=receiptData;img.classList.remove("hidden");}const n=$("receiptName");if(n)n.textContent="Receipt: "+receiptName;};r.readAsDataURL(f);}
+async function submitPurchase(){if(!me){show("auth");return;}if(!buySel){toast("Choose a coin pack first");return;}
+if(!payAccount()){toast("Payment account coming soon");return;}
+if(!receiptData){toast("Upload your payment receipt first");return;}
+const pur={id:"p"+Date.now(),who:me.name,coins:buySel.coins,naira:buySel.naira,receiptName:receiptName,receiptData:receiptData,status:"pending",when:new Date().toLocaleString()};
+const all=coinPurchases();all.unshift(pur);savePurchases(all);
+addTx("Buy "+fmtCoins(pur.coins)+" coins (₦"+fmtCoins(pur.naira)+") — Waiting approval",0);
+if(sb){try{const{data}=await sb.from("coin_purchases").insert({user_id:me.id,coins:pur.coins,amount_naira:pur.naira,receipt_name:receiptName,status:"pending"}).select().single();
+if(data){pur.dbId=data.id;savePurchases(all);}}catch(e){}}
+buySel=null;receiptData="";receiptName="";toast("🧾 Receipt sent — Waiting approval. Coins drop after approval.");renderWallet();}
+function buyBoxHtml(){if(!buySel)return "";
+const a=payAccount();
+const acct=a?'<div class="card" style="background:var(--surface2,#f3f7f4)"><h3>🏦 Pay to this account</h3><p>Bank: <b>'+esc(a.bank||"OPay")+'</b><br>Account number: <b style="font-size:20px">'+esc(a.number)+'</b> <button class="btn ghost" onclick="copyAcct()">Copy</button><br>Account name: <b>'+esc(a.name)+'</b></p><p class="muted">Transfer exactly <b>₦'+fmtCoins(buySel.naira)+'</b>, then upload your payment receipt below. Coins drop in your wallet after approval.</p></div>'
+:'<div class="card"><h3>🏦 Payment account coming soon</h3><p class="muted">The payment account is not set yet. Please check back shortly.</p></div>';
+return '<div class="card" id="buyBox"><h3>Buy 🪙 '+fmtCoins(buySel.coins)+' coins — ₦'+fmtCoins(buySel.naira)+'</h3>'+acct+
+'<label class="muted">Upload payment receipt</label><input type="file" accept="image/*" onchange="previewReceipt(event)">'+
+'<p class="muted" id="receiptName"></p><img id="receiptPreview" class="hidden" style="max-width:220px;border-radius:12px;display:block;margin:8px 0" alt="Payment receipt preview">'+
+'<button class="btn orange" '+(a?"":"disabled style=\"opacity:.5\"")+' onclick="submitPurchase()">Send receipt — Waiting approval</button> '+
+'<button class="btn ghost" onclick="buySel=null;renderWallet()">Cancel</button></div>';}
 function giftCoins(id){const s=students.find(x=>x.id===id);if(!s)return;if(!me){show("auth");return;}
 const amt=Math.floor(+$("giftAmt").value);if(!amt||amt<=0){toast("Enter how many coins to gift");return;}
 if(amt>wallet.balance){toast("Not enough coins — your balance is 🪙 "+fmtCoins(wallet.balance));return;}
@@ -194,12 +226,14 @@ if(!amt||amt<1000){toast("Minimum cash-out is 1,000 coins");return;}
 if(amt>wallet.balance){toast("Not enough coins — your balance is 🪙 "+fmtCoins(wallet.balance));return;}
 if(!bank||!num||!name){toast("Fill bank name, account number and account name");return;}
 wallet.balance-=amt;addTx("Cash-out request ("+bank+") — under review",-amt);
-if(sb)sb.from("cashout_requests").insert({user_id:me.id,coins:amt,bank_name:bank,account_number:num,account_name:name});
+const co={id:"c"+Date.now(),who:me.name,mine:true,coins:amt,payout:Math.floor(amt/1000*80),bank:bank,number:num,acctName:name,status:"pending",when:new Date().toLocaleString()};
+const cos=cashoutReqs();cos.unshift(co);saveCashouts(cos);
+if(sb)sb.from("cashout_requests").insert({user_id:me.id,coins:amt,bank_name:bank,account_number:num,account_name:name}).select().single().then(({data})=>{if(data){co.dbId=data.id;saveCashouts(cos);}});
 toast("✅ Cash-out request sent — requests are reviewed by admin");renderWallet();}
 function renderWallet(){const packs=[[1000,100],[10000,1000],[100000,10000]];
 $("view-wallet").innerHTML='<h2>🪙 Yard Coins wallet</h2><p class="muted">Gift coins to friends, celebrate wins, cash out when you are ready.</p>'+
 '<div class="card" style="background:linear-gradient(135deg,var(--green2),var(--green));color:#fff"><p style="margin:0;opacity:.9">Your balance</p><h2 style="margin:4px 0;font-size:34px">🪙 '+fmtCoins(wallet.balance)+' coins</h2><p style="margin:0;opacity:.9">Cash-out value: ₦'+fmtCoins(Math.floor(wallet.balance/1000*80))+' · 1,000 coins = ₦80</p></div>'+
-'<h2>Buy coins</h2><div class="grid">'+packs.map(pk=>'<div class="card"><h3>🪙 '+fmtCoins(pk[0])+' coins</h3><p class="muted">₦'+fmtCoins(pk[1])+'</p><button class="btn orange" onclick="buyPack('+pk[0]+','+pk[1]+')">Buy — payment coming soon</button></div>').join("")+'</div>'+
+'<h2>Buy coins</h2><div class="grid">'+packs.map(pk=>'<div class="card"><h3>🪙 '+fmtCoins(pk[0])+' coins</h3><p class="muted">₦'+fmtCoins(pk[1])+'</p><button class="btn orange" onclick="buyPack('+pk[0]+','+pk[1]+')">Buy coins</button></div>').join("")+'</div>'+buyBoxHtml()+
 '<div class="card"><h3>💸 Cash out</h3><p class="muted">Rate: <b>1,000 coins = ₦80</b> on cash-out. Minimum 1,000 coins. Requests are reviewed by admin before payment.</p>'+
 '<input id="coCoins" type="number" min="1000" step="1000" placeholder="Coins to cash out (e.g. 10000)" oninput="cashoutPreview()"><p class="muted" id="coPayout"></p>'+
 '<input id="coBank" placeholder="Bank name"><input id="coAcctNum" inputmode="numeric" placeholder="Account number"><input id="coAcctName" placeholder="Account name">'+
@@ -259,6 +293,7 @@ setTimeout(()=>{renderAll();show("home");
 const h=$("view-home");h.insertAdjacentHTML("afterbegin",'<div class="card"><div class="sendrow"><input id="searchBox" placeholder="🔎 Search students or departments…  ( / )" oninput="searchAll(this.value)"><button class="btn ghost bell" onclick="notif=0;renderNav(\'home\');toast(\'No new notifications\')">🔔<b>'+notif+'</b></button><button class="btn ghost" onclick="toggleDark()" title="Dark mode (d)">🌙</button></div><div id="searchResults"></div></div><div class="card"><span class="badge orange">🔥 Trending debate</span> <b>'+esc(debate.topic)+'</b> <button class="btn ghost" onclick="show(\'arena\')">Vote</button></div>');
 },450);
 setInterval(()=>{refreshFeed(false);if(curDept&&!$("view-department").classList.contains("hidden"))renderDeptChat();},4000);
+loadPayAccount();
 if(sb){try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>refreshFeed(true)).subscribe();}catch(e){}}
 
 // ---- hidden owner corner (no UI trace) ----
@@ -291,18 +326,64 @@ function fyList(id,rows){const el=$(id);if(el)el.innerHTML=rows.length?rows.join
 async function fyLoadReal(){if(!sb)return;
 try{const{data}=await sb.from("checkins").select("*").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(50);
 if(data&&data.length)fyList("fyCheckins",data.map(c=>'<p>📍 '+esc(c.status)+' <span class="muted">expires '+esc(String(c.expires_at).slice(0,16).replace("T"," "))+'</span></p>'));}catch(e){}
-try{const{data}=await sb.from("cashout_requests").select("*").order("created_at",{ascending:false}).limit(50);
-if(data&&data.length)fyList("fyCashouts",data.map(c=>'<p>🪙 '+esc(c.coins)+' coins → ₦'+esc(c.payout_naira)+' <span class="badge">'+esc(c.status)+'</span><br><span class="muted">'+esc(c.bank_name)+' · '+esc(c.account_number)+' · '+esc(c.account_name)+'</span></p>'));}catch(e){}
+try{const{data}=await sb.from("coin_purchases").select("*").eq("status","pending").order("created_at",{ascending:false}).limit(50);
+const localDb=coinPurchases().map(x=>x.dbId).filter(Boolean);
+const rows=(data||[]).filter(c=>!localDb.includes(c.id));
+if(rows.length)fyList("fyDbPurchases",rows.map(c=>'<p>🧾 🪙 '+esc(fmtCoins(c.coins))+' coins · ₦'+esc(fmtCoins(c.amount_naira))+'<br><span class="muted">'+esc(c.receipt_name||"receipt")+' · backend</span><br><button class="btn orange" onclick="fyReviewDbPurchase(\''+c.id+'\','+c.coins+',true)">Approve</button> <button class="btn ghost" onclick="fyReviewDbPurchase(\''+c.id+'\','+c.coins+',false)">Reject</button></p>'));}catch(e){}
+try{const{data}=await sb.from("cashout_requests").select("*").eq("status","pending").order("created_at",{ascending:false}).limit(50);
+const localDb2=cashoutReqs().map(x=>x.dbId).filter(Boolean);
+const rows2=(data||[]).filter(c=>!localDb2.includes(c.id));
+if(rows2.length)fyList("fyDbCashouts",rows2.map(c=>'<p>🪙 '+esc(fmtCoins(c.coins))+' coins → ₦'+esc(fmtCoins(c.payout_naira))+'<br><span class="muted">'+esc(c.bank_name)+' · '+esc(c.account_number)+' · '+esc(c.account_name)+' · backend</span><br><button class="btn orange" onclick="fyReviewDbCashout(\''+c.id+'\',true)">Approve — mark paid</button> <button class="btn ghost" onclick="fyReviewDbCashout(\''+c.id+'\',false)">Reject</button></p>'));}catch(e){}
 try{const{data}=await sb.from("reports").select("*").order("created_at",{ascending:false}).limit(50);
 if(data&&data.length)fyList("fyReports",data.map(r=>'<p>🚩 '+esc(r.target)+': '+esc(r.reason)+'</p>'));}catch(e){}
 try{const{count}=await sb.from("profiles").select("*",{count:"exact",head:true});if(count!=null&&$("fyStatStudents"))$("fyStatStudents").textContent=count;}catch(e){}}
+async function fySavePayAccount(){const bank=$("fyPayBank").value.trim()||"OPay",number=$("fyPayNumber").value.trim(),name=$("fyPayName").value.trim();
+if(!number||!name){toast("Enter account number and account name");return;}
+const acct={bank:bank,number:number,name:name};remotePayAccount=acct;
+localStorage.setItem("fy_pay_account",JSON.stringify(acct));
+let backendOk=false,backendErr="";
+if(sb){try{const{error}=await sb.from("site_settings").upsert({key:"pay_account",value:acct},{onConflict:"key"});backendOk=!error;if(error)backendErr=error.message;}catch(e){backendErr=e.message||String(e);}}
+toast(sb?(backendOk?"✅ Payment account saved for all devices — students see it when buying coins":"⚠️ Saved on this device only — backend save failed: "+backendErr):"✅ Payment account saved — students now see it when buying coins");
+renderAdmin();renderWallet();}
+function fyApprovePurchase(id){const all=coinPurchases();const pur=all.find(x=>x.id===id);if(!pur||pur.status!=="pending")return;
+pur.status="approved";savePurchases(all);wallet.balance+=pur.coins;addTx("Coin purchase approved — 🪙 "+fmtCoins(pur.coins)+" coins added",pur.coins);
+if(sb&&pur.dbId)sb.from("coin_purchases").update({status:"approved",reviewed_at:new Date().toISOString()}).eq("id",pur.dbId);
+toast("✅ Approved — "+fmtCoins(pur.coins)+" coins credited");renderAdmin();renderWallet();}
+function fyRejectPurchase(id){const all=coinPurchases();const pur=all.find(x=>x.id===id);if(!pur||pur.status!=="pending")return;
+pur.status="rejected";savePurchases(all);addTx("Coin purchase rejected (₦"+fmtCoins(pur.naira)+")",0);
+if(sb&&pur.dbId)sb.from("coin_purchases").update({status:"rejected",reviewed_at:new Date().toISOString()}).eq("id",pur.dbId);
+toast("Purchase rejected");renderAdmin();renderWallet();}
+async function fyReviewDbPurchase(id,coins,ok){if(!sb)return;
+const{error}=await sb.from("coin_purchases").update({status:ok?"approved":"rejected",reviewed_at:new Date().toISOString()}).eq("id",id);
+toast(error?error.message:(ok?"✅ Purchase approved in backend — credit the student wallet":"Purchase rejected"));renderAdmin();}
+function fyApproveCashout(id){const all=cashoutReqs();const c=all.find(x=>x.id===id);if(!c||c.status!=="pending")return;
+c.status="paid";saveCashouts(all);if(c.mine)addTx("Cash-out paid — ₦"+fmtCoins(c.payout)+" sent to "+c.bank,0);
+if(sb&&c.dbId)sb.from("cashout_requests").update({status:"paid"}).eq("id",c.dbId);
+toast("✅ Cash-out marked paid");renderAdmin();renderWallet();}
+function fyRejectCashout(id){const all=cashoutReqs();const c=all.find(x=>x.id===id);if(!c||c.status!=="pending")return;
+c.status="rejected";saveCashouts(all);if(c.mine){wallet.balance+=c.coins;addTx("Cash-out rejected — coins refunded",c.coins);}
+if(sb&&c.dbId)sb.from("cashout_requests").update({status:"rejected"}).eq("id",c.dbId);
+toast("Cash-out rejected");renderAdmin();renderWallet();}
+async function fyReviewDbCashout(id,ok){if(!sb)return;
+const{error}=await sb.from("cashout_requests").update({status:ok?"paid":"rejected"}).eq("id",id);
+toast(error?error.message:(ok?"✅ Cash-out marked paid":"Cash-out rejected"));renderAdmin();}
+function fyPurchasesHtml(){const all=coinPurchases();const pend=all.filter(x=>x.status==="pending");
+const rows=pend.length?pend.map(x=>'<div class="row" style="align-items:flex-start;gap:12px;margin:10px 0">'+(x.receiptData?'<img src="'+x.receiptData+'" style="width:84px;border-radius:10px" alt="Receipt">':"")+'<div class="grow"><b>'+esc(x.who)+'</b> · 🪙 '+fmtCoins(x.coins)+' coins · ₦'+fmtCoins(x.naira)+'<br><span class="muted">'+esc(x.receiptName||"receipt")+' · '+esc(x.when||"")+'</span><br><button class="btn orange" onclick="fyApprovePurchase(\''+x.id+'\')">Approve — credit coins</button> <button class="btn ghost" onclick="fyRejectPurchase(\''+x.id+'\')">Reject</button></div></div>').join(""):'<p class="muted">No pending coin purchases.</p>';
+const done=all.filter(x=>x.status!=="pending").slice(0,5).map(x=>'<p class="muted">'+esc(x.who)+' · 🪙 '+fmtCoins(x.coins)+' · <span class="badge">'+esc(x.status)+'</span></p>').join("");
+return rows+done+'<div id="fyDbPurchases"></div>';}
+function fyCashoutsHtml(){const all=cashoutReqs();const pend=all.filter(x=>x.status==="pending");
+const rows=pend.length?pend.map(c=>'<p><b>'+esc(c.who)+'</b> · '+fmtCoins(c.coins)+' coins → ₦'+fmtCoins(c.payout)+(c.demo?' <span class="muted">demo</span>':"")+'<br><span class="muted">'+esc(c.bank||"")+(c.number?" · "+esc(c.number):"")+(c.acctName?" · "+esc(c.acctName):"")+'</span><br><button class="btn orange" onclick="fyApproveCashout(\''+c.id+'\')">Approve — mark paid</button> <button class="btn ghost" onclick="fyRejectCashout(\''+c.id+'\')">Reject</button></p>').join(""):'<p class="muted">No pending cash-out requests.</p>';
+const done=all.filter(x=>x.status!=="pending").slice(0,5).map(c=>'<p class="muted">'+esc(c.who)+' · '+fmtCoins(c.coins)+' coins · <span class="badge">'+esc(c.status)+'</span></p>').join("");
+return rows+done+'<div id="fyDbCashouts"></div>';}
 function fySetBadge(){const id=$("fyBadgeStudent").value,b=$("fyBadgeKind").value;const st=students.find(x=>x.id===id);if(st){st.badge=b;toast("Badge updated for "+st.name);}renderAdmin();}
 function renderAdmin(){if(!fyOwner){$("view-admin").innerHTML="";return;}
 const coinsIssued=typeof wallet!=="undefined"&&wallet?wallet.balance:2500;
 $("view-admin").innerHTML='<div class="ownerProof"><div class="crown">👑</div><h2>Owner Verified</h2><p style="font-size:19px;margin:4px 0">This is your site.</p><p style="opacity:.85">FUTES Yard · students-only campus of FUTES-IYIN</p></div>'+
 '<div class="statGrid"><div class="card"><b id="fyStatStudents">'+students.length+'</b>Students</div><div class="card"><b>'+feed.length+'</b>School posts</div><div class="card"><b>'+groups.length+'</b>Groups</div><div class="card"><b>🪙 '+coinsIssued+'</b>Coins (demo)</div></div>'+
 '<div class="card"><h3>📍 Private check-ins</h3><p class="muted">'+(sb?"Live from backend where available.":"Demo data — real check-ins load here once the backend is connected.")+'</p><div id="fyCheckins">'+fyDemoCheckins.map(c=>'<p>📍 <b>'+esc(c.who)+'</b> — '+esc(c.status)+' <span class="muted">'+esc(c.when)+' · demo</span></p>').join("")+'</div></div>'+
-'<div class="card"><h3>🪙 Cash-out requests</h3><div id="fyCashouts">'+fyDemoCashouts.map(c=>'<p><b>'+esc(c.who)+'</b> · '+c.coins+' coins → ₦'+c.payout+' <span class="badge">'+c.status+'</span> <span class="muted">demo</span></p>').join("")+'</div></div>'+
+'<div class="card"><h3>🏦 Coin payment account</h3><p class="muted">Students see this account when buying coins, on every device. Set it here and it is saved to the backend for all students.</p>'+(function(){const a=payAccount()||{};return '<input id="fyPayBank" placeholder="Bank (e.g. OPay)" value="'+esc(a.bank||"OPay")+'"><input id="fyPayNumber" inputmode="numeric" placeholder="Account number" value="'+esc(a.number||"")+'"><input id="fyPayName" placeholder="Account name" value="'+esc(a.name||"")+'">';})()+'<button class="btn orange" onclick="fySavePayAccount()">Save payment account</button></div>'+
+'<div class="card"><h3>🧾 Pending coin purchases</h3><p class="muted">Check the receipt, then approve to credit coins to the student wallet.</p><div id="fyPurchases">'+fyPurchasesHtml()+'</div></div>'+
+'<div class="card"><h3>🪙 Cash-out requests</h3><p class="muted">Send the money, then approve to mark paid.</p><div id="fyCashouts">'+fyCashoutsHtml()+'</div></div>'+
 '<div class="card"><h3>🚩 Reports</h3><div id="fyReports">'+fyDemoReports.map(r=>'<p>🚩 '+esc(r.target)+': '+esc(r.reason)+' <span class="muted">demo</span></p>').join("")+'</div></div>'+
 '<div class="card"><h3>🎖️ Badge manager</h3><div class="sendrow"><select id="fyBadgeStudent">'+students.map(x=>'<option value="'+x.id+'">'+esc(x.name)+' ('+esc(x.dept)+')</option>').join("")+'</select><select id="fyBadgeKind"><option value="">No badge</option><option value="course_rep">Course Rep</option><option value="sug_president">SUG President</option><option value="sug_executive">SUG Executive</option><option value="mediator">Mediator</option></select><button class="btn orange" onclick="fySetBadge()">Set badge</button></div><p class="muted">Current: '+students.filter(x=>x.badge).map(x=>esc(x.name)+" = "+esc(x.badge)).join(", ")+'</p></div>'+
 '<button class="btn" onclick="fyLockOwner()">🔒 Lock owner panel</button>';
