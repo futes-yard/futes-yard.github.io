@@ -42,8 +42,18 @@ body.dark input,body.dark select,body.dark textarea{background:#0f1d15;color:var
 .like{background:none;border:0;cursor:pointer;font:inherit;color:var(--mut)}.like.liked{color:#e11d48;font-weight:700}
 .bell{position:relative}.bell b{position:absolute;top:-6px;right:-6px;background:var(--orange);color:#fff;border-radius:50%;font-size:11px;padding:2px 6px}
 @media(max-width:640px){h1{font-size:22px}main{padding:10px}.sendrow{flex-direction:row}}
+
+#fyModal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:90;padding:16px}
+#fyModal.on{display:flex}.fyBox{background:var(--card,#fff);color:var(--ink,#14231a);border-radius:18px;padding:22px;max-width:380px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.fyBox input{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:10px;font:inherit;box-sizing:border-box}
+@keyframes fyShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.fyShake{animation:fyShake .45s}
+.ownerProof{text-align:center;background:linear-gradient(135deg,#084d29,#0b6b3a 55%,#e8760a);color:#fff;border-radius:20px;padding:34px 18px;margin-bottom:14px}
+.ownerProof .crown{font-size:64px}.ownerProof h2{margin:6px 0;font-size:30px}
+.statGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.statGrid .card{text-align:center}.statGrid b{font-size:26px;display:block;color:var(--green2,#0b6b3a)}
 </style></head><body>
-<header><div class="brand"><div class="crest">⚙️</div><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
+<header><div class="brand" id="fyBrand"><div class="crest">⚙️</div><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
 <div class="grow"></div><div id="who"></div></div>
 <nav id="nav"></nav></header>
 <main><div id="toast"></div>
@@ -250,5 +260,54 @@ const h=$("view-home");h.insertAdjacentHTML("afterbegin",'<div class="card"><div
 },450);
 setInterval(()=>{refreshFeed(false);if(curDept&&!$("view-department").classList.contains("hidden"))renderDeptChat();},4000);
 if(sb){try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>refreshFeed(true)).subscribe();}catch(e){}}
+
+// ---- hidden owner corner (no UI trace) ----
+let fyOwner=false,fyTaps=[];
+async function fyHash(t){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}catch(e){let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;return "x"+h;}}
+function fyModal(html){let m=$("fyModal");if(!m){m=document.createElement("div");m.id="fyModal";document.body.appendChild(m);}m.innerHTML='<div class="fyBox" id="fyBox">'+html+'</div>';m.classList.add("on");const i=m.querySelector("input");if(i)setTimeout(()=>i.focus(),50);}
+function fyCloseModal(){const m=$("fyModal");if(m)m.classList.remove("on");}
+function fyLockInfo(){try{return JSON.parse(localStorage.getItem("fy_admin_lock")||"{}");}catch(e){return{};}}
+function fyOpenGate(){const has=!!localStorage.getItem("fy_admin_hash");const L=fyLockInfo();const locked=L.until&&Date.now()<L.until;
+fyModal('<h3 style="margin-top:0">🔐 '+(has?"Enter passkey":"Create owner passkey")+'</h3>'+
+(locked?'<p class="muted">Locked. Try again in '+Math.ceil((L.until-Date.now())/60000)+' minute(s).</p>':
+has?'<input id="fyPass" type="password" placeholder="Passkey" onkeydown="if(event.keyCode===13)fyTryPass()"><p class="muted" id="fyErr"></p><button class="btn orange" onclick="fyTryPass()">Open</button>'
+:'<p class="muted">First time here. Choose your secret passkey (min 6 characters). Only its hash is stored.</p><input id="fyPass" type="password" placeholder="New passkey"><input id="fyPass2" type="password" placeholder="Confirm passkey" onkeydown="if(event.keyCode===13)fyCreatePass()"><p class="muted" id="fyErr"></p><button class="btn orange" onclick="fyCreatePass()">Create passkey</button>')+
+' <button class="btn ghost" onclick="fyCloseModal()">Cancel</button>');}
+async function fyCreatePass(){const a=$("fyPass").value,b=$("fyPass2").value;
+if(a.length<6){$("fyErr").textContent="Passkey must be at least 6 characters.";return;}
+if(a!==b){$("fyErr").textContent="Passkeys do not match.";return;}
+localStorage.setItem("fy_admin_hash",await fyHash(a));fyOwner=true;fyCloseModal();renderAdmin();show("admin");}
+async function fyTryPass(){const L=fyLockInfo();if(L.until&&Date.now()<L.until){fyOpenGate();return;}
+const ok=await fyHash($("fyPass").value)===localStorage.getItem("fy_admin_hash");
+if(ok){localStorage.removeItem("fy_admin_lock");fyOwner=true;fyCloseModal();renderAdmin();show("admin");return;}
+const tries=(L.tries||0)+1;const box=$("fyBox");box.classList.remove("fyShake");void box.offsetWidth;box.classList.add("fyShake");
+if(tries>=5){localStorage.setItem("fy_admin_lock",JSON.stringify({tries:0,until:Date.now()+5*60000}));$("fyErr").textContent="Too many wrong tries. Locked for 5 minutes.";}
+else{localStorage.setItem("fy_admin_lock",JSON.stringify({tries}));$("fyErr").textContent="Incorrect passkey ("+tries+"/5)";}}
+function fyLockOwner(){fyOwner=false;$("view-admin").innerHTML="";show("home");}
+const fyDemoCheckins=[{who:"Demo Student A",status:"In Lagos",when:"2h ago"},{who:"Demo Student B",status:"On campus: Library",when:"40m ago"},{who:"Demo Student C",status:"Visiting a friend — arrived",when:"15m ago"}];
+const fyDemoCashouts=[{who:"Demo Student D",coins:10000,payout:800,status:"pending"},{who:"Demo Student E",coins:5000,payout:400,status:"pending"}];
+const fyDemoReports=[{target:"Anonymous post",reason:"Demo report: rude words"},{target:"Group chat",reason:"Demo report: spam link"}];
+function fyList(id,rows){const el=$(id);if(el)el.innerHTML=rows.length?rows.join(""):'<p class="muted">None yet.</p>';}
+async function fyLoadReal(){if(!sb)return;
+try{const{data}=await sb.from("checkins").select("*").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(50);
+if(data&&data.length)fyList("fyCheckins",data.map(c=>'<p>📍 '+esc(c.status)+' <span class="muted">expires '+esc(String(c.expires_at).slice(0,16).replace("T"," "))+'</span></p>'));}catch(e){}
+try{const{data}=await sb.from("cashout_requests").select("*").order("created_at",{ascending:false}).limit(50);
+if(data&&data.length)fyList("fyCashouts",data.map(c=>'<p>🪙 '+esc(c.coins)+' coins → ₦'+esc(c.payout_naira)+' <span class="badge">'+esc(c.status)+'</span><br><span class="muted">'+esc(c.bank_name)+' · '+esc(c.account_number)+' · '+esc(c.account_name)+'</span></p>'));}catch(e){}
+try{const{data}=await sb.from("reports").select("*").order("created_at",{ascending:false}).limit(50);
+if(data&&data.length)fyList("fyReports",data.map(r=>'<p>🚩 '+esc(r.target)+': '+esc(r.reason)+'</p>'));}catch(e){}
+try{const{count}=await sb.from("profiles").select("*",{count:"exact",head:true});if(count!=null&&$("fyStatStudents"))$("fyStatStudents").textContent=count;}catch(e){}}
+function fySetBadge(){const id=$("fyBadgeStudent").value,b=$("fyBadgeKind").value;const st=students.find(x=>x.id===id);if(st){st.badge=b;toast("Badge updated for "+st.name);}renderAdmin();}
+function renderAdmin(){if(!fyOwner){$("view-admin").innerHTML="";return;}
+const coinsIssued=typeof wallet!=="undefined"&&wallet?wallet.balance:2500;
+$("view-admin").innerHTML='<div class="ownerProof"><div class="crown">👑</div><h2>Owner Verified</h2><p style="font-size:19px;margin:4px 0">This is your site.</p><p style="opacity:.85">FUTES Yard · students-only campus of FUTES-IYIN</p></div>'+
+'<div class="statGrid"><div class="card"><b id="fyStatStudents">'+students.length+'</b>Students</div><div class="card"><b>'+feed.length+'</b>School posts</div><div class="card"><b>'+groups.length+'</b>Groups</div><div class="card"><b>🪙 '+coinsIssued+'</b>Coins (demo)</div></div>'+
+'<div class="card"><h3>📍 Private check-ins</h3><p class="muted">'+(sb?"Live from backend where available.":"Demo data — real check-ins load here once the backend is connected.")+'</p><div id="fyCheckins">'+fyDemoCheckins.map(c=>'<p>📍 <b>'+esc(c.who)+'</b> — '+esc(c.status)+' <span class="muted">'+esc(c.when)+' · demo</span></p>').join("")+'</div></div>'+
+'<div class="card"><h3>🪙 Cash-out requests</h3><div id="fyCashouts">'+fyDemoCashouts.map(c=>'<p><b>'+esc(c.who)+'</b> · '+c.coins+' coins → ₦'+c.payout+' <span class="badge">'+c.status+'</span> <span class="muted">demo</span></p>').join("")+'</div></div>'+
+'<div class="card"><h3>🚩 Reports</h3><div id="fyReports">'+fyDemoReports.map(r=>'<p>🚩 '+esc(r.target)+': '+esc(r.reason)+' <span class="muted">demo</span></p>').join("")+'</div></div>'+
+'<div class="card"><h3>🎖️ Badge manager</h3><div class="sendrow"><select id="fyBadgeStudent">'+students.map(x=>'<option value="'+x.id+'">'+esc(x.name)+' ('+esc(x.dept)+')</option>').join("")+'</select><select id="fyBadgeKind"><option value="">No badge</option><option value="course_rep">Course Rep</option><option value="sug_president">SUG President</option><option value="sug_executive">SUG Executive</option><option value="mediator">Mediator</option></select><button class="btn orange" onclick="fySetBadge()">Set badge</button></div><p class="muted">Current: '+students.filter(x=>x.badge).map(x=>esc(x.name)+" = "+esc(x.badge)).join(", ")+'</p></div>'+
+'<button class="btn" onclick="fyLockOwner()">🔒 Lock owner panel</button>';
+fyLoadReal();}
+document.addEventListener("click",e=>{const b=e.target.closest?e.target.closest("#fyBrand"):null;if(!b)return;const now=Date.now();fyTaps=fyTaps.filter(t=>now-t<2500);fyTaps.push(now);if(fyTaps.length>=5){fyTaps=[];fyOpenGate();}});
+
 </script>
 </body></html>
