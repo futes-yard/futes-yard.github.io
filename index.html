@@ -161,6 +161,30 @@ body.dark .chat.wa .bubble.mine{background:#005c4b}
 @media(max-width:640px){.chat.wa{max-height:380px}.waHead b{font-size:15px}.chat.wa .bubble{max-width:88%}}
 .locGrid{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.locBtn{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:8px 11px;border-radius:999px;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600;min-height:40px}.locBtn.on{background:var(--green);color:#fff;border-color:var(--green)}.locBtn .cnt{background:var(--orange);color:#fff;border-radius:999px;padding:0 6px;font-size:11px;margin-left:4px}.locBadge{background:#fff7ed;color:#9a4a05;border-color:#fed7aa}body.dark .locBadge{background:#2a1c0d;color:#fdba74;border-color:#7c4a12}@media(max-width:640px){.locBtn{font-size:13px;padding:7px 10px;min-height:38px}}
 .idPreview{display:block;max-width:100%;max-height:220px;border-radius:12px;border:1px solid var(--line);margin:8px auto;object-fit:contain}.idThumb{width:110px;max-height:80px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer;flex:none}
+
+/* WhatsApp-style chat media: emoji, stickers, photo/video */
+.waSend .iconBtn{flex:none;width:42px;height:42px;min-height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:20px;cursor:pointer;display:grid;place-items:center;padding:0}
+.waSend .iconBtn.on{background:#e7f4ec;border-color:var(--green)}
+.emojiPicker{background:var(--card);border-top:1px solid var(--line);padding:8px}
+.emojiTabs{display:flex;gap:6px;margin-bottom:6px}
+.emojiTabs button{flex:1;padding:7px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:inherit;font-weight:700;min-height:38px}
+.emojiTabs button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.emojiGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:2px;max-height:190px;overflow:auto}
+.emojiGrid button{background:none;border:0;font-size:24px;padding:6px 0;cursor:pointer;border-radius:10px;min-height:42px}
+.emojiGrid button:hover{background:#e7f4ec}
+.stickerGrid{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
+.stickerGrid button{font-size:46px;min-height:64px}
+.stickerMsg{align-self:flex-start;text-align:left;padding:2px 6px;max-width:82%}
+.stickerMsg.mine{align-self:flex-end;text-align:right}
+.stickerMsg .stickerEmoji{font-size:64px;line-height:1.15;display:block}
+.stickerMsg .bname{display:block;font-size:12px;font-weight:700;color:var(--green)}
+.stickerMsg .btime{display:block;font-size:10.5px;color:var(--mut)}
+.chatImg{display:block;max-width:260px;width:100%;border-radius:8px;cursor:pointer;margin:2px 0}
+.chatVideo{display:block;max-width:280px;width:100%;border-radius:8px;margin:2px 0;background:#000}
+.mediaPrev{background:var(--card);border-top:1px solid var(--line);padding:8px;display:flex;gap:10px;align-items:center}
+.mediaPrev img,.mediaPrev video{width:84px;height:64px;object-fit:cover;border-radius:10px;background:#000;flex:none}
+.mediaPrev .grow{min-width:0}
+@media(max-width:640px){.waSend{gap:5px;padding:7px}.waSend .iconBtn{width:38px;height:38px;min-height:38px;font-size:18px}.waSend .btn{padding:9px 12px}.chatImg{max-width:220px}.chatVideo{max-width:240px}.stickerMsg .stickerEmoji{font-size:54px}.emojiGrid{max-height:170px}}
 </style></head><body>
 <header><div class="brand" id="fyBrand"><img class="crest" src="icon-192.png?v=2" alt="FUTES Yard logo"><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
 <div class="grow"></div><div id="who"></div></div>
@@ -365,7 +389,14 @@ me.badge="";me.badge_label="";me.badge_scope="";localStorage.setItem("fy_me",JSO
 function whenText(t){if(!t)return"";const d=new Date(t);if(isNaN(d))return String(t);const mins=Math.floor((Date.now()-d)/60000);if(mins<1)return"now";if(mins<60)return mins+"m";const h=Math.floor(mins/60);if(h<24)return h+"h";return d.toLocaleDateString();}
 function fmtTime(t){if(!t)return"";const d=new Date(t);if(isNaN(d))return"";const time=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});return d.toDateString()===new Date().toDateString()?time:d.toLocaleDateString()+" "+time;}
 function bubbleHtml(m){const mine=me&&((m.sender_id&&me.id&&m.sender_id===me.id)||m.from===me.name);
-return '<div class="bubble'+(mine?" mine":"")+'">'+(mine?"":'<span class="bname">'+esc(m.from)+'</span>')+esc(m.body)+(m.at?'<span class="btime">'+esc(fmtTime(m.at))+'</span>':"")+'</div>';}
+const nameHtml=mine?"":'<span class="bname">'+esc(m.from)+'</span>';
+const timeHtml=m.at?'<span class="btime">'+esc(fmtTime(m.at))+'</span>':"";
+if(m.media_type==="sticker")return '<div class="stickerMsg'+(mine?" mine":"")+'">'+nameHtml+'<span class="stickerEmoji">'+esc(m.body)+'</span>'+timeHtml+'</div>';
+let mediaHtml="";
+if(m.media_type==="image"&&m.media_url)mediaHtml='<img class="chatImg" src="'+esc(m.media_url)+'" alt="Photo" loading="lazy" onclick="window.open(this.src,\'_blank\')">';
+else if(m.media_type==="video"&&m.media_url)mediaHtml='<video class="chatVideo" src="'+esc(m.media_url)+'" controls preload="metadata" playsinline></video>';
+const cap=(m.body&&String(m.body).trim())?esc(m.body):"";
+return '<div class="bubble'+(mine?" mine":"")+'">'+nameHtml+mediaHtml+cap+timeHtml+'</div>';}
 function scrollChat(box){if(box)requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});}
 function memberRow(st){return '<div class="row" style="margin:6px 0"><div class="avatar">'+esc((st.name||"S")[0])+'</div><div class="grow"><b>'+esc(st.name)+'</b> <span class="muted">'+esc(st.dept)+' · '+esc(st.level)+'L</span>'+(st.badge?' <span class="badge orange">'+esc(badgeLabel(st.badge,st.badge_label))+'</span>':'')+locBadge(st)+'</div><button class="btn ghost" onclick="openProfile(\''+st.id+'\')">View</button></div>';}
 function syncMeStudent(){if(!me||!me.name||pendingApproval()){if(me)students=students.filter(x=>x.id!==me.id);return;}const mine={id:me.id||"me",name:me.name,dept:me.department||"",fac:me.faculty||"",level:me.level||"",badge:me.badge||"",badge_label:me.badge_label||"",badge_scope:me.badge_scope||"",location_status:me.location_status||null,location_updated_at:me.location_updated_at||null,posts:(students.find(x=>x.id===(me.id||"me"))||{}).posts||[]};
@@ -387,9 +418,11 @@ students.forEach(st=>st.posts=posts.filter(x=>x.author_id===st.id&&x.scope!=="an
 try{const{data:gs}=await sb.from("groups").select("id,name,description,created_by,created_at").order("created_at",{ascending:false});
 if(Array.isArray(gs)){let members=[],gmsgs=[];
 try{const r=await sb.from("group_members").select("group_id,user_id");if(Array.isArray(r.data))members=r.data;}catch(e){}
-try{const r=await sb.from("messages").select("id,kind,thread_key,sender_id,body,created_at").eq("kind","group").order("created_at",{ascending:true}).limit(500);if(Array.isArray(r.data))gmsgs=r.data;}catch(e){}
+try{let r=await sb.from("messages").select("id,kind,thread_key,sender_id,body,media_url,media_type,created_at").eq("kind","group").order("created_at",{ascending:true}).limit(500);
+if(r.error)r=await sb.from("messages").select("id,kind,thread_key,sender_id,body,created_at").eq("kind","group").order("created_at",{ascending:true}).limit(500);
+if(Array.isArray(r.data))gmsgs=r.data;}catch(e){}
 const byId={};students.forEach(x=>byId[x.id]=x);
-groups=gs.map(g=>({id:g.id,name:g.name,desc:g.description||"",created_by:g.created_by,members:members.filter(m=>m.group_id===g.id).map(m=>m.user_id),msgs:gmsgs.filter(m=>m.thread_key===g.id).map(m=>({from:(byId[m.sender_id]||{}).name||"Student",sender_id:m.sender_id,body:m.body,at:m.created_at}))}));}}catch(e){}
+groups=gs.map(g=>({id:g.id,name:g.name,desc:g.description||"",created_by:g.created_by,members:members.filter(m=>m.group_id===g.id).map(m=>m.user_id),msgs:mapChatMsgs(gmsgs.filter(m=>m.thread_key===g.id))}));}}catch(e){}
 try{const{data:ds}=await sb.from("debates").select("id,topic,side_a,side_b,created_at").order("created_at",{ascending:false}).limit(1);
 if(Array.isArray(ds)&&ds.length){const d=ds[0];let va=0,vb=0,voted=null;
 try{const{data:votes}=await sb.from("debate_votes").select("user_id,side").eq("debate_id",d.id);
@@ -438,6 +471,114 @@ function renderFaculties(){$("view-faculties").innerHTML='<h2>🎓 Faculties</h2
 function openFaculty(f){window._openFac=true;show("faculties");window._openFac=false;
 $("view-faculties").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Home</button><h2>'+esc(f)+'</h2><p class="muted">Tap your department to meet everybody there.</p><div class="grid">'+
 FACULTIES[f].map(d=>'<div class="card dept" onclick="openDept(\''+d.replace(/'/g,"\\'")+'\',\''+f.replace(/'/g,"\\'")+'\')"><h3>'+esc(d)+'</h3><p class="muted">'+students.filter(s=>s.dept===d).length+' students here</p></div>').join("")+'</div>';}
+
+/* ===== WhatsApp-style chat media (emoji / stickers / photo / video) ===== */
+const CHAT_EMOJIS="😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😅 😭 😡 👍 👏 🙏 🔥 ❤️ 💯 🎉 🥳 😴 🤯 🥰 😇 🙌 💪 👀 🎓 📚 ⚽ 🍽️ 🏠 🚶 🛒 📍 ✅ ❌ ⭐ 🌟 💡 📢 🕊️ 🤝 😂".split(" ").filter((v,i,a)=>a.indexOf(v)===i);
+const CHAT_STICKERS=["😂","🔥","👏","🎉","❤️","👍","🙏","💯","😍","🤔","😭","🥳","😎","🤯","🙌","💪","🎓","⚽","🥰","😴"];
+let chatUi={}; // key -> {tab:null|"emoji"|"sticker", file, previewUrl, mediaType, busy}
+function chatKey(ctx){return ctx.replace(/[^a-zA-Z0-9_-]/g,"_");}
+function chatState(ctx){const k=chatKey(ctx);if(!chatUi[k])chatUi[k]={tab:null,file:null,previewUrl:"",mediaType:"",busy:false};return chatUi[k];}
+function chatInputId(ctx){if(ctx==="dept")return "deptInput";if(ctx.startsWith("dm:"))return "dmInput";return "gi-"+ctx.slice(6);}
+function pickerHtml(ctx){const st=chatState(ctx);if(!st.tab)return "";
+const grid=st.tab==="sticker"
+?'<div class="emojiGrid stickerGrid">'+CHAT_STICKERS.map(e=>'<button title="Send sticker" onclick="sendSticker(\''+ctx+'\',\''+e+'\')">'+e+'</button>').join("")+'</div>'
+:'<div class="emojiGrid">'+CHAT_EMOJIS.map(e=>'<button onclick="insertEmoji(\''+ctx+'\',\''+e+'\')">'+e+'</button>').join("")+'</div>';
+return '<div class="emojiTabs"><button class="'+(st.tab==="emoji"?"on":"")+'" onclick="setChatTab(\''+ctx+'\',\'emoji\')">😊 Emoji</button><button class="'+(st.tab==="sticker"?"on":"")+'" onclick="setChatTab(\''+ctx+'\',\'sticker\')">🎉 Stickers</button></div>'+grid;}
+function previewHtml(ctx){const st=chatState(ctx);if(!st.file)return "";
+const media=st.mediaType==="video"
+?'<video src="'+esc(st.previewUrl)+'" controls muted playsinline></video>'
+:'<img src="'+esc(st.previewUrl)+'" alt="Photo preview">';
+return media+'<div class="grow"><b>'+(st.mediaType==="video"?"🎬 Video ready":"📷 Photo ready")+'</b><div class="muted">Add a caption below if you like, then tap Send (or press Enter).</div></div><button class="btn ghost" onclick="clearChatFile(\''+ctx+'\')">✕ Remove</button>';}
+function chatComposerHtml(ctx,placeholder,value,oninput){const st=chatState(ctx);const k=chatKey(ctx);const inputId=chatInputId(ctx);
+return '<div class="emojiPicker'+(st.tab?"":" hidden")+'" id="picker-'+k+'">'+pickerHtml(ctx)+'</div>'
++'<div class="mediaPrev'+(st.file?"":" hidden")+'" id="prev-'+k+'">'+previewHtml(ctx)+'</div>'
++'<div class="waSend">'
++'<button class="iconBtn'+(st.tab?" on":"")+'" id="emojiBtn-'+k+'" title="Emoji & stickers" onclick="toggleChatPicker(\''+ctx+'\')">😊</button>'
++'<label class="iconBtn" title="Send photo or video">📎<input type="file" accept="image/*,video/*" class="hidden" onchange="onChatFile(event,\''+ctx+'\')"></label>'
++'<input id="'+inputId+'" placeholder="'+esc(placeholder)+'" value="'+esc(value||"")+'"'+(oninput?' oninput="'+oninput+'"':"")+' onkeydown="if(event.keyCode===13){event.preventDefault();sendChat(\''+ctx+'\')}">'
++'<button class="btn" onclick="sendChat(\''+ctx+'\')">Send ➤</button></div>';}
+function refreshChatChrome(ctx){const st=chatState(ctx);const k=chatKey(ctx);
+const pk=$("picker-"+k);if(pk){pk.innerHTML=pickerHtml(ctx);pk.classList.toggle("hidden",!st.tab);}
+const pv=$("prev-"+k);if(pv){pv.innerHTML=previewHtml(ctx);pv.classList.toggle("hidden",!st.file);}
+const eb=$("emojiBtn-"+k);if(eb)eb.classList.toggle("on",!!st.tab);}
+function toggleChatPicker(ctx){const st=chatState(ctx);st.tab=st.tab?null:"emoji";refreshChatChrome(ctx);}
+function setChatTab(ctx,tab){chatState(ctx).tab=tab;refreshChatChrome(ctx);}
+function insertEmoji(ctx,emoji){const el=$(chatInputId(ctx));if(!el)return;
+const a=el.selectionStart==null?el.value.length:el.selectionStart,b=el.selectionEnd==null?a:el.selectionEnd;
+el.value=el.value.slice(0,a)+emoji+el.value.slice(b);
+if(ctx.startsWith("group:"))gDrafts[ctx.slice(6)]=el.value;
+el.focus();const pos=a+emoji.length;try{el.setSelectionRange(pos,pos);}catch(e){}}
+function clearChatFile(ctx){const st=chatState(ctx);if(st.previewUrl)URL.revokeObjectURL(st.previewUrl);
+st.file=null;st.previewUrl="";st.mediaType="";refreshChatChrome(ctx);}
+function onChatFile(ev,ctx){const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(!f)return;
+if(!me){show("auth");return;}if(pendingApproval()){show("waiting");return;}
+const isImg=f.type.startsWith("image/"),isVid=f.type.startsWith("video/");
+if(!isImg&&!isVid){toast("Choose a photo or video file 📷🎬");return;}
+if(isImg&&f.size>10*1024*1024){toast("Photo too big — max 10MB. Choose a smaller photo.");return;}
+if(isVid&&f.size>25*1024*1024){toast("Video too big — max 25MB. Choose a shorter video.");return;}
+const st=chatState(ctx);if(st.previewUrl)URL.revokeObjectURL(st.previewUrl);
+st.file=f;st.mediaType=isVid?"video":"image";st.previewUrl=URL.createObjectURL(f);
+refreshChatChrome(ctx);const el=$(chatInputId(ctx));if(el)el.focus();}
+async function compressChatImage(file){const url=URL.createObjectURL(file);
+try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
+const scale=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));
+if(scale>=1&&file.size<800*1024)return file;
+const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);
+const blob=await new Promise(res=>c.toBlob(res,"image/jpeg",0.82));
+return blob||file;}catch(e){return file;}finally{URL.revokeObjectURL(url);}}
+function chatTarget(ctx){ // -> {kind,thread,list,render,backendOk} or null with toast shown
+if(ctx==="dept")return{kind:"department",thread:curDept,list:(deptMsgs[curDept]=deptMsgs[curDept]||[]),render:()=>renderDeptChat(),backendOk:!!curDept};
+if(ctx.startsWith("dm:")){const id=ctx.slice(3);return{kind:"dm",thread:dmKey(id),list:(dmMsgs[id]=dmMsgs[id]||[]),render:()=>renderDM(id),backendOk:!!(me&&me.id)};}
+if(ctx.startsWith("group:")){const id=ctx.slice(6);const g=groups.find(x=>x.id===id);if(!g)return null;
+if(!g.members.includes(me.id)){toast("Join the group first — only members can send.");return null;}
+return{kind:"group",thread:id,list:g.msgs,render:()=>{renderGroups();const inp=$("gi-"+id);if(inp)inp.focus();},backendOk:/^[0-9a-f-]{36}$/i.test(id)};}
+return null;}
+async function insertChatBackend(t,msg){if(!sb||!me||!me.id||!t.backendOk)return;
+const row={kind:t.kind,thread_key:t.thread,sender_id:me.id,body:msg.body||""};
+if(msg.media_type){row.media_url=msg.media_url||null;row.media_type=msg.media_type;}
+const{error}=await sb.from("messages").insert(row);
+if(error&&msg.media_type&&/media_|column/i.test(error.message)){
+const{error:e2}=await sb.from("messages").insert({kind:t.kind,thread_key:t.thread,sender_id:me.id,body:msg.body||(msg.media_type==="sticker"?"":msg.media_type)});
+if(!e2)toast("Sent as text only — media needs the database update.");else toast(e2.message);}
+else if(error)toast(error.message);}
+function pushChatMsg(ctx,msg){const t=chatTarget(ctx);if(!t)return false;
+t.list.push(msg);t.render();insertChatBackend(t,msg);return true;}
+function sendSticker(ctx,emoji){if(!me){show("auth");return;}if(pendingApproval()){show("waiting");return;}
+pushChatMsg(ctx,{from:me.name,sender_id:me.id,body:emoji,media_type:"sticker",media_url:null,at:Date.now()});}
+async function sendChatMedia(ctx,caption){const st=chatState(ctx);if(!st.file||st.busy)return;
+st.busy=true;toast(st.mediaType==="video"?"🎬 Uploading video…":"📷 Uploading photo…");
+try{let url=st.previewUrl,uploaded=false;
+if(sb&&me&&me.id){let blob=st.file,ext="jpg",ctype=st.file.type||"application/octet-stream";
+if(st.mediaType==="image"){blob=await compressChatImage(st.file);ext="jpg";ctype="image/jpeg";}
+else{ext=(st.file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";}
+const path=me.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,10)+"."+ext;
+const{error}=await sb.storage.from("chat-media").upload(path,blob,{contentType:ctype,upsert:false});
+if(error)throw error;
+const{data}=sb.storage.from("chat-media").getPublicUrl(path);
+url=data.publicUrl;uploaded=true;}
+const msg={from:me.name,sender_id:me.id,body:caption||"",media_type:st.mediaType,media_url:url,at:Date.now()};
+const keepUrl=uploaded?null:st.previewUrl;
+st.file=null;st.mediaType="";st.previewUrl="";st.tab=null;
+const el=$(chatInputId(ctx));if(el)el.value="";if(ctx.startsWith("group:"))gDrafts[ctx.slice(6)]="";
+refreshChatChrome(ctx);
+if(!pushChatMsg(ctx,msg)&&keepUrl)URL.revokeObjectURL(keepUrl);
+if(!uploaded)toast("Shown on this device only — log in to send media to others.");
+}catch(e){toast("Upload failed: "+(e&&e.message?e.message:e)+" — try again.");}
+finally{st.busy=false;}}
+function sendChat(ctx){if(!me){show("auth");return;}if(pendingApproval()){show("waiting");return;}
+const el=$(chatInputId(ctx));const v=el?el.value.trim():"";const st=chatState(ctx);
+if(st.file){sendChatMedia(ctx,v);return;}
+if(!v)return;
+if(pushChatMsg(ctx,{from:me.name,sender_id:me.id,body:v,at:Date.now()})){
+if(el)el.value="";if(ctx.startsWith("group:"))gDrafts[ctx.slice(6)]="";
+const inp=$(chatInputId(ctx));if(inp)inp.focus();}}
+async function fetchChatMessages(kind,thread,limit){if(!sb)return null;
+let r=await sb.from("messages").select("id,sender_id,body,media_url,media_type,created_at").eq("kind",kind).eq("thread_key",thread).order("created_at",{ascending:true}).limit(limit||200);
+if(r.error)r=await sb.from("messages").select("id,sender_id,body,created_at").eq("kind",kind).eq("thread_key",thread).order("created_at",{ascending:true}).limit(limit||200);
+return Array.isArray(r.data)?r.data:null;}
+function mapChatMsgs(data){const byId={};students.forEach(x=>byId[x.id]=x);
+return data.map(m=>({from:(byId[m.sender_id]||{}).name||"Student",sender_id:m.sender_id,body:m.body||"",media_url:m.media_url||null,media_type:m.media_type||null,at:m.created_at}));}
 let curDept="";
 function openDept(d,f){const prevInput=(curDept===d&&$("deptInput"))?$("deptInput").value:"";curDept=d;show("department");const members=students.filter(s=>s.dept===d);
 const rep=members.find(s=>s.badge==="course_rep");
@@ -447,28 +588,24 @@ $("view-department").innerHTML='<button class="btn ghost" onclick="openFaculty(\
 '<div class="waMembers"><b>Everybody here</b>'+(rep?' <span class="badge orange">📌 Course Rep: '+esc(rep.name)+'</span>':'')+
 (members.length?members.map(memberRow).join(""):'<p class="muted">No students yet — be the first from your department.</p>')+'</div>'+
 '<div class="chat wa" id="deptChat"></div>'+
-'<div class="waSend"><input id="deptInput" placeholder="Message '+esc(d)+'…" value="'+esc(prevInput)+'" onkeydown="if(event.keyCode===13){event.preventDefault();sendDept()}"><button class="btn" onclick="sendDept()">Send ➤</button></div></div>';
+chatComposerHtml("dept","Message "+d+"…",prevInput)+'</div>';
 renderDeptChat();loadDeptChat();}
-async function loadDeptChat(){if(!sb||!curDept)return;try{const{data}=await sb.from("messages").select("id,sender_id,body,created_at").eq("kind","department").eq("thread_key",curDept).order("created_at",{ascending:true}).limit(200);
-if(Array.isArray(data)){const byId={};students.forEach(x=>byId[x.id]=x);deptMsgs[curDept]=data.map(m=>({from:(byId[m.sender_id]||{}).name||"Student",sender_id:m.sender_id,body:m.body,at:m.created_at}));renderDeptChat();}}catch(e){}}
+async function loadDeptChat(){if(!sb||!curDept)return;try{const data=await fetchChatMessages("department",curDept,200);
+if(data){deptMsgs[curDept]=mapChatMsgs(data);renderDeptChat();}}catch(e){}}
 function renderDeptChat(){const box=$("deptChat");if(!box)return;const msgs=deptMsgs[curDept]||[];
 box.innerHTML=msgs.length?msgs.map(bubbleHtml).join(""):'<p class="muted">No messages yet — start the conversation in your department.</p>';scrollChat(box);}
-function sendDept(){const v=$("deptInput").value.trim();if(!v)return;if(!me){show("auth");return;}
-(deptMsgs[curDept]=deptMsgs[curDept]||[]).push({from:me.name,sender_id:me.id,body:v,at:Date.now()});$("deptInput").value="";renderDeptChat();
-if(sb)sb.from("messages").insert({kind:"department",thread_key:curDept,sender_id:me.id,body:v});}
-function openProfile(id){const s=students.find(x=>x.id===id);if(!s)return;show("profile");
+function sendDept(){sendChat("dept");}
+let curDmId="";function openProfile(id){const s=students.find(x=>x.id===id);if(!s)return;curDmId=id;show("profile");
 $("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Back</button><div class="card"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:26px">'+esc(s.name[0])+'</div><div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+locBadge(s)+(locFresh(s)?' <span class="muted">updated '+esc(locAgo(s.location_updated_at))+'</span>':'')+((me&&s.id===me.id)?' <button class="btn ghost" onclick="show(\'positions\')">🎖️ '+(s.badge?'My post':'Claim my post')+'</button>':'')+'</div></div>'+
 +((me&&s.id===me.id)?locPickerHtml("Profile"):"")+'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
-'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Coins to gift '+esc(s.name.split(" ")[0])+'"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Your balance: 🪙 '+fmtCoins(wallet.balance)+' coins</p>'+'<h3>Message</h3><div class="chat wa" id="dmChat"></div><div class="sendrow"><input id="dmInput" placeholder="Message '+esc(s.name.split(" ")[0])+'…" onkeydown="if(event.keyCode===13)sendDM(\''+s.id+'\')"><button class="btn orange" onclick="sendDM(\''+s.id+'\')">Send</button></div></div>';
+'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Coins to gift '+esc(s.name.split(" ")[0])+'"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Your balance: 🪙 '+fmtCoins(wallet.balance)+' coins</p>'+'<h3>Message</h3><div class="chat wa" id="dmChat"></div>'+chatComposerHtml("dm:"+s.id,"Message "+s.name.split(" ")[0]+"…","")+'</div>';
 renderDM(id);loadDM(id);}
 function renderDM(id){const box=$("dmChat");if(!box)return;const msgs=dmMsgs[id]||[];
 box.innerHTML=msgs.length?msgs.map(bubbleHtml).join(""):'<p class="muted">No messages yet — say hello.</p>';scrollChat(box);}
 function dmKey(id){return [String(me&&me.id||"me"),String(id)].sort().join(":");}
-async function loadDM(id){if(!sb||!me||!me.id)return;try{const{data}=await sb.from("messages").select("id,sender_id,body,created_at").eq("kind","dm").eq("thread_key",dmKey(id)).order("created_at",{ascending:true}).limit(200);
-if(Array.isArray(data)){const byId={};students.forEach(x=>byId[x.id]=x);dmMsgs[id]=data.map(m=>({from:(byId[m.sender_id]||{}).name||"Student",sender_id:m.sender_id,body:m.body,at:m.created_at}));renderDM(id);}}catch(e){}}
-function sendDM(id){const v=$("dmInput").value.trim();if(!v)return;if(!me){show("auth");return;}
-(dmMsgs[id]=dmMsgs[id]||[]).push({from:me.name,sender_id:me.id,body:v,at:Date.now()});$("dmInput").value="";renderDM(id);
-if(sb&&me.id)sb.from("messages").insert({kind:"dm",thread_key:dmKey(id),sender_id:me.id,body:v});}
+async function loadDM(id){if(!sb||!me||!me.id)return;try{const data=await fetchChatMessages("dm",dmKey(id),200);
+if(data){dmMsgs[id]=mapChatMsgs(data);renderDM(id);}}catch(e){}}
+function sendDM(id){sendChat("dm:"+id);}
 let gFormOpen=false,gPickFilter="everyone",gPickQuery="",gNameVal="",gDescVal="",gSelected=new Set(),gDrafts={};
 function goCreateGroup(){gFormOpen=true;show("groups");renderGroups();const el=$("gName");if(el)el.focus();}
 function toggleGroupForm(){gFormOpen=!gFormOpen;renderGroups();if(gFormOpen){const el=$("gName");if(el)el.focus();}}
@@ -495,7 +632,7 @@ const memStudents=g.members.map(id=>students.find(x=>x.id===id)).filter(Boolean)
 return '<div class="card waCard"><div class="waHead"><div class="avatar">👥</div><div class="grow"><b>'+esc(g.name)+'</b><div class="muted">'+g.members.length+' member'+(g.members.length===1?"":"s")+(g.desc?' · '+esc(g.desc):'')+'</div></div></div>'+
 (memStudents.length?'<div class="waMembers">'+memStudents.map(memberRow).join("")+'</div>':'')+
 '<div class="chat wa" id="gchat-'+g.id+'">'+(g.msgs.length?g.msgs.map(bubbleHtml).join(""):'<p class="muted">No messages yet — say hello to the group.</p>')+'</div>'+
-(isMember?'<div class="waSend"><input id="gi-'+g.id+'" placeholder="Message '+esc(g.name)+'…" value="'+esc(gDrafts[g.id]||"")+'" oninput="gDrafts[\''+g.id+'\']=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();sendGroup(\''+g.id+'\')}"><button class="btn" onclick="sendGroup(\''+g.id+'\')">Send ➤</button></div>'
+(isMember?chatComposerHtml("group:"+g.id,"Message "+g.name+"…",gDrafts[g.id]||"","gDrafts['"+g.id+"']=this.value")
 :'<div class="waSend"><span class="muted grow">Only members can send messages here.</span>'+(me?'<button class="btn orange" onclick="joinGroup(\''+g.id+'\')">Join group</button>':'<button class="btn orange" onclick="show(\'auth\')">Log in to join</button>')+'</div>')+
 '</div>';}).join(""):'<div class="card"><p class="muted">No groups yet — tap Create group and add your people.</p></div>');
 groups.forEach(g=>scrollChat($("gchat-"+g.id)));}
@@ -512,12 +649,7 @@ renderGroups();}catch(e){toast("Group saved on this device only");}}}
 async function joinGroup(id){if(!me){show("auth");return;}const g=groups.find(x=>x.id===id);if(!g||g.members.includes(me.id))return;
 g.members.push(me.id);renderGroups();toast("You joined "+g.name);
 if(sb&&me.id&&/^[0-9a-f-]{36}$/i.test(id)){const{error}=await sb.from("group_members").insert({group_id:id,user_id:me.id});if(error)toast(error.message);}}
-function sendGroup(id){const el=$("gi-"+id);if(!el)return;const v=el.value.trim();if(!v)return;if(!me){show("auth");return;}
-const g=groups.find(x=>x.id===id);if(!g)return;
-if(!g.members.includes(me.id)){toast("Join the group first — only members can send.");return;}
-g.msgs.push({from:me.name,sender_id:me.id,body:v,at:Date.now()});gDrafts[id]="";renderGroups();
-const inp=$("gi-"+id);if(inp)inp.focus();
-if(sb&&me.id&&/^[0-9a-f-]{36}$/i.test(id))sb.from("messages").insert({kind:"group",thread_key:id,sender_id:me.id,body:v});}
+function sendGroup(id){sendChat("group:"+id);}
 function renderAnon(){$("view-anon").innerHTML='<h2>🎭 Anonymous corner</h2><p class="muted">Your name is hidden from students. Keep it clean — abuse can be reported.</p><div class="card"><div class="sendrow"><input id="anonInput" placeholder="Drop an anonymous message…" onkeydown="if(event.keyCode===13)postAnon()"><button class="btn orange" onclick="postAnon()">Post</button></div></div>'+
 (anonPosts.length?anonPosts.map(p=>'<div class="card"><span class="badge">Anonymous</span><p>'+esc(p.body)+'</p><p class="muted">'+esc(p.when)+'</p></div>').join(""):'<div class="card"><p class="muted">No anonymous messages yet — drop the first one.</p></div>');}
 function postAnon(){const v=$("anonInput").value.trim();if(!v)return;if(!me){show("auth");return;}
@@ -674,7 +806,11 @@ $("view-home").innerHTML='<div class="skel"></div><div class="skel"></div>';
 setTimeout(()=>{renderAll();if(pendingApproval())show("waiting");else show("home");if(me&&me.id)refreshMyProfile(false);else loadRealData();},450);
 setInterval(()=>{refreshFeed(false);if(curDept&&!$("view-department").classList.contains("hidden"))renderDeptChat();},4000);
 loadPayAccount();
-if(sb){try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>loadRealData()).subscribe();}catch(e){}}
+if(sb){try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>loadRealData())
+.on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},()=>{
+if(curDept&&!$("view-department").classList.contains("hidden"))loadDeptChat();
+else if(!$("view-groups").classList.contains("hidden"))loadRealData();
+else if(curDmId&&!$("view-profile").classList.contains("hidden"))loadDM(curDmId);}).subscribe();}catch(e){}}
 
 // ---- hidden owner corner (no UI trace) ----
 let fyOwner=false,fyTaps=[];
