@@ -271,6 +271,13 @@ body.dark .annBar{background:#24382b}
 .annLike.on{background:#ffe4e6;border-color:#fda4af}
 body.dark .annLike.on{background:#3b1220}
 @media(max-width:640px){.fyBellBtn,.fyDarkBtn{width:40px;height:40px;min-height:40px;font-size:17px}.annVote{min-width:118px}}
+/* NO BLINK: nothing on this site animates, transitions or shimmers. Ever. */
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.btn:hover,.place:hover,.fac:hover,.dept:hover{transform:none!important;box-shadow:none!important}
+.skel{animation:none!important;background:var(--card)!important}
+#toast{transition:none!important}.fyTopMenu.on{animation:none!important}.fyShake{animation:none!important}
+.bar i,.fyVsBar i,.fyVsBar u{transition:none!important}
+img{decoding:async}
 </style></head><body>
 <header><div class="brand" id="fyBrand"><img class="crest" src="icon-192.png" alt="FUTES Yard logo"><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
 <div class="grow"></div><div id="who"></div></div>
@@ -295,7 +302,7 @@ body.dark .annLike.on{background:#3b1220}
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-23-arena-live-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-23-no-blink-2";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -312,16 +319,85 @@ setInterval(fyCheckFreshBuild,300000);setInterval(fyMaybeQuietUpdate,15000);setT
 <script src="config.js"></script>
 <script>
 
-/* Invisible updates: identical HTML never touches the DOM, so polling cannot
-   blink, restart card animations, reload images, lose focus/drafts/menu/scroll. */
-(function(){try{const d=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML");if(!d||!d.set||window.__fyHtmlGuard)return;window.__fyHtmlGuard=true;const last=new WeakMap();
-Object.defineProperty(Element.prototype,"innerHTML",{configurable:true,enumerable:d.enumerable,get:d.get,set:function(html){html=String(html??"");if(last.get(this)===html)return;
-const ae=document.activeElement,inside=ae&&this.contains(ae),fid=inside?ae.id:"",fval=inside&&"value"in ae?ae.value:null,fs=inside&&ae.selectionStart,fe=inside&&ae.selectionEnd,wy=window.scrollY;
-const scrolls=[];this.querySelectorAll("[id]").forEach(x=>{if(x.scrollTop||x.scrollLeft)scrolls.push([x.id,x.scrollTop,x.scrollLeft]);});
-last.set(this,html);d.set.call(this,html);
-scrolls.forEach(a=>{const x=document.getElementById(a[0]);if(x){x.scrollTop=a[1];x.scrollLeft=a[2];}});
-if(fid){const x=document.getElementById(fid);if(x&&this.contains(x)){if(fval!==null&&"value"in x&&x.value!==fval)x.value=fval;try{x.focus({preventScroll:true});if(fs!=null&&x.setSelectionRange)x.setSelectionRange(fs,fe);}catch(e){}}}
-if(Math.abs(window.scrollY-wy)>1&&!window.__fyIntentionalScroll)window.scrollTo(window.scrollX,wy);}});}catch(e){}})();
+/* NO BLINK — true DOM patching.
+   Root cause of the old blink: the previous guard only skipped byte-identical
+   HTML, so one volatile word ("2m ago", online dot, typing, edit-window)
+   rebuilt the whole container every poll: images re-decoded, focus/scroll/
+   menu reset, layout flashed.
+   Now new HTML is parsed off-screen and morphed into the live DOM: existing
+   nodes (images, inputs, chat boxes, header/nav) are REUSED, only changed
+   text nodes / attributes are written, identical renders write nothing.
+   A time/presence-only change patches that one text node — the container,
+   its images and its scroll/focus are never touched. */
+(function(){try{
+if(window.__fyHtmlGuard)return;window.__fyHtmlGuard=true;
+const d=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML");
+if(!d||!d.set)return;
+const last=new WeakMap();
+function compat(a,b){if(!a||!b||a.nodeType!==b.nodeType)return false;
+ if(a.nodeType!==1)return true;
+ if(a.tagName!==b.tagName)return false;
+ const ai=a.getAttribute("id"),bi=b.getAttribute("id");
+ return !ai||!bi||ai===bi;}
+function keyOf(n){if(n.nodeType!==1)return "";
+ return n.getAttribute("id")||n.getAttribute("src")||n.getAttribute("href")||
+        n.getAttribute("data-typing-ctx")||n.getAttribute("onclick")||"";}
+function morphAttrs(el,nw){
+ const ae=document.activeElement,focused=ae===el;
+ const oldVal=el.getAttribute("value"),newVal=nw.getAttribute("value");
+ const dirtyVal=("value"in el)&&oldVal!==null&&String(el.value)!==oldVal;
+ const dirtyChk=("checked"in el)&&el.checked!==el.hasAttribute("checked");
+ for(const at of [...nw.attributes]){
+   if(at.name==="value"&&(dirtyVal||focused)&&newVal===oldVal)continue;
+   if(at.name==="checked"&&dirtyChk)continue;
+   if(el.getAttribute(at.name)!==at.value)el.setAttribute(at.name,at.value);}
+ for(const at of [...el.attributes]){
+   if(at.name==="value"&&(dirtyVal||focused))continue;
+   if(at.name==="checked"&&dirtyChk)continue;
+   if(!nw.hasAttribute(at.name))el.removeAttribute(at.name);}
+ if("value"in el&&newVal!==null&&!dirtyVal&&String(el.value)!==newVal&&!(focused&&newVal===oldVal))el.value=newVal;
+ if("checked"in el&&!dirtyChk){const c=nw.hasAttribute("checked");if(el.checked!==c)el.checked=c;}
+}
+function morphNode(old,nw){
+ if(old.nodeType!==1){if(old.nodeValue!==nw.nodeValue)old.nodeValue=nw.nodeValue;return;}
+ morphAttrs(old,nw);
+ morphChildren(old,[...nw.childNodes]);
+}
+function morphChildren(parent,newNodes){
+ const olds=[...parent.childNodes],used=new Set();
+ newNodes.forEach((nw,i)=>{
+   let cand=null;
+   if(olds[i]&&!used.has(olds[i])&&compat(olds[i],nw))cand=olds[i];
+   if(!cand){const k=keyOf(nw);
+     cand=olds.find(o=>!used.has(o)&&compat(o,nw)&&k&&keyOf(o)===k)
+       ||olds.find(o=>!used.has(o)&&compat(o,nw)&&(o.nodeType!==1||o.getAttribute("class")===nw.getAttribute("class")));}
+   if(cand){used.add(cand);
+     const ref=parent.childNodes[i]||null;
+     if(ref!==cand)parent.insertBefore(cand,ref);
+     morphNode(cand,nw);
+   }else{
+     const ref=parent.childNodes[i]||null;
+     parent.insertBefore(document.importNode(nw,true),ref);
+   }});
+ olds.forEach(o=>{if(!used.has(o)&&o.parentNode===parent)parent.removeChild(o);});
+}
+Object.defineProperty(Element.prototype,"innerHTML",{
+ configurable:true,enumerable:d.enumerable,get:d.get,
+ set:function(html){html=String(html??"");
+   if(last.get(this)===html)return;
+   last.set(this,html);
+   if(!this.childNodes.length){d.set.call(this,html);return;}
+   const tpl=document.createElement("template");
+   tpl.innerHTML=html;
+   morphChildren(this,[...tpl.content.childNodes]);
+ }});
+/* textContent: writing the same words is a DOM mutation too — skip it. */
+const td=Object.getOwnPropertyDescriptor(Node.prototype,"textContent");
+if(td&&td.set){Object.defineProperty(Node.prototype,"textContent",{
+ configurable:true,enumerable:td.enumerable,get:td.get,
+ set:function(v){v=v==null?"":String(v);if(td.get.call(this)!==v)td.set.call(this,v);}});}
+window.__fyMorphTest={morphChildren};
+}catch(e){try{console.error("fyHtmlGuard",e);}catch(_){}}})();
 const FACULTIES={
 "Natural and Applied Sciences":["Biochemistry","Biology","Mathematics","Forensic Science","Geology","Chemistry","Microbiology","Physics","Statistics","Animal and Environmental Biology","Biotechnology","Science Laboratory Technology","Environmental Chemistry and Toxicology"],
 "Engineering and Technology":["Agricultural and Biosystems Engineering","Biomedical Engineering","Mining Engineering","Civil and Environmental Engineering","Computer Engineering","Electrical and Electronics Engineering","Mechanical Engineering","Mechatronics Engineering"],
@@ -563,7 +639,7 @@ else if(m.media_type==="video"&&m.media_url)mediaHtml='<video class="chatVideo" 
 else if(m.media_type==="audio"&&m.media_url)mediaHtml='<audio class="chatAudio" src="'+esc(m.media_url)+'" controls preload="metadata"></audio>';
 const cap=(m.body&&String(m.body).trim())?esc(m.body):"";
 return '<div class="bubble'+(mine?" mine":"")+'">'+nameHtml+quote+mediaHtml+cap+timeHtml+acts+failedHtml+'</div>';}
-function scrollChat(box){if(box)requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});}
+function scrollChat(box){if(!box)return;requestAnimationFrame(()=>{const h=box.scrollHeight;if(box._fyH===h)return;const first=box._fyH===undefined,near=box.scrollTop+box.clientHeight>=box._fyH-80;box._fyH=h;if(first||near)box.scrollTop=h;});}
 function fyApprovedStudents(){const seen=new Set();return (Array.isArray(students)?students:[]).filter(x=>{if(!x||!x.id||x.approved===false||seen.has(String(x.id)))return false;seen.add(String(x.id));return true;});}
 function fyCountStudents(fn){return fyApprovedStudents().filter(fn).length;}
 function fyIsMyClass(d,level){return !!(me&&me.department&&d===me.department&&String(level)===String(me.level));}
@@ -608,7 +684,7 @@ function yearsLeft(){if(!me)return"";const gy=Number(me.graduation_year);if(!isF
 let curView="home";
 function fySafeViewRender(view){const el=$("view-"+view);if(!el)return;
 const always={positions:1,faculties:1,chats:1,status:1,waiting:1,announcements:1,anon:1,arena:1};
-const renderers={home:()=>renderHome(),faculties:()=>{if(!window._openFac)renderFaculties();},positions:()=>renderPositions(),chats:()=>{renderChats();loadAllChatMessages();loadStatuses();},status:()=>{renderStatus();loadStatuses();},groups:()=>renderGroups(),anon:()=>{renderAnon();loadAnon();},arena:()=>{renderArena();loadArena();},checkin:()=>renderCheckin(),wallet:()=>renderWallet(),auth:()=>renderAuth(),admin:()=>renderAdmin(),waiting:()=>renderWaiting(),announcements:()=>{renderAnnouncements();loadAnnouncements();}};
+const renderers={home:()=>renderHome(),faculties:()=>{if(!window._openFac)renderFaculties();},positions:()=>renderPositions(),chats:()=>{renderChats();loadAllChatMessages();loadStatuses();},status:()=>{renderStatus();loadStatuses();},groups:()=>renderGroups(),anon:()=>{renderAnon();loadAnon(true);},arena:()=>{renderArena();loadArena(true);},checkin:()=>renderCheckin(),wallet:()=>renderWallet(),auth:()=>renderAuth(),admin:()=>renderAdmin(),waiting:()=>renderWaiting(),announcements:()=>{renderAnnouncements();loadAnnouncements();}};
 const fn=renderers[view];if(!fn)return;
 if(!always[view]&&el.innerHTML.trim())return;
 try{fn();}catch(e){try{console.error("render "+view,e);}catch(_){}}
@@ -823,9 +899,13 @@ function onChatTyping(ctx){if(!me||pendingApproval())return;const now=Date.now()
 const t=ctx.startsWith("dept:")?{kind:"department",thread:ctx.slice(5)}:ctx.startsWith("dm:")?{kind:"dm",thread:dmKey(ctx.slice(3))}:{kind:"group",thread:ctx.slice(6)};
 if(window._fyTypingCh)try{window._fyTypingCh.send({type:"broadcast",event:"typing",payload:{kind:t.kind,thread:t.thread,sender_id:me.id,name:me.name}});}catch(e){}}
 function ctxForTyping(p){if(!p||!me||p.sender_id===me.id)return null;return ctxForMsg({kind:p.kind,thread_key:p.thread});}
-function refreshTypingUi(){document.querySelectorAll("[data-typing-ctx]").forEach(el=>{const ctx=el.getAttribute("data-typing-ctx");const t=typingUsers[ctx];el.textContent=t&&t.until>Date.now()?t.name+" is typing…":"";});
-const ds=$("dmStatus");if(ds&&curDmId){const s=students.find(x=>String(x.id)===String(curDmId));const t=typingUsers["dm:"+curDmId];ds.textContent=t&&t.until>Date.now()?"typing…":presenceText(s);}
-const anyTyping=Object.values(typingUsers).some(t=>t.until>Date.now());if(curView==="chats"&&anyTyping&&document.activeElement&&document.activeElement.tagName!=="INPUT")renderChats();}
+let fyTypingTimer=null;
+function refreshTypingUi(){const now=Date.now();document.querySelectorAll("[data-typing-ctx]").forEach(el=>{const ctx=el.getAttribute("data-typing-ctx");const t=typingUsers[ctx];const v=t&&t.until>now?t.name+" is typing…":"";if(el.textContent!==v)el.textContent=v;});
+const ds=$("dmStatus");if(ds&&curDmId){const s=students.find(x=>String(x.id)===String(curDmId));const t=typingUsers["dm:"+curDmId];const v=t&&t.until>now?"typing…":presenceText(s);if(ds.textContent!==v)ds.textContent=v;}
+const live=Object.values(typingUsers).filter(t=>t.until>now);
+if(fyTypingTimer)clearTimeout(fyTypingTimer);
+if(live.length){const wait=Math.max(60,Math.min(...live.map(t=>t.until))-now+60);fyTypingTimer=setTimeout(()=>{refreshTypingUi();if(curView==="chats")renderChats();},wait);}
+else if(curView==="chats"&&document.querySelector(".typingTxt"))renderChats();}
 async function markDmRead(id){markChatRead("dm:"+id);if(!sb||!me||!me.id)return;try{await sb.from("messages").update({read_at:new Date().toISOString()}).eq("kind","dm").in("thread_key",[dmKey(id),"dm:"+dmKey(id)]).neq("sender_id",me.id).is("read_at",null);}catch(e){}}
 const MSG_COLS="id,kind,thread_key,sender_id,body,media_url,media_type,created_at,read_at,reply_to_id,deleted_at,edited_at,expires_at,forwarded";
 async function selectMessages(q){let r=await q(MSG_COLS);if(r.error)r=await q("id,kind,thread_key,sender_id,body,media_url,media_type,created_at");if(r.error)r=await q("id,kind,thread_key,sender_id,body,created_at");return r;}
@@ -1500,9 +1580,9 @@ if(e.key==="d")toggleDark();if(e.key==="h")show("home");if(e.key==="f")show("fac
 const l=document.createElement("link");l.rel="manifest";l.href="data:application/manifest+json,"+encodeURIComponent(JSON.stringify(m));document.head.appendChild(l);
 const t=document.createElement("meta");t.name="theme-color";t.content="#0b6b3a";document.head.appendChild(t);})();
 if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
-$("view-home").innerHTML='<div class="skel"></div><div class="skel"></div>';
+$("view-home").innerHTML='<div class="card"><p class="muted">Loading FUTES Yard…</p></div>';
 setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();let _rv=null;try{_rv=JSON.parse(sessionStorage.getItem("fy_restore")||"null");sessionStorage.removeItem("fy_restore");}catch(e){}if(pendingApproval())show("waiting");else if(_rv&&Date.now()-_rv.at<120000&&_rv.view&&document.getElementById("view-"+_rv.view)){show(_rv.view);setTimeout(()=>window.scrollTo(0,_rv.y||0),80);}else show("home");if(me&&me.id)refreshMyProfile(false);else loadRealData();},450);
-setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();if(curView==="arena")loadArena();}},3000);
+setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();if(curView==="arena")loadArena();}},15000);
 setInterval(()=>{heartbeat();},60000);
 loadPayAccount();
 if(sb){try{sb.auth.onAuthStateChange((event,session)=>{const uid=session&&session.user?String(session.user.id):null;
@@ -1781,7 +1861,7 @@ fyCallUi('<div style="font-size:44px">📞</div><h3>Connecting…</h3><button cl
 }catch(e){fyCallUi("");toast("📞 Could not answer: mic permission — "+(e.message||e));fyDeclineCall();}}
 function fyDeclineCall(){const p=window._fyIncoming;if(p)fyCallSend({type:"decline",to:String(p.from),from:String(me.id),callId:p.callId});window._fyIncoming=null;fyCallUi("");}
 function fyEndCall(notify,msg){if(fyCall){if(notify)fyCallSend({type:"end",to:fyCall.other,from:String(me.id),callId:fyCall.id});try{fyCall.stream.getTracks().forEach(t=>t.stop());fyCall.pc.close();}catch(e){}fyCall=null;}window._fyIncoming=null;fyCallUi("");if(msg)toast(msg);}
-setInterval(()=>{if(me&&isApprovedMe()){loadStatuses();loadReactions();fyCallChannel();}},20000);
+setInterval(()=>{if(me&&isApprovedMe()){loadStatuses();loadReactions();fyCallChannel();}},15000);
 setTimeout(()=>{if(me&&isApprovedMe()){loadStatuses();loadReactions();fyCallChannel();}},1500);
 
 </script>
