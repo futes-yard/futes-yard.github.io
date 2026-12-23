@@ -450,7 +450,7 @@ function renderNav(active){if(pendingApproval()){$("nav").innerHTML='<button cla
 if(me&&cfg.adminEmail!=="TO_FILL"&&me.email===cfg.adminEmail)items.push(["admin","🛡️ Admin"]);
 $("nav").innerHTML=items.map(i=>'<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+"</button>").join("")+
 (me?'<button onclick="logout()">Log out</button>':'<button onclick="show(\'auth\')">Join / Log in</button>');
-$("who").innerHTML=(me?'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span> ":"")+'<button class="badge" style="cursor:pointer;font:inherit" onclick="show(\'wallet\')" title="Yard Coins wallet">🪙 '+fmtCoins(wallet.balance)+'</button>';}
+$("who").innerHTML=(me?'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span> ":"")+'<button class="badge" style="cursor:pointer;font:inherit" onclick="show(\'wallet\')" title="Tradable Yard Coins (bonus coins are locked)">🪙 '+fmtCoins(wallet.balance)+' · 🎁 '+fmtCoins(wallet.bonus||0)+'</button>';}
 
 function postCard(p){return '<div class="card"><div class="row"><div class="avatar">'+esc((p.name||"S")[0])+'</div><div class="grow"><b>'+esc(p.name)+'</b>'+(p.badge?' <span class="badge orange">'+esc(badgeLabel(p.badge,p.badge_label))+'</span>':'')+locBadge(p)+' <span class="muted">'+esc(p.dept)+(p.level?' · '+esc(p.level)+'L':'')+' · '+esc(p.when)+'</span></div></div><p>'+esc(p.body)+'</p></div>';}
 function renderHome(){
@@ -598,7 +598,7 @@ function sendDept(){sendChat("dept");}
 let curDmId="";function openProfile(id){const s=students.find(x=>x.id===id);if(!s)return;curDmId=id;show("profile");
 $("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Back</button><div class="card"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:26px">'+esc(s.name[0])+'</div><div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+locBadge(s)+(locFresh(s)?' <span class="muted">updated '+esc(locAgo(s.location_updated_at))+'</span>':'')+((me&&s.id===me.id)?' <button class="btn ghost" onclick="show(\'positions\')">🎖️ '+(s.badge?'My post':'Claim my post')+'</button>':'')+'</div></div>'+
 +((me&&s.id===me.id)?locPickerHtml("Profile"):"")+'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
-'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Coins to gift '+esc(s.name.split(" ")[0])+'"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Your balance: 🪙 '+fmtCoins(wallet.balance)+' coins</p>'+'<h3>Message</h3><div class="chat wa" id="dmChat"></div>'+chatComposerHtml("dm:"+s.id,"Message "+s.name.split(" ")[0]+"…","")+'</div>';
+'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" max="'+wallet.balance+'" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Tradable coins to gift '+esc(s.name.split(" ")[0])+' (max '+fmtCoins(wallet.balance)+')"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Tradable: 🪙 '+fmtCoins(wallet.balance)+' coins · 🎁 Bonus: '+fmtCoins(wallet.bonus||0)+' (locked — bonus coins can\'t be gifted or cashed out)</p>'+'<h3>Message</h3><div class="chat wa" id="dmChat"></div>'+chatComposerHtml("dm:"+s.id,"Message "+s.name.split(" ")[0]+"…","")+'</div>';
 renderDM(id);loadDM(id);}
 function renderDM(id){const box=$("dmChat");if(!box)return;const msgs=dmMsgs[id]||[];
 box.innerHTML=msgs.length?msgs.map(bubbleHtml).join(""):'<p class="muted">No messages yet — say hello.</p>';scrollChat(box);}
@@ -682,12 +682,42 @@ function toggleDark(){document.body.classList.toggle("dark");localStorage.setIte
 function toggleLike(i){likes[i]=!likes[i];refreshFeed(true);if(likes[i])toast("❤️ Liked");}
 
 // ---- Yard Coins wallet (localStorage; backend tables in schema.sql) ----
-let wallet=JSON.parse(localStorage.getItem("fy_wallet")||"null");
-if(!wallet||typeof wallet.balance!=="number"){wallet={balance:2500,tx:[{label:"Welcome bonus",amount:2500,when:"start"}]};saveWallet();}
-let gifted=JSON.parse(localStorage.getItem("fy_gifted")||"{}");
+let wallet=null;try{wallet=JSON.parse(localStorage.getItem("fy_wallet")||"null");}catch(e){}
 function saveWallet(){localStorage.setItem("fy_wallet",JSON.stringify(wallet));}
+// Bonus rule: the 2,500 welcome bonus can NEVER be traded — it cannot be
+// gifted or cashed out. wallet.balance = TRADABLE coins only (bought coins
+// and gifts received from bought coins). wallet.bonus = locked bonus.
+if(!wallet||typeof wallet.balance!=="number"){
+  wallet={balance:0,bonus:2500,tx:[{label:"Welcome bonus (locked)",amount:2500,kind:"bonus",when:"start"}]};saveWallet();
+}else if(typeof wallet.bonus!=="number"){
+  // Migrate old single-balance wallet: tradable = net of non-bonus history
+  // (approved buys +, gifts/cash-outs -, refunds +), clamped to the old
+  // balance; the rest (up to the 2,500 bonus) stays locked as bonus.
+  wallet.tx=Array.isArray(wallet.tx)?wallet.tx:[];
+  let tradableNet=0,hasTradable=false;
+  wallet.tx.forEach(t=>{if(!t.kind)t.kind=/welcome bonus/i.test(t.label||"")?"bonus":"tradable";
+    if(t.kind!=="bonus"){hasTradable=true;tradableNet+=Number(t.amount)||0;}});
+  const oldTotal=Math.max(0,wallet.balance);
+  let tradable=hasTradable?tradableNet:Math.max(0,oldTotal-2500);
+  tradable=Math.max(0,Math.min(oldTotal,tradable));
+  wallet.bonus=oldTotal-tradable;wallet.balance=tradable;saveWallet();
+}
+if(!Array.isArray(wallet.tx))wallet.tx=[];
+wallet.tx.forEach(t=>{if(!t.kind)t.kind=/welcome bonus/i.test(t.label||"")?"bonus":"tradable";});
+let gifted=JSON.parse(localStorage.getItem("fy_gifted")||"{}");
 function fmtCoins(n){return Number(n||0).toLocaleString("en-NG");}
-function addTx(label,amount){wallet.tx.unshift({label:label,amount:amount,when:new Date().toLocaleString()});saveWallet();renderNav(curView);}
+function addTx(label,amount,kind){wallet.tx.unshift({label:label,amount:amount,kind:kind||"tradable",when:new Date().toLocaleString()});saveWallet();renderNav(curView);}
+// Best-effort backend read (wallets.balance = tradable, bonus_balance =
+// locked bonus). Local wallet stays the fallback; never let a backend row
+// reduce tradable coins already credited on this device.
+let _walletBackendTried=false;async function loadWalletBackend(){if(_walletBackendTried||!sb||!me||!me.id)return;_walletBackendTried=true;try{
+  let r=await sb.from("wallets").select("balance,bonus_balance").eq("user_id",me.id).maybeSingle();
+  if(r.error)r=await sb.from("wallets").select("balance").eq("user_id",me.id).maybeSingle();
+  const d=r&&r.data;if(!d)return;
+  if(typeof d.balance==="number"&&d.balance>wallet.balance)wallet.balance=d.balance;
+  if(typeof d.bonus_balance==="number")wallet.bonus=d.bonus_balance;
+  saveWallet();renderNav(curView);if(curView==="wallet")renderWallet();
+}catch(e){}}
 let buySel=null,receiptData="",receiptName="";
 let remotePayAccount=null;
 function payAccount(){if(remotePayAccount)return remotePayAccount;try{return JSON.parse(localStorage.getItem("fy_pay_account")||"null");}catch(e){return null;}}
@@ -726,29 +756,32 @@ return '<div class="card" id="buyBox"><h3>Buy 🪙 '+fmtCoins(buySel.coins)+' co
 '<button class="btn ghost" onclick="buySel=null;renderWallet()">Cancel</button></div>';}
 function giftCoins(id){const s=students.find(x=>x.id===id);if(!s)return;if(!me){show("auth");return;}
 const amt=Math.floor(+$("giftAmt").value);if(!amt||amt<=0){toast("Enter how many coins to gift");return;}
-if(amt>wallet.balance){toast("Not enough coins — your balance is 🪙 "+fmtCoins(wallet.balance));return;}
+if(wallet.balance<=0){toast("🎁 Your "+fmtCoins(wallet.bonus||0)+" bonus coins are locked — bonus coins can't be gifted. Buy coins to gift.");return;}
+if(amt>wallet.balance){toast("Not enough tradable coins — you have 🪙 "+fmtCoins(wallet.balance)+" tradable. 🎁 Bonus coins ("+fmtCoins(wallet.bonus||0)+") can't be gifted.");return;}
 wallet.balance-=amt;gifted[id]=(gifted[id]||0)+amt;localStorage.setItem("fy_gifted",JSON.stringify(gifted));
-addTx("Gift to "+s.name,-amt);toast("🪙 Gifted "+fmtCoins(amt)+" coins to "+s.name);openProfile(id);}
+addTx("Gift to "+s.name+" (tradable)",-amt,"tradable");toast("🪙 Gifted "+fmtCoins(amt)+" tradable coins to "+s.name);openProfile(id);}
 function cashoutPreview(){const amt=Math.floor(+($("coCoins")||{}).value)||0;const el=$("coPayout");if(el)el.textContent=amt>0?"You would receive ₦"+fmtCoins(Math.floor(amt/1000*80))+" (1,000 coins = ₦80 on cash-out)":"";}
 function requestCashout(){if(!me){show("auth");return;}
 const amt=Math.floor(+$("coCoins").value),bank=$("coBank").value.trim(),num=$("coAcctNum").value.trim(),name=$("coAcctName").value.trim();
-if(!amt||amt<1000){toast("Minimum cash-out is 1,000 coins");return;}
-if(amt>wallet.balance){toast("Not enough coins — your balance is 🪙 "+fmtCoins(wallet.balance));return;}
+if(wallet.balance<1000){toast("🎁 Bonus coins can't be cashed out — you need at least 1,000 tradable coins (you have 🪙 "+fmtCoins(wallet.balance)+"). Buy coins first.");return;}
+if(!amt||amt<1000){toast("Minimum cash-out is 1,000 tradable coins");return;}
+if(amt>wallet.balance){toast("Not enough tradable coins — you have 🪙 "+fmtCoins(wallet.balance)+" tradable. 🎁 Bonus coins ("+fmtCoins(wallet.bonus||0)+") can't be cashed out.");return;}
 if(!bank||!num||!name){toast("Fill bank name, account number and account name");return;}
-wallet.balance-=amt;addTx("Cash-out request ("+bank+") — under review",-amt);
+wallet.balance-=amt;addTx("Cash-out request ("+bank+", tradable) — under review",-amt,"tradable");
 const co={id:"c"+Date.now(),who:me.name,mine:true,coins:amt,payout:Math.floor(amt/1000*80),bank:bank,number:num,acctName:name,status:"pending",when:new Date().toLocaleString()};
 const cos=cashoutReqs();cos.unshift(co);saveCashouts(cos);
 if(sb)sb.from("cashout_requests").insert({user_id:me.id,coins:amt,bank_name:bank,account_number:num,account_name:name}).select().single().then(({data})=>{if(data){co.dbId=data.id;saveCashouts(cos);}});
 toast("✅ Cash-out request sent — requests are reviewed by admin");renderWallet();}
-function renderWallet(){const packs=[[1000,100],[10000,1000],[100000,10000]];
-$("view-wallet").innerHTML='<h2>🪙 Yard Coins wallet</h2><p class="muted">Gift coins to friends, celebrate wins, cash out when you are ready.</p>'+
-'<div class="card" style="background:linear-gradient(135deg,var(--green2),var(--green));color:#fff"><p style="margin:0;opacity:.9">Your balance</p><h2 style="margin:4px 0;font-size:34px">🪙 '+fmtCoins(wallet.balance)+' coins</h2><p style="margin:0;opacity:.9">Cash-out value: ₦'+fmtCoins(Math.floor(wallet.balance/1000*80))+' · 1,000 coins = ₦80</p></div>'+
-'<h2>Buy coins</h2><div class="grid">'+packs.map(pk=>'<div class="card"><h3>🪙 '+fmtCoins(pk[0])+' coins</h3><p class="muted">₦'+fmtCoins(pk[1])+'</p><button class="btn orange" onclick="buyPack('+pk[0]+','+pk[1]+')">Buy coins</button></div>').join("")+'</div>'+buyBoxHtml()+
-'<div class="card"><h3>💸 Cash out</h3><p class="muted">Rate: <b>1,000 coins = ₦80</b> on cash-out. Minimum 1,000 coins. Requests are reviewed by admin before payment.</p>'+
-'<input id="coCoins" type="number" min="1000" step="1000" placeholder="Coins to cash out (e.g. 10000)" oninput="cashoutPreview()" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><p class="muted" id="coPayout"></p>'+
+function renderWallet(){loadWalletBackend();const packs=[[1000,100],[10000,1000],[100000,10000]];
+$("view-wallet").innerHTML='<h2>🪙 Yard Coins wallet</h2><p class="muted">Only bought coins (and gifts from bought coins) can be gifted or cashed out. 🎁 Bonus coins are locked.</p>'+
+'<div class="grid"><div class="card" style="background:linear-gradient(135deg,var(--green2),var(--green));color:#fff"><p style="margin:0;opacity:.9">🪙 Tradable coins</p><h2 style="margin:4px 0;font-size:30px">'+fmtCoins(wallet.balance)+' coins</h2><p style="margin:0;opacity:.9">Gift / cash-out allowed · Cash-out value: ₦'+fmtCoins(Math.floor(wallet.balance/1000*80))+' · 1,000 coins = ₦80</p></div>'+
+'<div class="card"><p style="margin:0" class="muted">🎁 Bonus coins</p><h2 style="margin:4px 0;font-size:30px">'+fmtCoins(wallet.bonus||0)+' coins</h2><p style="margin:0" class="muted">🔒 Locked — bonus coins can\'t be gifted or cashed out</p></div></div>'+
+'<h2>Buy coins</h2><p class="muted">Bought coins are tradable — gift them or cash them out.</p>'+'<div class="grid">'+packs.map(pk=>'<div class="card"><h3>🪙 '+fmtCoins(pk[0])+' coins</h3><p class="muted">₦'+fmtCoins(pk[1])+'</p><button class="btn orange" onclick="buyPack('+pk[0]+','+pk[1]+')">Buy coins</button></div>').join("")+'</div>'+buyBoxHtml()+
+'<div class="card"><h3>💸 Cash out</h3><p class="muted">Rate: <b>1,000 tradable coins = ₦80</b> on cash-out. Minimum 1,000, maximum your tradable balance (🪙 '+fmtCoins(wallet.balance)+'). 🎁 Bonus coins can\'t be cashed out. Requests are reviewed by admin before payment.</p>'+
+'<input id="coCoins" type="number" min="1000" max="'+wallet.balance+'" step="1000" placeholder="Tradable coins to cash out (max '+fmtCoins(wallet.balance)+')" oninput="cashoutPreview()" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><p class="muted" id="coPayout"></p>'+
 '<input id="coBank" placeholder="Bank name" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><input id="coAcctNum" inputmode="numeric" placeholder="Account number" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><input id="coAcctName" placeholder="Account name" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}">'+
 '<button class="btn" onclick="requestCashout()">Request cash-out</button><p class="muted">Requests reviewed by admin. Coins are held while your request is reviewed.</p></div>'+
-'<div class="card"><h3>Transaction history</h3>'+(wallet.tx.length?wallet.tx.map(t=>'<div class="row" style="margin:8px 0"><div class="grow"><b>'+esc(t.label)+'</b><br><span class="muted">'+esc(t.when)+'</span></div><b style="color:'+(t.amount>=0?"var(--green)":"#c2410c")+'">'+(t.amount>=0?"+":"−")+" "+fmtCoins(Math.abs(t.amount))+' 🪙</b></div>').join(""):'<p class="muted">No transactions yet.</p>')+'</div>';}
+'<div class="card"><h3>Transaction history</h3>'+(wallet.tx.length?wallet.tx.map(t=>'<div class="row" style="margin:8px 0"><div class="grow"><b>'+esc(t.label)+'</b> <span class="badge'+(t.kind==="bonus"?" orange":"")+'">'+(t.kind==="bonus"?"🎁 Bonus (locked)":"🪙 Tradable")+'</span><br><span class="muted">'+esc(t.when)+'</span></div><b style="color:'+(t.amount>=0?"var(--green)":"#c2410c")+'">'+(t.amount>=0?"+":"−")+" "+fmtCoins(Math.abs(t.amount))+' 🪙</b></div>').join(""):'<p class="muted">No transactions yet.</p>')+'</div>';}
 function renderAuth(){$("view-auth").innerHTML='<h2>Join FUTES Yard</h2><p class="muted">FUTES-IYIN students only. Use your name exactly as it is on your school ID card and your matric number — upload your school ID card (FUTES logo + your full name) and you are approved automatically when it reads clearly. One person, one account. No lecturers, no staff.</p>'+
 '<div class="card"><h3>Create account</h3><input id="aName" placeholder="Full name exactly as on ID card" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aMatric" placeholder="Matric number" autocomplete="off" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aEmail" type="email" placeholder="Email" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aPass" type="password" placeholder="Password" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+
 '<label class="muted">Faculty</label><select id="aFac" onchange="fillDepts()" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+Object.keys(FACULTIES).map(f=>'<option>'+esc(f)+'</option>').join("")+'</select>'+
@@ -876,29 +909,29 @@ if(sb){try{const{error}=await sb.from("site_settings").upsert({key:"pay_account"
 toast(sb?(backendOk?"✅ Payment account saved for all devices — students see it when buying coins":"⚠️ Saved on this device only — backend save failed: "+backendErr):"✅ Payment account saved — students now see it when buying coins");
 renderAdmin();renderWallet();}
 function fyApprovePurchase(id){const all=coinPurchases();const pur=all.find(x=>x.id===id);if(!pur||pur.status!=="pending")return;
-pur.status="approved";savePurchases(all);wallet.balance+=pur.coins;addTx("Coin purchase approved — 🪙 "+fmtCoins(pur.coins)+" coins added",pur.coins);
+pur.status="approved";savePurchases(all);wallet.balance+=pur.coins;addTx("Coin purchase approved — 🪙 "+fmtCoins(pur.coins)+" tradable coins added",pur.coins,"tradable");
 if(sb&&pur.dbId)sb.from("coin_purchases").update({status:"approved",reviewed_at:new Date().toISOString()}).eq("id",pur.dbId);
-toast("✅ Approved — "+fmtCoins(pur.coins)+" coins credited");renderAdmin();renderWallet();}
+toast("✅ Approved — "+fmtCoins(pur.coins)+" tradable coins credited");renderAdmin();renderWallet();}
 function fyRejectPurchase(id){const all=coinPurchases();const pur=all.find(x=>x.id===id);if(!pur||pur.status!=="pending")return;
 pur.status="rejected";savePurchases(all);addTx("Coin purchase rejected (₦"+fmtCoins(pur.naira)+")",0);
 if(sb&&pur.dbId)sb.from("coin_purchases").update({status:"rejected",reviewed_at:new Date().toISOString()}).eq("id",pur.dbId);
 toast("Purchase rejected");renderAdmin();renderWallet();}
 async function fyReviewDbPurchase(id,coins,ok){if(!sb)return;
 const{error}=await sb.from("coin_purchases").update({status:ok?"approved":"rejected",reviewed_at:new Date().toISOString()}).eq("id",id);
-toast(error?error.message:(ok?"✅ Purchase approved in backend — credit the student wallet":"Purchase rejected"));renderAdmin();}
+toast(error?error.message:(ok?"✅ Purchase approved in backend — credit the student tradable wallet":"Purchase rejected"));renderAdmin();}
 function fyApproveCashout(id){const all=cashoutReqs();const c=all.find(x=>x.id===id);if(!c||c.status!=="pending")return;
 c.status="paid";saveCashouts(all);if(c.mine)addTx("Cash-out paid — ₦"+fmtCoins(c.payout)+" sent to "+c.bank,0);
 if(sb&&c.dbId)sb.from("cashout_requests").update({status:"paid"}).eq("id",c.dbId);
 toast("✅ Cash-out marked paid");renderAdmin();renderWallet();}
 function fyRejectCashout(id){const all=cashoutReqs();const c=all.find(x=>x.id===id);if(!c||c.status!=="pending")return;
-c.status="rejected";saveCashouts(all);if(c.mine){wallet.balance+=c.coins;addTx("Cash-out rejected — coins refunded",c.coins);}
+c.status="rejected";saveCashouts(all);if(c.mine){wallet.balance+=c.coins;addTx("Cash-out rejected — tradable coins refunded",c.coins,"tradable");}
 if(sb&&c.dbId)sb.from("cashout_requests").update({status:"rejected"}).eq("id",c.dbId);
 toast("Cash-out rejected");renderAdmin();renderWallet();}
 async function fyReviewDbCashout(id,ok){if(!sb)return;
 const{error}=await sb.from("cashout_requests").update({status:ok?"paid":"rejected"}).eq("id",id);
 toast(error?error.message:(ok?"✅ Cash-out marked paid":"Cash-out rejected"));renderAdmin();}
 function fyPurchasesHtml(){const all=coinPurchases();const pend=all.filter(x=>x.status==="pending");
-const rows=pend.length?pend.map(x=>'<div class="row" style="align-items:flex-start;gap:12px;margin:10px 0">'+(x.receiptData?'<img src="'+x.receiptData+'" style="width:84px;border-radius:10px" alt="Receipt">':"")+'<div class="grow"><b>'+esc(x.who)+'</b> · 🪙 '+fmtCoins(x.coins)+' coins · ₦'+fmtCoins(x.naira)+'<br><span class="muted">'+esc(x.receiptName||"receipt")+' · '+esc(x.when||"")+'</span><br><button class="btn orange" onclick="fyApprovePurchase(\''+x.id+'\')">Approve — credit coins</button> <button class="btn ghost" onclick="fyRejectPurchase(\''+x.id+'\')">Reject</button></div></div>').join(""):'<p class="muted">No pending coin purchases.</p>';
+const rows=pend.length?pend.map(x=>'<div class="row" style="align-items:flex-start;gap:12px;margin:10px 0">'+(x.receiptData?'<img src="'+x.receiptData+'" style="width:84px;border-radius:10px" alt="Receipt">':"")+'<div class="grow"><b>'+esc(x.who)+'</b> · 🪙 '+fmtCoins(x.coins)+' coins · ₦'+fmtCoins(x.naira)+'<br><span class="muted">'+esc(x.receiptName||"receipt")+' · '+esc(x.when||"")+'</span><br><button class="btn orange" onclick="fyApprovePurchase(\''+x.id+'\')">Approve — credit tradable coins</button> <button class="btn ghost" onclick="fyRejectPurchase(\''+x.id+'\')">Reject</button></div></div>').join(""):'<p class="muted">No pending coin purchases.</p>';
 const done=all.filter(x=>x.status!=="pending").slice(0,5).map(x=>'<p class="muted">'+esc(x.who)+' · 🪙 '+fmtCoins(x.coins)+' · <span class="badge">'+esc(x.status)+'</span></p>').join("");
 return rows+done+'<div id="fyDbPurchases"></div>';}
 function fyCashoutsHtml(){const all=cashoutReqs();const pend=all.filter(x=>x.status==="pending");
@@ -909,13 +942,13 @@ async function fySetBadge(){const sel=$("fyBadgeStudent");if(!sel||!sel.value){t
 if(sb){const{error}=await sb.from("profiles").update({badge:b||null,badge_label:null,badge_scope:null}).eq("id",id);if(error){toast(error.message);return;}}
 if(st){st.badge=b;st.badge_label="";st.badge_scope="";if(me&&me.id===id){me.badge=b;me.badge_label="";me.badge_scope="";localStorage.setItem("fy_me",JSON.stringify(me));}toast("Badge updated for "+st.name);}renderAdmin();renderDataViews();}
 function renderAdmin(){if(!fyOwner){$("view-admin").innerHTML="";return;}
-const coinsIssued=typeof wallet!=="undefined"&&wallet?wallet.balance:2500;
+const coinsIssued=typeof wallet!=="undefined"&&wallet?wallet.balance:0;
 $("view-admin").innerHTML='<div class="ownerProof"><div class="crown">👑</div><h2>Owner Verified</h2><p style="font-size:19px;margin:4px 0">This is your site.</p><p style="opacity:.85">FUTES Yard · students-only campus of FUTES-IYIN · Founded 2026</p>'+ '<div class="ownerPics"><img src="'+fyOwnerPic1+'" alt="Owner portrait"><img src="'+fyOwnerPic2+'" alt="Owner full photo"></div>'+ '<h3 style="margin:12px 0 2px;font-size:21px">Musbau Adesoji Kayode</h3><p style="margin:2px 0;font-weight:700;letter-spacing:.06em">HARDEYSOJJY</p><p style="opacity:.92;margin:4px 0">Pioneer Mining Engineering student · 200 level · FUTES-IYIN<br>Website developer &amp; graphic designer</p>'+ '<div class="ownerAbout"><h3>About me</h3><p>I am a pioneer student of this school — first set, Mining Engineering, 200 level. Outside class, I build websites and design brands for clients. I built FUTES Yard myself, quietly, so every FUTES-IYIN student can have one home that is truly ours.</p><h3>My mission for FUTES Yard</h3><p>To connect every FUTES-IYIN student in one students-only home. Your department is your family here — course reps, presidents and SUG leaders stand where everybody can see them. We debate, we settle our matters like family, we check in safely, and we enjoy ourselves with Yard Coins.</p><p>I want this site so good that other schools around Nigeria will wish they had the exact type for themselves. Nobody needs to know the owner — students should just enjoy their Yard. But if anybody ever doubts it, this page is my proof: I am the owner, and I am proud of what I built for my school. 🎓</p></div></div>'+
-'<div class="statGrid"><div class="card"><b id="fyStatStudents">'+students.length+'</b>Approved students</div><div class="card"><b id="fyStatPosts">'+feed.length+'</b>School posts</div><div class="card"><b id="fyStatGroups">'+groups.length+'</b>Groups</div><div class="card"><b>🪙 '+fmtCoins(coinsIssued)+'</b>Your coins</div></div>'+
+'<div class="statGrid"><div class="card"><b id="fyStatStudents">'+students.length+'</b>Approved students</div><div class="card"><b id="fyStatPosts">'+feed.length+'</b>School posts</div><div class="card"><b id="fyStatGroups">'+groups.length+'</b>Groups</div><div class="card"><b>🪙 '+fmtCoins(coinsIssued)+'</b>Your tradable coins</div></div>'+
 '<div class="card"><h3>✅ Pending approvals — FUTES students only</h3><p class="muted">Most students are approved automatically by ID-card check. These are the ones it could not read — check the ID photo, name + matric, then approve manually. Approved students: <b id="fyApprovedCount">—</b></p><div id="fyPendingApprovals"><p class="muted">Loading…</p></div></div>'+
 '<div class="card"><h3>📍 Private check-ins</h3><p class="muted">Live from the backend. Only you can read these.</p><div id="fyCheckins"><p class="muted">None yet.</p></div></div>'+
 '<div class="card"><h3>🏦 Coin payment account</h3><p class="muted">Students see this account when buying coins, on every device. Set it here and it is saved to the backend for all students.</p>'+(function(){const a=payAccount()||{};return '<input id="fyPayBank" placeholder="Bank (e.g. OPay)" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.bank||"OPay")+'"><input id="fyPayNumber" inputmode="numeric" placeholder="Account number" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.number||"")+'"><input id="fyPayName" placeholder="Account name" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.name||"")+'">';})()+'<button class="btn orange" onclick="fySavePayAccount()">Save payment account</button></div>'+
-'<div class="card"><h3>🧾 Pending coin purchases</h3><p class="muted">Check the receipt, then approve to credit coins to the student wallet.</p><div id="fyPurchases">'+fyPurchasesHtml()+'</div></div>'+
+'<div class="card"><h3>🧾 Pending coin purchases</h3><p class="muted">Check the receipt, then approve to credit <b>tradable</b> coins to the student wallet (bonus coins stay locked).</p><div id="fyPurchases">'+fyPurchasesHtml()+'</div></div>'+
 '<div class="card"><h3>🪙 Cash-out requests</h3><p class="muted">Send the money, then approve to mark paid.</p><div id="fyCashouts">'+fyCashoutsHtml()+'</div></div>'+
 '<div class="card"><h3>🚩 Reports</h3><div id="fyReports"><p class="muted">None yet.</p></div></div>'+
 '<div class="card"><h3>🎖️ Badge manager</h3><div class="sendrow"><select id="fyBadgeStudent" onkeydown="if(event.keyCode===13){event.preventDefault();fySetBadge()}">'+(students.length?students.map(x=>'<option value="'+x.id+'">'+esc(x.name)+' ('+esc(x.dept)+')</option>').join(""):'<option value="">No students yet</option>')+'</select><select id="fyBadgeKind" onkeydown="if(event.keyCode===13){event.preventDefault();fySetBadge()}"><option value="">No badge</option>'+POSITIONS.map(x=>'<option value="'+x[0]+'">'+esc(x[2])+'</option>').join("")+'</select><button class="btn orange" onclick="fySetBadge()">Set badge</button></div><p class="muted">Current: '+(students.filter(x=>x.badge).length?students.filter(x=>x.badge).map(x=>esc(x.name)+" = "+esc(badgeLabel(x.badge,x.badge_label))).join(", "):"None yet — no badges given.")+'</p></div>'+
