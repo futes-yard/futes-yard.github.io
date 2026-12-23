@@ -263,7 +263,7 @@ const FACULTIES={
 const LOC_PLACES=[["🏫","Classroom"],["🎓","Lecture Hall"],["🍽️","Eatery"],["🏠","Home / Hostel"],["🚶","On the road"],["🛒","Market"],["📚","Library"],["💻","ICT Building"],["🏥","Clinic"],["🏢","Admin Block"],["🙏","Place of worship"],["⚽","Field"]];
 let locOtherOpen=false,locCustomVal="",locFilter="";
 function locFresh(st){if(!st||!st.location_status||!st.location_updated_at)return false;const t=new Date(st.location_updated_at).getTime();return !isNaN(t)&&(Date.now()-t)<6*3600*1000&&(Date.now()-t)>-5*60*1000;}
-function locAgo(at){const mins=Math.max(0,Math.floor((Date.now()-new Date(at))/60000));if(mins<1)return "just now";if(mins<60)return mins+" min ago";const h=Math.floor(mins/60);return h+" h ago";}
+function locAgo(at){const t=new Date(at).getTime();if(!at||isNaN(t))return "";const mins=Math.max(0,Math.floor((Date.now()-t)/60000));if(mins<1)return "just now";if(mins<60)return mins+" min ago";const h=Math.floor(mins/60);return h+" h ago";}
 function locEmoji(label){const x=LOC_PLACES.find(p=>p[1]===label);return x?x[0]:"📍";}
 function locBadge(st){return locFresh(st)?' <span class="badge locBadge" title="Updated '+esc(locAgo(st.location_updated_at))+'">'+locEmoji(st.location_status)+" "+esc(st.location_status)+'</span>':"";}
 function locCount(label){return students.filter(st=>locFresh(st)&&st.location_status===label).length;}
@@ -527,7 +527,7 @@ function renderDataViews(){const q=($("searchBox")||{}).value||"";renderHome();c
 if(curDept&&!$("view-department").classList.contains("hidden")){if(curDeptLevel)openClass(curDept,curFac||(me?me.faculty:""),curDeptLevel);else openDept(curDept,curFac||(me?me.faculty:""));}
 if(typeof fyOwner!=="undefined"&&fyOwner)renderAdmin();}
 function gradYear(level,years){const now=new Date().getFullYear();return now+(years-Math.round(level/100));}
-function yearsLeft(){if(!me)return"";const y=me.graduation_year-new Date().getFullYear();return y>0?y+" year(s) remaining":"final year";}
+function yearsLeft(){if(!me)return"";const gy=Number(me.graduation_year);if(!isFinite(gy)||gy<2000)return"";const y=gy-new Date().getFullYear();return y>0?y+" year(s) remaining":"final year";}
 let curView="home";function show(view){if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;["home","faculties","department","profile","positions","chats","status","groups","anon","arena","checkin","wallet","auth","admin","waiting"].forEach(v=>$("view-"+v).classList.toggle("hidden",v!==view));renderNav(view);if(view==="positions")renderPositions();if(view==="faculties"&&!window._openFac)renderFaculties();if(view==="waiting")renderWaiting();if(view==="chats"){renderChats();loadAllChatMessages();loadStatuses();}if(view==="status"){renderStatus();loadStatuses();}window.scrollTo(0,0);}
 function renderWaiting(){const el=$("view-waiting");if(!el)return;el.innerHTML='<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:44px">⏳</div><h2>Waiting for approval</h2><p><b>FUTES students only.</b> Upload your school ID card — if the FUTES logo and your full name read clearly, you are approved automatically.</p>'+(me?'<p class="muted">'+esc(me.name||"")+(me.matric_number?' · Matric: '+esc(me.matric_number):"")+(me.department?' · '+esc(me.department):"")+(me.level?' · '+esc(me.level)+'L':"")+'</p>':"")+(me&&me.id_check_msg?'<p class="muted">⚠️ '+esc(me.id_check_msg)+'</p>':"")+'<div style="text-align:left">'+idUploadHtml("w")+'</div><button class="btn orange" onclick="reuploadId()">Upload ID &amp; check again</button> <button class="btn ghost" onclick="refreshMyProfile(true)">Check again</button> <button class="btn ghost" onclick="logout()">Log out</button><p class="muted">If the automatic check cannot read your ID, the admin can still approve you manually.</p></div>';}
 async function refreshMyProfile(announce){if(!sb)return;const _sync=await syncAuthIdentity();if(_sync==="signed-out"||!me||!me.id){renderAll();show("home");return;}
@@ -819,7 +819,7 @@ function renderDeptChat(){const box=$("deptChat");if(!box)return;const msgs=dept
 box.innerHTML=msgs.length?renderChatList(msgs,deptCtx(),true):'<p class="muted">No messages yet — start the conversation in your class.</p>';scrollChat(box);}
 function sendDept(){sendChat(deptCtx());}
 let curDmId="";function openProfile(id){let s=students.find(x=>String(x.id)===String(id));if(!s){const last=[...(dmMsgs[id]||[])].reverse().find(m=>String(m.sender_id)===String(id));s={id:id,name:(last&&last.from&&last.from!=="Student")?last.from:"FUTES student",avatar_url:"",dept:"",fac:"",level:"",badge:"",posts:[]};students.push(s);fetchMissingStudents([id]).then(()=>{const real=students.find(x=>String(x.id)===String(id));if(real&&(real.dept||real.level||real.avatar_url)&&curDmId===id&&curView==="profile"&&!document.activeElement?.value)openProfile(id);});}curDmId=id;show("profile");
-$("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Back</button><div class="card"><div class="row">'+((me&&String(s.id)===String(me.id))?'<span onclick="fyPickAvatar()" title="Change profile picture" style="cursor:pointer;display:inline-flex">'+fyAvatarHtml(me,"width:64px;height:64px;font-size:26px","tap")+'</span>':fyAvatarHtml(s,"width:64px;height:64px;font-size:26px"))+'<div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+locBadge(s)+(locFresh(s)?' <span class="muted">updated '+esc(locAgo(s.location_updated_at))+'</span>':'')+((me&&s.id===me.id)?' <button class="btn ghost" onclick="show(\'positions\')">🎖️ '+(s.badge?'My post':'Claim my post')+'</button>':'')+'</div></div>'+
+$("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">← Back</button><div class="card"><div class="row">'+((me&&String(s.id)===String(me.id))?'<span onclick="fyPickAvatar()" title="Change profile picture" style="cursor:pointer;display:inline-flex">'+fyAvatarHtml(me,"width:64px;height:64px;font-size:26px","tap")+'</span>':fyAvatarHtml(s,"width:64px;height:64px;font-size:26px"))+'<div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+locBadge(s)+(locFresh(s)?' <span class="muted">updated '+esc(locAgo(s.location_updated_at))+'</span>':'')+((me&&s.id===me.id)?' <button class="btn ghost" onclick="show(\'positions\')">🎖️ '+(s.badge?'My post':'Claim my post')+'</button>':'')+'</div></div>'
 +((me&&s.id===me.id)?('<div class="card"><h3 style="margin-top:0">📷 Profile picture</h3><p class="muted">Tap your picture above, or choose a photo and fix it — drag to move, zoom, rotate, then save.</p><input id="fyAvatarFile" type="file" accept="image/*" hidden onchange="fyAvatarChosen(this)" onkeydown="if(event.keyCode===13){event.preventDefault();fyPickAvatar()}"><div class="filterBtns"><button class="btn orange" onclick="fyPickAvatar()">'+(me.avatar_url?"Change profile picture":"Add profile picture")+'</button>'+(me.avatar_url?'<button class="btn ghost" onclick="fyRemoveAvatar()">Remove picture</button>':'')+'</div></div><div class="card"><h3 style="margin-top:0">✏️ Edit display name</h3><p class="muted">This is the name students see everywhere. ID card name: <b>'+esc(me.id_card_name||s.id_card_name||s.name)+'</b> (only you and the admin see this; it cannot be changed).</p><div class="sendrow"><input id="displayNameInput" maxlength="60" placeholder="Display name (2–60 characters)" value="'+esc(me.display_name||"")+'" onkeydown="if(event.keyCode===13){event.preventDefault();saveDisplayName()}"><button class="btn orange" onclick="saveDisplayName()">Save</button></div><p class="muted">Leave empty and Save to go back to your ID-card name.</p></div>'+locPickerHtml("Profile")):"")+'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
 '<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" max="'+wallet.balance+'" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Tradable coins to gift '+esc(s.name.split(" ")[0])+' (max '+fmtCoins(wallet.balance)+')"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Tradable: 🪙 '+fmtCoins(wallet.balance)+' coins · 🎁 Bonus: '+fmtCoins(wallet.bonus||0)+' (locked — bonus coins can\'t be gifted or cashed out)</p>'+((me&&s.id!==me.id)?'<div class="filterBtns"><button class="btn orange" onclick="fyStartCall(\''+s.id+'\')">📞 Voice call</button><button class="btn ghost" onclick="fyChatOptions(\'dm:'+s.id+'\',\''+esc(s.name).replace(/'/g,"")+'\')">⋮ Chat options</button></div>':'')+'<h3>Message</h3><div class="chat wa" id="dmChat"></div>'+chatComposerHtml("dm:"+s.id,"Message "+s.name.split(" ")[0]+"…","")+'</div>';
 renderDM(id);loadDM(id);markDmRead(id);}
@@ -850,7 +850,7 @@ function fyOpenCropModal(){let m=$("fyCropModal");if(!m){m=document.createElemen
 m.innerHTML='<div class="fyCropBox" tabindex="0" onkeydown="if(event.keyCode===13){event.preventDefault();fySaveAvatar()}if(event.keyCode===27)fyCloseCrop()"><h3 style="margin-top:0">📷 Fix your profile picture</h3><p class="muted">Drag the photo to move it. Zoom and rotate until your face fits the circle.</p>'
 +'<div class="fyCropStage"><canvas id="fyCropCanvas" width="680" height="680"></canvas></div>'
 +'<label class="muted">Zoom</label><input id="fyCropZoom" type="range" min="1" max="3" step="0.01" value="1" oninput="fyCropZoom(this.value)" onkeydown="if(event.keyCode===13){event.preventDefault();fySaveAvatar()}">'
-+'<div class="fyCropBtns"><button class="btn ghost" onclick="fyCropRotate()">↻ Rotate</button><button class="btn ghost" onclick="fyCropReset()">Reset</button><button class="btn ghost" onclick="fyCloseCrop()">Cancel</button><button class="btn orange" id="fyCropSave" onclick="fySaveAvatar()">Save picture</button></div></div>';
++'<div class="fyCropBtns"><button class="btn ghost" onclick="fyCropRotate()">↻ Rotate</button><button class="btn ghost" onclick="fyCropReset()">Reset</button><button class="btn ghost" id="fyCropCancel" onclick="fyCloseCrop()">Cancel</button><button class="btn orange" id="fyCropSave" onclick="fySaveAvatar()">Save picture</button></div></div>';
 m.classList.remove("hidden");fyCropPaint();
 const cv=$("fyCropCanvas");let drag=null;
 cv.addEventListener("pointerdown",e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId);}catch(err){}});
@@ -863,20 +863,28 @@ function fyCropPaint(){const cv=$("fyCropCanvas");if(cv&&fyCrop)fyCropDraw(cv.ge
 function fyCropZoom(v){if(!fyCrop)return;fyCrop.zoom=Math.max(1,Math.min(3,parseFloat(v)||1));fyCropClamp(fyCrop);fyCropPaint();}
 function fyCropRotate(){if(!fyCrop)return;fyCrop.rot=((fyCrop.rot||0)+90)%360;fyCropClamp(fyCrop);fyCropPaint();}
 function fyCropReset(){if(!fyCrop)return;fyCrop.zoom=1;fyCrop.x=0;fyCrop.y=0;fyCrop.rot=0;const z=$("fyCropZoom");if(z)z.value=1;fyCropClamp(fyCrop);fyCropPaint();}
-function fyCloseCrop(){const m=$("fyCropModal");if(m){m.classList.add("hidden");m.innerHTML="";}if(fyCrop&&fyCrop.img){if(fyCrop.img._fyUrl)URL.revokeObjectURL(fyCrop.img._fyUrl);if(fyCrop.img.close)try{fyCrop.img.close();}catch(e){}}fyCrop=null;}
-function fyRefreshAvatarViews(){syncMeStudent();renderNav(curView);renderDataViews();renderChats();if(typeof renderStatus==="function"&&curView==="status")renderStatus();if(curView==="profile"&&me)openProfile(me.id);}
+let fyCropSaveSeq=0;
+function fyCloseCrop(){fyCropSaveSeq++;const m=$("fyCropModal");if(m){m.classList.add("hidden");m.innerHTML="";}if(fyCrop&&fyCrop.img){if(fyCrop.img._fyUrl)URL.revokeObjectURL(fyCrop.img._fyUrl);if(fyCrop.img.close)try{fyCrop.img.close();}catch(e){}}fyCrop=null;}
+function fyRefreshAvatarViews(){[()=>syncMeStudent(),()=>renderNav(curView),()=>renderDataViews(),()=>renderChats(),()=>{if(typeof renderStatus==="function"&&curView==="status")renderStatus();},()=>{if(curView==="profile"&&me)openProfile(me.id);}].forEach(f=>{try{f();}catch(e){}});}
+function fyWithTimeout(promise,ms,label){return Promise.race([Promise.resolve(promise),new Promise((_,rej)=>setTimeout(()=>rej(new Error((label||"Saving")+" timed out — check your connection and tap Save again, or Cancel")),ms||20000))]);}
 async function fySaveAvatar(){if(!fyCrop||fyCrop.busy)return;if(!me||!me.id){show("auth");return;}
 if(!sb){toast("Backend not connected — picture not saved");return;}
-fyCrop.busy=true;const btn=$("fyCropSave");if(btn){btn.disabled=true;btn.textContent="Saving…";}
-try{const c=document.createElement("canvas");c.width=512;c.height=512;fyCropDraw(c.getContext("2d"),512,fyCrop);
-const blob=await new Promise(res=>c.toBlob(res,"image/jpeg",0.88));if(!blob)throw new Error("Could not prepare that photo");
+const crop=fyCrop,seq=++fyCropSaveSeq;crop.busy=true;
+const btn=$("fyCropSave");if(btn){btn.disabled=true;btn.textContent="Saving…";}
+const cancelBtn=$("fyCropCancel");if(cancelBtn)cancelBtn.disabled=false;
+try{const c=document.createElement("canvas");c.width=512;c.height=512;fyCropDraw(c.getContext("2d"),512,crop);
+const blob=await fyWithTimeout(new Promise(res=>c.toBlob(res,"image/jpeg",0.88)),20000,"Preparing picture");if(!blob)throw new Error("Could not prepare that photo");
 const path=me.id+"/avatar-"+Date.now()+".jpg";
-const{error:upErr}=await sb.storage.from("chat-media").upload(path,blob,{contentType:"image/jpeg",upsert:false});if(upErr)throw upErr;
+const{error:upErr}=await fyWithTimeout(sb.storage.from("chat-media").upload(path,blob,{contentType:"image/jpeg",upsert:false}),20000,"Uploading picture");if(upErr)throw upErr;
 const url=sb.storage.from("chat-media").getPublicUrl(path).data.publicUrl;
-const{error}=await sb.from("profiles").update({avatar_url:url}).eq("id",me.id);if(error)throw error;
-me.avatar_url=url;localStorage.setItem("fy_me",JSON.stringify(me));
-fyCloseCrop();fyRefreshAvatarViews();toast("✅ Profile picture saved");
-}catch(e){if(fyCrop)fyCrop.busy=false;if(btn){btn.disabled=false;btn.textContent="Save picture";}toast("Could not save picture — "+((e&&e.message)||e));}}
+const{error}=await fyWithTimeout(sb.from("profiles").update({avatar_url:url}).eq("id",me.id),20000,"Saving picture");if(error)throw error;
+me.avatar_url=url;try{localStorage.setItem("fy_me",JSON.stringify(me));}catch(e){}
+if(seq!==fyCropSaveSeq){try{fyRefreshAvatarViews();}catch(e){}return;}
+try{fyCloseCrop();}catch(e){const m=$("fyCropModal");if(m){m.classList.add("hidden");m.innerHTML="";}fyCrop=null;}
+try{fyRefreshAvatarViews();}catch(e){}
+toast("✅ Profile picture saved");
+}catch(e){if(seq===fyCropSaveSeq)toast("Could not save picture — "+((e&&e.message)||e));
+}finally{crop.busy=false;const b=$("fyCropSave");if(b){b.disabled=false;b.textContent="Save picture";}const cb=$("fyCropCancel");if(cb)cb.disabled=false;}}
 async function fyRemoveAvatar(){if(!me||!me.id||!me.avatar_url)return;if(!confirm("Remove your profile picture? Your initial letter will show instead."))return;
 const prev=me.avatar_url;me.avatar_url="";localStorage.setItem("fy_me",JSON.stringify(me));fyRefreshAvatarViews();
 if(sb){const{error}=await sb.from("profiles").update({avatar_url:null}).eq("id",me.id);
@@ -991,7 +999,7 @@ if(!wallet||typeof wallet.balance!=="number"){
 if(!Array.isArray(wallet.tx))wallet.tx=[];
 wallet.tx.forEach(t=>{if(!t.kind)t.kind=/welcome bonus/i.test(t.label||"")?"bonus":"tradable";});
 let gifted=JSON.parse(localStorage.getItem("fy_gifted")||"{}");
-function fmtCoins(n){return Number(n||0).toLocaleString("en-NG");}
+function fmtCoins(n){const v=Number(n);return (isFinite(v)?v:0).toLocaleString("en-NG");}
 function addTx(label,amount,kind){wallet.tx.unshift({label:label,amount:amount,kind:kind||"tradable",when:new Date().toLocaleString()});saveWallet();renderNav(curView);}
 // Best-effort backend read (wallets.balance = tradable, bonus_balance =
 // locked bonus). Local wallet stays the fallback; never let a backend row
