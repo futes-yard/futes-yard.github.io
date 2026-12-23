@@ -305,6 +305,35 @@ let groups=[];
 let debate=null;
 let settlements=[];
 let deptMsgs={};let dmMsgs={};let curDept="",curDeptLevel="",curFac="";
+/* Auth session is the identity truth. fy_me in localStorage is only a cache:
+   if the Supabase session uid differs, every chat/pref scope is reset. */
+let fySessionUid=me&&me.id?String(me.id):null;
+let fyIdentitySyncing=false;
+let fyOpenGroupId="";
+function fyUid(){return fySessionUid||(me&&me.id?String(me.id):null);}
+function fyScopedKey(base){const u=fyUid();return u?base+"_"+u:base+"_anon";}
+function fyDeptThreadsKey(){return fyScopedKey("fy_dept_threads");}
+function fyParticipatedDeptKeys(){try{const v=JSON.parse(localStorage.getItem(fyDeptThreadsKey())||"[]");return Array.isArray(v)?v.map(String):[];}catch(e){return[];}}
+function fyMarkDeptParticipated(key){if(!key||!fyUid())return;const all=fyParticipatedDeptKeys();if(!all.includes(String(key))){all.push(String(key));try{localStorage.setItem(fyDeptThreadsKey(),JSON.stringify(all.slice(-100)));}catch(e){}}}
+function fyClearChatState(){dmMsgs={};deptMsgs={};groups=[];chatSig="";typingUsers={};lastTypingSent={};fyOpenGroupId="";if(typeof curDmId!=="undefined")curDmId="";if(typeof fyReactions!=="undefined")fyReactions={};if(typeof fyStatuses!=="undefined"){fyStatuses=[];fyStatusViews=[];}if(typeof fySeenStatus!=="undefined"){try{fySeenStatus=new Set(JSON.parse(localStorage.getItem(fyScopedKey("fy_seen_status"))||"[]"));}catch(e){fySeenStatus=new Set();}}}
+function fyClearIdentityState(){fyClearChatState();students=[];feed=[];anonPosts=[];debate=null;settlements=[];myCheckin=null;curDept="";curDeptLevel="";curFac="";}
+function fyMeFromProfile(prof,user){const meta=(user&&user.user_metadata)||{};return{id:String(user.id),email:(prof&&prof.email)||user.email||"",name:prof?prof.id_card_name:(meta.name||user.email||"FUTES student"),matric_number:prof?(prof.matric_number||""):(meta.matric_number||""),department:prof?prof.department:(meta.department||""),faculty:prof?prof.faculty:(meta.faculty||""),level:prof?prof.level:(meta.level||100),badge:prof?(prof.badge||""):"",badge_label:prof?(prof.badge_label||""):"",badge_scope:prof?(prof.badge_scope||""):"",approved:prof?(("approved" in prof)?prof.approved===true:true):false,is_admin:false,id_card_path:prof?(prof.id_card_path||""):"",id_verified:prof?prof.id_verified===true:false,location_status:prof?(prof.location_status||null):null,location_updated_at:prof?(prof.location_updated_at||null):null,graduation_year:prof?prof.graduation_year:(meta.graduation_year||2030)};}
+async function fyFetchOwnProfile(uid){const{data}=await sb.from("profiles").select("*").eq("id",uid).maybeSingle();return data||null;}
+/* Returns "same" | "switched" | "signed-out" | "unavailable".
+   On switch: clears chats/groups/read+prefs scope and rebuilds me from
+   the session user's own profile row. Never trusts a stale cached me. */
+async function syncAuthIdentity(){if(!sb)return "unavailable";if(fyIdentitySyncing)return "same";fyIdentitySyncing=true;
+try{const{data,error}=await sb.auth.getSession();if(error)throw error;const user=data&&data.session&&data.session.user;
+if(!user){if(me||fySessionUid){fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");return "signed-out";}return "signed-out";}
+const uid=String(user.id);
+if(me&&String(me.id)===uid){fySessionUid=uid;return "same";}
+fyClearIdentityState();fySessionUid=uid;me=null;localStorage.removeItem("fy_me");
+let prof=await fyFetchOwnProfile(uid);
+me=fyMeFromProfile(prof,user);
+if(!prof||prof.approved!==true){await ensureMyProfile();prof=await fyFetchOwnProfile(uid);if(prof){const adm=!!me.is_admin;me=fyMeFromProfile(prof,user);me.is_admin=adm;}}
+await checkAmIAdmin();if(me.is_admin)me.approved=true;
+localStorage.setItem("fy_me",JSON.stringify(me));fyClearChatState();syncMeStudent();
+return "switched";}catch(e){return "unavailable";}finally{fyIdentitySyncing=false;}}
 function classKey(d,l){return d+"|"+l;}function myClassKey(){return me?classKey(me.department||"",me.level||""):"";}function curClassKey(){return curDept?classKey(curDept,curDeptLevel):"";}function deptCtx(){return "dept:"+curClassKey();}let myCheckin=null;
 function pendingApproval(){return !!(me&&me.approved===false&&!me.is_admin);}
 function isApprovedMe(){return !!(me&&(me.approved!==false||me.is_admin));}
@@ -431,8 +460,10 @@ if(sb){const{error}=await sb.from("profiles").update({badge:null,badge_label:nul
 me.badge="";me.badge_label="";me.badge_scope="";localStorage.setItem("fy_me",JSON.stringify(me));syncMeStudent();toast("Badge removed: "+label);renderPositions();renderNav(curView);renderDataViews();}
 function whenText(t){if(!t)return"";const d=new Date(t);if(isNaN(d))return String(t);const mins=Math.floor((Date.now()-d)/60000);if(mins<1)return"now";if(mins<60)return mins+"m";const h=Math.floor(mins/60);if(h<24)return h+"h";return d.toLocaleDateString();}
 function fmtTime(t){if(!t)return"";const d=new Date(t);if(isNaN(d))return"";const time=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});return d.toDateString()===new Date().toDateString()?time:d.toLocaleDateString()+" "+time;}
-function bubbleHtml(m,ctx,showName,list){const mine=me&&((m.sender_id&&me.id&&m.sender_id===me.id)||m.from===me.name);
-const nameHtml=(!mine&&showName!==false)?'<span class="bname">'+esc(m.from)+'</span>':"";
+function senderIdentity(m){const st=students.find(x=>String(x.id)===String(m&&m.sender_id));if(st)return{name:st.name,dept:st.dept||"",level:st.level||""};if(me&&String(m&&m.sender_id)===String(me.id))return{name:me.name,dept:me.department||"",level:me.level||""};return{name:(m&&m.from)||"Student",dept:(m&&m.sender_dept)||"",level:(m&&m.sender_level)||""};}
+function isMineMsg(m){const u=fyUid();return !!(u&&m&&m.sender_id&&String(m.sender_id)===String(u));}
+function bubbleHtml(m,ctx,showName,list){const mine=isMineMsg(m);const ident=senderIdentity(m);
+const nameHtml=!mine?'<span class="bname">'+esc(ident.name)+(ident.dept?' · '+esc(ident.dept):"")+(ident.level?' · '+esc(ident.level)+'L':"")+'</span>':"";
 let ticks="";if(mine&&ctx&&ctx.startsWith("dm:"))ticks=m.failed?'<span class="ticks failed" title="Not sent">⚠️</span>':'<span class="ticks'+(m.read_at?" read":"")+'" title="'+(m.read_at?"Read":"Delivered")+'">'+(m.pending?"✓":"✓✓")+'</span>';
 const timeHtml=m.at?'<span class="btime">'+esc(fmtTime(m.at))+ticks+'</span>':"";
 const failedHtml=(mine&&m.failed&&ctx)?'<button class="failedMsg" onclick="retryMsg(\''+ctx+'\',\''+m.id+'\')">⚠️ Message not sent — tap to retry</button>':"";
@@ -486,12 +517,12 @@ function gradYear(level,years){const now=new Date().getFullYear();return now+(ye
 function yearsLeft(){if(!me)return"";const y=me.graduation_year-new Date().getFullYear();return y>0?y+" year(s) remaining":"final year";}
 let curView="home";function show(view){if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;["home","faculties","department","profile","positions","chats","status","groups","anon","arena","checkin","wallet","auth","admin","waiting"].forEach(v=>$("view-"+v).classList.toggle("hidden",v!==view));renderNav(view);if(view==="positions")renderPositions();if(view==="faculties"&&!window._openFac)renderFaculties();if(view==="waiting")renderWaiting();if(view==="chats"){renderChats();loadAllChatMessages();loadStatuses();}if(view==="status"){renderStatus();loadStatuses();}window.scrollTo(0,0);}
 function renderWaiting(){const el=$("view-waiting");if(!el)return;el.innerHTML='<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:44px">⏳</div><h2>Waiting for approval</h2><p><b>FUTES students only.</b> Upload your school ID card — if the FUTES logo and your full name read clearly, you are approved automatically.</p>'+(me?'<p class="muted">'+esc(me.name||"")+(me.matric_number?' · Matric: '+esc(me.matric_number):"")+(me.department?' · '+esc(me.department):"")+(me.level?' · '+esc(me.level)+'L':"")+'</p>':"")+(me&&me.id_check_msg?'<p class="muted">⚠️ '+esc(me.id_check_msg)+'</p>':"")+'<div style="text-align:left">'+idUploadHtml("w")+'</div><button class="btn orange" onclick="reuploadId()">Upload ID &amp; check again</button> <button class="btn ghost" onclick="refreshMyProfile(true)">Check again</button> <button class="btn ghost" onclick="logout()">Log out</button><p class="muted">If the automatic check cannot read your ID, the admin can still approve you manually.</p></div>';}
-async function refreshMyProfile(announce){if(!sb||!me||!me.id){if(pendingApproval())show("waiting");return;}
+async function refreshMyProfile(announce){if(!sb)return;const _sync=await syncAuthIdentity();if(_sync==="signed-out"||!me||!me.id){renderAll();show("home");return;}
 try{let{data:prof,error}=await sb.from("profiles").select("*").eq("id",me.id).maybeSingle();
 if(error)throw error;
 if(!prof||prof.approved!==true){await ensureMyProfile();const again=await sb.from("profiles").select("*").eq("id",me.id).maybeSingle();if(again.data)prof=again.data;}
 if(!prof){await checkAmIAdmin();if(me.is_admin){me.approved=true;localStorage.setItem("fy_me",JSON.stringify(me));restoreFailedMsgs();renderAll();show("home");loadRealData();return;}me.approved=false;localStorage.setItem("fy_me",JSON.stringify(me));students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];renderAll();show("waiting");if(announce)toast("Still waiting for approval — FUTES students only.");return;}
-me={...me,email:prof.email||me.email,name:prof.id_card_name,matric_number:prof.matric_number||"",department:prof.department,faculty:prof.faculty,level:prof.level,badge:prof.badge||"",badge_label:prof.badge_label||"",badge_scope:prof.badge_scope||"",approved:(("approved" in prof)?prof.approved===true:true)||!!me.is_admin,is_admin:!!me.is_admin,id_card_path:prof.id_card_path||"",id_verified:prof.id_verified===true,location_status:prof.location_status||null,location_updated_at:prof.location_updated_at||null,graduation_year:prof.graduation_year};
+me={...me,id:String(fyUid()||me.id),email:prof.email||me.email,name:prof.id_card_name,matric_number:prof.matric_number||"",department:prof.department,faculty:prof.faculty,level:prof.level,badge:prof.badge||"",badge_label:prof.badge_label||"",badge_scope:prof.badge_scope||"",approved:(("approved" in prof)?prof.approved===true:true)||!!me.is_admin,is_admin:!!me.is_admin,id_card_path:prof.id_card_path||"",id_verified:prof.id_verified===true,location_status:prof.location_status||null,location_updated_at:prof.location_updated_at||null,graduation_year:prof.graduation_year};
 localStorage.setItem("fy_me",JSON.stringify(me));
 if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];renderAll();show("waiting");if(announce)toast("Still waiting for approval — FUTES students only.");}
 else{restoreFailedMsgs();renderAll();show("home");loadRealData();if(announce)toast("✅ Approved — welcome to FUTES Yard 🎓");}}catch(e){await checkAmIAdmin();if(me.is_admin){restoreFailedMsgs();renderAll();show("home");loadRealData();}else if(pendingApproval())show("waiting");}}
@@ -536,31 +567,38 @@ function persistFailedMsg(ctx,msg){if(!me||!me.id||!ctx||!msg)return;msg._ctx=ct
 function removeFailedMsg(id){try{localStorage.setItem(failedKey(),JSON.stringify(storedFailedMsgs().filter(x=>String(x.id)!==String(id))));}catch(e){}}
 function restoreFailedMsgs(){if(!me||!me.id)return;storedFailedMsgs().forEach(saved=>{const ctx=saved._ctx;if(!ctx)return;const list=listForCtx(ctx);if(ctx.startsWith("group:")&&!groups.some(g=>String(g.id)===ctx.slice(6)))return;if(!list.some(m=>String(m.id)===String(saved.id)))list.push({...saved,pending:false,failed:true});list.sort((a,b)=>msgMs(a)-msgMs(b));});}
 async function fetchMissingStudents(ids){if(!sb)return;const missing=[...new Set((ids||[]).map(String))].filter(id=>{if(!id||id===String(me&&me.id))return false;const ex=students.find(x=>String(x.id)===id);return !ex||(!ex.dept&&!ex.level);});if(!missing.length)return;try{const{data}=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,approved,location_status,location_updated_at,last_seen_at").in("id",missing);if(Array.isArray(data))data.forEach(x=>{const rec={id:x.id,name:x.id_card_name||"Student",dept:x.department||"",fac:x.faculty||"",level:x.level||"",badge:x.badge||"",badge_label:x.badge_label||"",badge_scope:x.badge_scope||"",location_status:x.location_status||null,location_updated_at:x.location_updated_at||null,last_seen_at:x.last_seen_at||null,posts:[]};const i=students.findIndex(s=>String(s.id)===String(x.id));if(i>=0)students[i]={...students[i],...rec,posts:students[i].posts||[]};else students.push(rec);});}catch(e){}}
-function readTsMap(){try{return JSON.parse(localStorage.getItem("fy_read_ts")||"{}");}catch(e){return{};}}
-function markChatRead(ctx){const m=readTsMap();m[ctx]=Date.now();localStorage.setItem("fy_read_ts",JSON.stringify(m));renderNav(curView);if(curView==="chats")renderChats();}
+function readTsMap(){try{return JSON.parse(localStorage.getItem(fyScopedKey("fy_read_ts"))||"{}");}catch(e){return{};}}
+function markChatRead(ctx){const m=readTsMap();m[ctx]=Date.now();localStorage.setItem(fyScopedKey("fy_read_ts"),JSON.stringify(m));renderNav(curView);if(curView==="chats")renderChats();}
 function msgMs(m){const t=m&&m.at?new Date(m.at).getTime():0;return isNaN(t)?0:t;}
 function msgPreview(m){if(!m)return"Tap to chat";if(m.deleted_at)return"🚫 This message was deleted";if(m.media_type==="sticker")return"🎉 Sticker "+(m.body||"");if(m.media_type==="image")return"📷 Photo"+(m.body?" · "+m.body:"");if(m.media_type==="video")return"🎬 Video"+(m.body?" · "+m.body:"");if(m.media_type==="audio")return"🎤 Voice note";return m.body||"";}
-function ctxForMsg(raw){if(!raw||!me)return null;const m=normalizeMsg(raw);if(m.kind==="dm"){const ids=String(m.thread_key||"").split(":");if(!ids.includes(String(me.id)))return null;const other=ids.find(x=>x!==String(me.id));return other?"dm:"+other:null;}if(m.kind==="group"){const g=groups.find(x=>String(x.id)===String(m.thread_key));return g&&g.members.includes(me.id)?"group:"+g.id:null;}if(m.kind==="department"){let key=String(m.thread_key||"");if(!key.includes("|")){const sender=students.find(x=>String(x.id)===String(m.sender_id));if(!sender||!sender.level)return null;key=classKey(key,sender.level);}return (key===myClassKey()||key===curClassKey())?"dept:"+key:null;}return null;}
+function ctxForMsg(raw){if(!raw||!me)return null;const m=normalizeMsg(raw);if(m.kind==="dm"){const ids=String(m.thread_key||"").split(":");if(!ids.includes(String(me.id)))return null;const other=ids.find(x=>x!==String(me.id));return other?"dm:"+other:null;}if(m.kind==="group"){const g=groups.find(x=>String(x.id)===String(m.thread_key));return g&&g.members.map(String).includes(String(me.id))?"group:"+g.id:null;}if(m.kind==="department"){let key=String(m.thread_key||"");if(!key.includes("|")){const sender=students.find(x=>String(x.id)===String(m.sender_id));if(!sender||!sender.level)return null;key=classKey(key,sender.level);}if(String(m.sender_id)===String(me.id))fyMarkDeptParticipated(key);return (key===myClassKey()||key===curClassKey()||String(m.sender_id)===String(me.id)||fyParticipatedDeptKeys().includes(key))?"dept:"+key:null;}return null;}
 function listForCtx(ctx){if(ctx.startsWith("dept:")){const k=ctx.slice(5);return deptMsgs[k]||(deptMsgs[k]=[]);}if(ctx.startsWith("dm:")){const id=ctx.slice(3);return dmMsgs[id]||(dmMsgs[id]=[]);}if(ctx.startsWith("group:")){const g=groups.find(x=>String(x.id)===ctx.slice(6));return g?g.msgs:[];}return[];}
-function isChatOpen(ctx){if(ctx.startsWith("dept:"))return curView==="department"&&ctx===deptCtx();if(ctx.startsWith("dm:"))return curView==="profile"&&curDmId===ctx.slice(3);if(ctx.startsWith("group:"))return curView==="groups";return false;}
-function unreadFor(ctx,list){const since=readTsMap()[ctx]||0;return (list||[]).filter(m=>String(m.sender_id)!==String(me&&me.id)&&msgMs(m)>since&&!m.deleted_at&&!m.failed).length;}
-function inboxEntries(){if(!me||pendingApproval())return[];restoreFailedMsgs();const out=[];
-if(me.department)out.push({ctx:"dept:"+myClassKey(),name:me.department+" · "+me.level+"L",avatar:"🏫",sub:"My class group",list:deptMsgs[myClassKey()]||[]});
-groups.filter(g=>g.members.includes(me.id)).forEach(g=>out.push({ctx:"group:"+g.id,name:g.name,avatar:"👥",sub:g.members.length+" members",list:g.msgs||[]}));
-Object.keys(dmMsgs).forEach(id=>{if(String(id)===String(me.id)||!(dmMsgs[id]||[]).length)return;const s=students.find(x=>String(x.id)===String(id));const last=[...(dmMsgs[id]||[])].reverse().find(m=>String(m.sender_id)===String(id));const name=s?s.name:((last&&last.from&&last.from!=="Student")?last.from:"FUTES student");out.push({ctx:"dm:"+id,name:name,avatar:(name||"S")[0],sub:s?(s.dept+" · "+s.level+"L"):"FUTES student",student:s||null,list:dmMsgs[id]});});
-out.forEach(e=>{const pf=fyPref(e.ctx);e.pin=!!pf.pin;e.archive=!!pf.archive;e.mute=!!pf.mute;e.last=e.list[e.list.length-1]||null;e.unread=(isChatOpen(e.ctx)||e.mute)?0:unreadFor(e.ctx,e.list);e.typing=typingUsers[e.ctx]&&typingUsers[e.ctx].until>Date.now()?typingUsers[e.ctx].name:null;});
+function isChatOpen(ctx){if(ctx.startsWith("dept:"))return curView==="department"&&ctx===deptCtx();if(ctx.startsWith("dm:"))return curView==="profile"&&curDmId===ctx.slice(3);if(ctx.startsWith("group:"))return curView==="groups"&&String(fyOpenGroupId)===ctx.slice(6);return false;}
+function unreadFor(ctx,list){const since=readTsMap()[ctx]||0;return (list||[]).filter(m=>String(m.sender_id)!==String(fyUid())&&msgMs(m)>since&&!m.deleted_at&&!m.failed).length;}
+function inboxEntries(){if(!me||pendingApproval())return[];restoreFailedMsgs();const out=[];const seenCtx=new Set();
+function pushEntry(e){if(seenCtx.has(e.ctx))return;seenCtx.add(e.ctx);out.push(e);}
+if(me.department)pushEntry({ctx:"dept:"+myClassKey(),name:me.department+" · "+me.level+"L",avatar:"🏫",sub:"My class group",list:deptMsgs[myClassKey()]||[]});
+/* Every class thread this student sent in / participated in is its own
+   inbox row (WhatsApp model), separate from their own class row. */
+const deptKeys=new Set(fyParticipatedDeptKeys());
+Object.keys(deptMsgs).forEach(k=>{if((deptMsgs[k]||[]).some(m=>String(m.sender_id)===String(fyUid())))deptKeys.add(k);});
+deptKeys.forEach(k=>{if(k===myClassKey())return;const parts=String(k).split("|");const d=parts.slice(0,-1).join("|")||k;const lv=parts[parts.length-1]||"";pushEntry({ctx:"dept:"+k,name:d+(lv?" · "+lv+"L":""),avatar:(d||"🏫")[0],sub:"Class group",list:deptMsgs[k]||[]});});
+groups.filter(g=>g.members.map(String).includes(String(me.id))).forEach(g=>pushEntry({ctx:"group:"+g.id,name:g.name,avatar:"👥",sub:g.members.length+" members",list:g.msgs||[]}));
+Object.keys(dmMsgs).forEach(id=>{if(String(id)===String(me.id)||!(dmMsgs[id]||[]).length)return;const s=students.find(x=>String(x.id)===String(id));const last=[...(dmMsgs[id]||[])].reverse().find(m=>String(m.sender_id)===String(id));const name=s?s.name:((last&&last.from&&last.from!=="Student")?last.from:"FUTES student");pushEntry({ctx:"dm:"+id,name:name,avatar:(name||"S")[0],sub:s?(s.dept+" · "+s.level+"L"):"FUTES student",student:s||null,list:dmMsgs[id]});});
+out.forEach(e=>{const pf=fyPref(e.ctx);e.pin=!!pf.pin;e.archive=!!pf.archive;e.mute=!!pf.mute;e.list=[...(e.list||[])].sort((a,b)=>msgMs(a)-msgMs(b));e.last=e.list[e.list.length-1]||null;e.unread=(isChatOpen(e.ctx)||e.mute)?0:unreadFor(e.ctx,e.list);e.typing=typingUsers[e.ctx]&&typingUsers[e.ctx].until>Date.now()?typingUsers[e.ctx].name:null;});
 return out.filter(e=>!(e.ctx.startsWith('dm:')&&fyIsBlocked(e.ctx.slice(3)))).sort((a,b)=>(b.pin-a.pin)||(msgMs(b.last)-msgMs(a.last)));}
+function inboxPreview(e){if(!e||!e.last)return "Tap to chat";const m=e.last;if(isMineMsg(m))return "You: "+msgPreview(m);if(e.ctx.startsWith("dm:"))return msgPreview(m);return senderIdentity(m).name+": "+msgPreview(m);}
 function totalUnread(){return inboxEntries().reduce((n,e)=>n+e.unread,0);}
 function inboxTime(m){if(!m)return"";const d=new Date(m.at);if(isNaN(d))return"";const today=new Date();const y=new Date(Date.now()-864e5);if(d.toDateString()===today.toDateString())return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});if(d.toDateString()===y.toDateString())return"Yesterday";return d.toLocaleDateString([],{day:"numeric",month:"short"});}
 function renderChats(){const el=$("view-chats");if(!el)return;if(!me){el.innerHTML='<h2>💬 Chats</h2><div class="card"><p class="muted">Log in to message students.</p><button class="btn orange" onclick="show(\'auth\')">Join / Log in</button></div>';return;}
-const q=chatSearchQ.trim().toLowerCase();const allEntries=inboxEntries();const entries=allEntries.filter(e=>(fyArchivedOpen?e.archive:!e.archive)&&(!q||(e.name+" "+msgPreview(e.last)).toLowerCase().includes(q)));
-const rows=entries.length?entries.map(e=>'<div class="chatRow" onclick="openChatCtx(\''+e.ctx+'\')"><div class="avatarWrap"><div class="avatar">'+esc(e.avatar)+'</div>'+(e.student&&isOnline(e.student)?'<span class="onlineDot"></span>':'')+'</div><div class="grow" style="min-width:0"><div class="row" style="justify-content:space-between"><b class="ellipsis">'+esc(e.name)+'</b><span class="muted" style="font-size:11.5px;flex:none">'+esc(inboxTime(e.last))+'</span></div><div class="row" style="justify-content:space-between;gap:8px"><span class="muted ellipsis" style="font-size:13px">'+(e.typing?'<span class="typingTxt">'+esc(e.typing)+' is typing…</span>':esc((e.last&&e.last.sender_id===me.id?"You: ":"")+msgPreview(e.last)))+'</span>'+(e.unread?'<span class="unreadBadge">'+e.unread+'</span>':'')+'</div><div class="muted" style="font-size:11.5px">'+(e.pin?"📌 ":"")+(e.mute?"🔇 ":"")+esc(e.sub)+'</div></div><button class="btn ghost" style="flex:none" title="Chat options" onclick="event.stopPropagation();fyChatOptions(\''+e.ctx+'\',\''+esc(e.name).replace(/'/g,"")+'\')">⋮</button></div>').join(""):'<div class="card"><p class="muted">No chats yet — start a new chat below.</p></div>';
+const q=chatSearchQ.trim().toLowerCase();const allEntries=inboxEntries();const entries=allEntries.filter(e=>(fyArchivedOpen?e.archive:!e.archive)&&(!q||(e.name+" "+inboxPreview(e)).toLowerCase().includes(q)));
+const rows=entries.length?entries.map(e=>'<div class="chatRow" onclick="openChatCtx(\''+e.ctx+'\')"><div class="avatarWrap"><div class="avatar">'+esc(e.avatar)+'</div>'+(e.student&&isOnline(e.student)?'<span class="onlineDot"></span>':'')+'</div><div class="grow" style="min-width:0"><div class="row" style="justify-content:space-between"><b class="ellipsis">'+esc(e.name)+'</b><span class="muted" style="font-size:11.5px;flex:none">'+esc(inboxTime(e.last))+'</span></div><div class="row" style="justify-content:space-between;gap:8px"><span class="muted ellipsis" style="font-size:13px">'+(e.typing?'<span class="typingTxt">'+esc(e.typing)+' is typing…</span>':esc(inboxPreview(e)))+'</span>'+(e.unread?'<span class="unreadBadge">'+e.unread+'</span>':'')+'</div><div class="muted" style="font-size:11.5px">'+(e.pin?"📌 ":"")+(e.mute?"🔇 ":"")+esc(e.sub)+'</div></div><button class="btn ghost" style="flex:none" title="Chat options" onclick="event.stopPropagation();fyChatOptions(\''+e.ctx+'\',\''+esc(e.name).replace(/'/g,"")+'\')">⋮</button></div>').join(""):'<div class="card"><p class="muted">No chats yet — start a new chat below.</p></div>';
 const nq=newChatQ.trim().toLowerCase();const cands=nq?students.filter(s=>s.id!==me.id&&(s.name+" "+s.dept+" "+s.level).toLowerCase().includes(nq)).slice(0,20):[];
 el.innerHTML='<h2>💬 Chats</h2>'+statusRowHtml()+'<div class="filterBtns"><button class="btn ghost" onclick="fyArchivedOpen=!fyArchivedOpen;renderChats()">🗄 Archived ('+allEntries.filter(e=>e.archive).length+')</button><button class="btn ghost" onclick="fyShowStarred()">⭐ Starred</button></div><input placeholder="🔎 Search chats…" value="'+esc(chatSearchQ)+'" oninput="chatSearchQ=this.value;renderChats();const e=this;e.focus();e.setSelectionRange(e.value.length,e.value.length)" onkeydown="if(event.keyCode===13)event.preventDefault()">'
 +'<div class="card" style="padding:4px 12px">'+rows+'</div>'
 +'<h3>➕ New chat</h3><input placeholder="Search a student by name or department…" value="'+esc(newChatQ)+'" oninput="newChatQ=this.value;renderChats();const e=this;e.focus();e.setSelectionRange(e.value.length,e.value.length)" onkeydown="if(event.keyCode===13)event.preventDefault()">'
 +(nq?(cands.length?cands.map(s=>'<div class="chatRow" onclick="openProfile(\''+s.id+'\')"><div class="avatarWrap"><div class="avatar">'+esc((s.name||"S")[0])+'</div>'+(isOnline(s)?'<span class="onlineDot"></span>':'')+'</div><div class="grow"><b>'+esc(s.name)+'</b><div class="muted">'+esc(s.dept)+' · '+esc(s.level)+'L · '+esc(presenceText(s))+'</div></div><span>💬</span></div>').join(""):'<p class="muted">No student found.</p>'):'<p class="muted">Type a name to start a private chat.</p>');}
-function openChatCtx(ctx){markChatRead(ctx);if(ctx.startsWith("dept:")){const st=students.find(x=>x.dept===me.department);openClass(me.department,st?st.fac:me.faculty,me.level);return;}if(ctx.startsWith("dm:")){openProfile(ctx.slice(3));return;}if(ctx.startsWith("group:")){show("groups");renderGroups();const id=ctx.slice(6);setTimeout(()=>{const c=$("groupCard-"+id);if(c)c.scrollIntoView({behavior:"smooth",block:"start"});const inp=$("gi-"+id);if(inp)inp.focus();},80);}}
+function openChatCtx(ctx){markChatRead(ctx);if(ctx.startsWith("dept:")){const key=ctx.slice(5);const parts=key.split("|");const lv=parts[parts.length-1];const d=parts.slice(0,-1).join("|");const st=students.find(x=>x.dept===d);let fac=st?st.fac:"";if(!fac){const f=Object.keys(FACULTIES).find(f=>FACULTIES[f].includes(d));fac=f||(me?me.faculty:"");}openClass(d,fac,lv);return;}if(ctx.startsWith("dm:")){openProfile(ctx.slice(3));return;}if(ctx.startsWith("group:")){fyOpenGroupId=ctx.slice(6);show("groups");renderGroups();const id=ctx.slice(6);setTimeout(()=>{const c=$("groupCard-"+id);if(c)c.scrollIntoView({behavior:"smooth",block:"start"});const inp=$("gi-"+id);if(inp)inp.focus();},80);}}
 function isOnline(s){return !!(s&&s.last_seen_at&&(Date.now()-new Date(s.last_seen_at).getTime())<120000);}
 function presenceText(s){if(!s)return"";if(s.id===(me&&me.id))return"online";if(isOnline(s))return"online";if(s.last_seen_at)return"last seen "+whenText(s.last_seen_at)+(whenText(s.last_seen_at)==="now"?"":" ago");return"offline";}
 async function heartbeat(){if(!sb||!me||!me.id||pendingApproval())return;try{await sb.from("profiles").update({last_seen_at:new Date().toISOString()}).eq("id",me.id);}catch(e){}}
@@ -582,7 +620,7 @@ const anyTyping=Object.values(typingUsers).some(t=>t.until>Date.now());if(curVie
 async function markDmRead(id){markChatRead("dm:"+id);if(!sb||!me||!me.id)return;try{await sb.from("messages").update({read_at:new Date().toISOString()}).eq("kind","dm").in("thread_key",[dmKey(id),"dm:"+dmKey(id)]).neq("sender_id",me.id).is("read_at",null);}catch(e){}}
 const MSG_COLS="id,kind,thread_key,sender_id,body,media_url,media_type,created_at,read_at,reply_to_id,deleted_at,edited_at,expires_at,forwarded";
 async function selectMessages(q){let r=await q(MSG_COLS);if(r.error)r=await q("id,kind,thread_key,sender_id,body,media_url,media_type,created_at");if(r.error)r=await q("id,kind,thread_key,sender_id,body,created_at");return r;}
-async function loadAllChatMessages(){if(!sb||!me||!me.id||pendingApproval())return;try{
+async function loadAllChatMessages(){if(!sb)return;const _sync=await syncAuthIdentity();if(_sync==="switched"){renderAll();if(!pendingApproval())loadRealData();return;}if(!me||!me.id||pendingApproval())return;try{
 restoreFailedMsgs();
 const r=await selectMessages(cols=>sb.from("messages").select(cols).order("created_at",{ascending:false}).limit(800));
 if(!Array.isArray(r.data))return;const rows=r.data.map(normalizeMsg).slice().reverse();await fetchMissingStudents(rows.map(m=>m.sender_id));const byCtx={};
@@ -595,7 +633,7 @@ if(curDeptLevel&&isChatOpen(deptCtx()))renderDeptChat();
 if(curDmId&&isChatOpen("dm:"+curDmId))renderDM(curDmId);
 if(curView==="groups"){const ae=document.activeElement;const draftId=ae&&ae.id&&ae.id.startsWith("gi-")?ae.id:null;const val=draftId?ae.value:null;renderGroups();if(draftId){const inp=$(draftId);if(inp){inp.value=val;inp.focus();}}}}
 }catch(e){}}
-function onRealtimeMsg(payload){const raw=payload.new?normalizeMsg(payload.new):null;if(!raw)return;const ctx=ctxForMsg(raw);if(!ctx)return;const list=listForCtx(ctx);const mapped=mapChatMsgs([raw])[0];fetchMissingStudents([raw.sender_id]).then(()=>{const m2=list.find(x=>String(x.id)===String(raw.id));const st=students.find(x=>String(x.id)===String(raw.sender_id));if(m2&&st)m2.from=st.name;renderChats();renderNav(curView);if(isChatOpen(ctx)){if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:"))renderDM(ctx.slice(3));}});
+function onRealtimeMsg(payload){const raw=payload.new?normalizeMsg(payload.new):null;if(!raw)return;const ctx=ctxForMsg(raw);if(!ctx)return;const list=listForCtx(ctx);const mapped=mapChatMsgs([raw])[0];fetchMissingStudents([raw.sender_id]).then(()=>{const m2=list.find(x=>String(x.id)===String(raw.id));const st=students.find(x=>String(x.id)===String(raw.sender_id));if(m2&&st){m2.from=st.name;m2.sender_dept=st.dept||"";m2.sender_level=st.level||"";}renderChats();renderNav(curView);if(isChatOpen(ctx)){if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:"))renderDM(ctx.slice(3));}});
 let i=list.findIndex(m=>String(m.id)===String(raw.id));
 if(i<0&&String(raw.sender_id)===String(me.id))i=list.findIndex(m=>(m.pending||m.failed)&&(m.body||"")===(mapped.body||"")&&(m.media_type||null)===(mapped.media_type||null));
 if(payload.eventType==="UPDATE"){if(i>=0)list[i]={...list[i],...mapped,pending:false,failed:false};}
@@ -683,18 +721,23 @@ return null;}
 function markMsgFailed(ctx,t,msg){msg.pending=false;msg.failed=true;persistFailedMsg(ctx,msg);if(t)t.render();renderChats();renderNav(curView);toast("⚠️ Message not sent — tap to retry");}
 async function insertChatBackend(t,msg,ctx){ctx=ctx||msg._ctx||"";msg._ctx=ctx;
 if(!sb||!me||!me.id||!t||!t.backendOk){markMsgFailed(ctx,t,msg);return false;}
-const row={kind:t.kind,thread_key:t.thread,sender_id:me.id,body:msg.body||""};if(msg.expires_at)row.expires_at=msg.expires_at;if(msg.forwarded)row.forwarded=true;
+/* Never send under a stale identity: the auth session uid must equal
+   both me.id and the message sender_id, or we refresh and stop. */
+try{const{data:_ud,error:_ue}=await sb.auth.getUser();const uid=_ud&&_ud.user?String(_ud.user.id):null;
+if(_ue||!uid||uid!==String(me.id)||uid!==String(msg.sender_id)){const _s=await syncAuthIdentity();markMsgFailed(ctx,t,msg);toast("⚠️ Account changed — please log in again, then tap retry");if(_s==="switched"||_s==="signed-out"){renderAll();show(me?"chats":"auth");}return false;}
+fySessionUid=uid;}catch(e){markMsgFailed(ctx,t,msg);return false;}
+const row={kind:t.kind,thread_key:t.thread,sender_id:String(fyUid()),body:msg.body||""};if(msg.expires_at)row.expires_at=msg.expires_at;if(msg.forwarded)row.forwarded=true;
 if(msg.media_type){row.media_url=msg.media_url||null;row.media_type=msg.media_type;}
 if(msg.reply_to_id&&/^[0-9a-f-]{36}$/i.test(String(msg.reply_to_id)))row.reply_to_id=msg.reply_to_id;
 msg.pending=true;msg.failed=false;persistFailedMsg(ctx,msg);if(t)t.render();
 try{const{data,error}=await sb.from("messages").insert(row).select("id,created_at").single();
 if(!error&&data){const oldId=msg.id;msg.id=data.id;msg.at=data.created_at;msg.pending=false;msg.failed=false;removeFailedMsg(oldId);t.render();renderChats();renderNav(curView);return true;}
 if(error&&/media_|reply_to|expires|forwarded|column/i.test(error.message||"")){
-const{data:d2,error:e2}=await sb.from("messages").insert({kind:t.kind,thread_key:t.thread,sender_id:me.id,body:msg.body||(msg.media_type==="sticker"?"":msg.media_type)}).select("id,created_at").single();
+const{data:d2,error:e2}=await sb.from("messages").insert({kind:t.kind,thread_key:t.thread,sender_id:String(fyUid()),body:msg.body||(msg.media_type==="sticker"?"":msg.media_type)}).select("id,created_at").single();
 if(!e2&&d2){const oldId2=msg.id;msg.id=d2.id;msg.at=d2.created_at;msg.pending=false;msg.failed=false;removeFailedMsg(oldId2);t.render();renderChats();renderNav(curView);toast("Sent as text only — media needs the database update.");return true;}}
 markMsgFailed(ctx,t,msg);return false;}catch(e){markMsgFailed(ctx,t,msg);return false;}}
 async function retryMsg(ctx,id){const msg=findMsg(ctx,id);if(!msg)return;const t=chatTarget(ctx);if(!t){markMsgFailed(ctx,null,msg);return;}msg.failed=false;msg.pending=true;t.render();await insertChatBackend(t,msg,ctx);}
-function pushChatMsg(ctx,msg){const t=chatTarget(ctx);if(!t)return false;
+function pushChatMsg(ctx,msg){if(!me||!me.id||String(msg.sender_id)!==String(me.id)){toast("⚠️ Account changed — please log in again");syncAuthIdentity().then(()=>{renderAll();});return false;}msg.from=me.name;if(ctx.startsWith("dept:"))fyMarkDeptParticipated(ctx.slice(5));const t=chatTarget(ctx);if(!t)return false;
 const st=chatState(ctx);if(st.reply&&!msg.reply_to_id){msg.reply_to_id=st.reply.id;msg.reply_from=st.reply.from;msg.reply_preview=st.reply.preview;}
 if(!msg.id)msg.id="tmp"+Date.now()+Math.random().toString(36).slice(2,7);
 st.reply=null;const _dis=fyPref(ctx).disappear;if(_dis&&_dis!=="off"&&!msg.expires_at)msg.expires_at=new Date(Date.now()+(_dis==="24h"?24:168)*3600*1000).toISOString();msg._ctx=ctx;msg.pending=true;msg.failed=false;t.list.push(msg);persistFailedMsg(ctx,msg);t.render();refreshChatChrome(ctx);markChatRead(ctx);renderChats();insertChatBackend(t,msg,ctx);return true;}
@@ -733,7 +776,7 @@ const r=await selectMessages(cols=>sb.from("messages").select(cols).eq("kind",ki
 return Array.isArray(r.data)?r.data:null;}
 async function fetchChatMessagesMulti(kind,threads,limit){if(!sb)return null;const uniq=[...new Set(threads.filter(Boolean))];const r=await selectMessages(cols=>sb.from("messages").select(cols).eq("kind",kind).in("thread_key",uniq).order("created_at",{ascending:true}).limit(limit||200));return Array.isArray(r.data)?r.data:null;}
 function mapChatMsgs(data){const byId={};students.forEach(x=>byId[x.id]=x);
-return data.map(raw=>{const m=normalizeMsg(raw);return{id:m.id,kind:m.kind,thread_key:m.thread_key,from:(byId[m.sender_id]||{}).name||(me&&String(m.sender_id)===String(me.id)?me.name:"Student"),sender_id:m.sender_id,body:m.body||"",media_url:m.media_url||null,media_type:m.media_type||null,read_at:m.read_at||null,reply_to_id:m.reply_to_id||null,deleted_at:m.deleted_at||null,edited_at:m.edited_at||null,expires_at:m.expires_at||null,forwarded:!!m.forwarded,at:m.created_at};});}
+return data.map(raw=>{const m=normalizeMsg(raw);const _st=byId[m.sender_id]||null;const _mine=me&&String(m.sender_id)===String(me.id);return{id:m.id,kind:m.kind,thread_key:m.thread_key,from:_st?_st.name:(_mine?me.name:"Student"),sender_dept:_st?(_st.dept||""):(_mine?(me.department||""):""),sender_level:_st?(_st.level||""):(_mine?(me.level||""):""),sender_id:m.sender_id,body:m.body||"",media_url:m.media_url||null,media_type:m.media_type||null,read_at:m.read_at||null,reply_to_id:m.reply_to_id||null,deleted_at:m.deleted_at||null,edited_at:m.edited_at||null,expires_at:m.expires_at||null,forwarded:!!m.forwarded,at:m.created_at};});}
 function openDept(d,f){curDept=d;curDeptLevel="";curFac=f;show("department");
 const levels=[100,200,300,400,500];
 $("view-department").innerHTML='<button class="btn ghost" onclick="openFaculty(\''+f.replace(/'/g,"\\'")+'\')">← '+esc(f)+'</button> '+
@@ -752,13 +795,13 @@ $("view-department").innerHTML='<button class="btn ghost" onclick="openDept(\''+
 (members.length?members.map(memberRow).join(""):'<p class="muted">No students yet in '+esc(level)+'L — be the first from your class.</p>')+'</div>'+
 '<div class="chat wa" id="deptChat"></div>'+
 chatComposerHtml(ctx,"Message "+d+" "+level+"L…",prevInput)+'</div>';
-renderDeptChat();loadDeptChat();if(me&&d===me.department&&String(level)===String(me.level))markChatRead(ctx);}
+renderDeptChat();loadDeptChat();markChatRead(ctx);}
 async function loadDeptChat(){if(!sb||!curDept||!curDeptLevel)return;const key=curClassKey();try{
 const data=await fetchChatMessagesMulti("department",[key,"dept:"+curDept+":"+curDeptLevel,"dept:"+key,curDept+":"+curDeptLevel],200);
 let legacy=[];try{const old=await fetchChatMessages("department",curDept,200);if(old)legacy=old.filter(m=>{const sender=students.find(x=>String(x.id)===String(m.sender_id));return sender&&String(sender.level)===String(curDeptLevel);});}catch(e){}
 let legacyGroup=[];try{const oldG=await fetchChatMessages("group","dept:"+curDept+":"+curDeptLevel,200);if(oldG)legacyGroup=oldG;}catch(e){}
 const seen=new Set();const all=(legacy||[]).concat(legacyGroup||[],data||[]).filter(m=>!seen.has(m.id)&&seen.add(m.id)).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
-await fetchMissingStudents(all.map(m=>m.sender_id));restoreFailedMsgs();deptMsgs[key]=mergeLocalMsgs(mapChatMsgs(all),deptMsgs[key]||[]);renderDeptChat();}catch(e){}}
+await fetchMissingStudents(all.map(m=>m.sender_id));restoreFailedMsgs();deptMsgs[key]=mergeLocalMsgs(mapChatMsgs(all),deptMsgs[key]||[]);renderDeptChat();if(isChatOpen("dept:"+key))markChatRead("dept:"+key);renderChats();renderNav(curView);}catch(e){}}
 function renderDeptChat(){const box=$("deptChat");if(!box)return;const msgs=deptMsgs[curClassKey()]||[];
 box.innerHTML=msgs.length?renderChatList(msgs,deptCtx(),true):'<p class="muted">No messages yet — start the conversation in your class.</p>';scrollChat(box);}
 function sendDept(){sendChat(deptCtx());}
@@ -768,7 +811,7 @@ $("view-profile").innerHTML='<button class="btn ghost" onclick="show(\'home\')">
 '<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" max="'+wallet.balance+'" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Tradable coins to gift '+esc(s.name.split(" ")[0])+' (max '+fmtCoins(wallet.balance)+')"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Tradable: 🪙 '+fmtCoins(wallet.balance)+' coins · 🎁 Bonus: '+fmtCoins(wallet.bonus||0)+' (locked — bonus coins can\'t be gifted or cashed out)</p>'+((me&&s.id!==me.id)?'<div class="filterBtns"><button class="btn orange" onclick="fyStartCall(\''+s.id+'\')">📞 Voice call</button><button class="btn ghost" onclick="fyChatOptions(\'dm:'+s.id+'\',\''+esc(s.name).replace(/'/g,"")+'\')">⋮ Chat options</button></div>':'')+'<h3>Message</h3><div class="chat wa" id="dmChat"></div>'+chatComposerHtml("dm:"+s.id,"Message "+s.name.split(" ")[0]+"…","")+'</div>';
 renderDM(id);loadDM(id);markDmRead(id);}
 function renderDM(id){const box=$("dmChat");if(!box)return;const msgs=dmMsgs[id]||[];
-box.innerHTML=msgs.length?renderChatList(msgs,"dm:"+id,false):'<p class="muted">No messages yet — say hello.</p>';scrollChat(box);}
+box.innerHTML=msgs.length?renderChatList(msgs,"dm:"+id,true):'<p class="muted">No messages yet — say hello.</p>';scrollChat(box);}
 function dmKey(id){return [String(me&&me.id||"me"),String(id)].sort().join(":");}
 async function loadDM(id){if(!sb||!me||!me.id)return;try{const data=await fetchChatMessagesMulti("dm",[dmKey(id),"dm:"+dmKey(id)],200);
 if(data){await fetchMissingStudents(data.map(m=>m.sender_id));restoreFailedMsgs();dmMsgs[id]=mergeLocalMsgs(mapChatMsgs(data),dmMsgs[id]||[]);renderDM(id);markDmRead(id);}}catch(e){}}
@@ -979,17 +1022,19 @@ if(sb){const {data,error}=await sb.auth.verifyOtp({email:pending.email,token:cod
 pending.id=data.user.id;let ins=await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,matric_number:pending.matric_number,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year,approved:false});
 if(ins.error&&/matric_number|approved|column/i.test(ins.error.message))ins=await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year});
 if(ins.error){toast(/duplicate|unique/i.test(ins.error.message)?"That matric number or email is already registered. Log in, or check your matric number.":ins.error.message);return;}}
-me=pending;me.badge="";me.badge_label="";me.badge_scope="";me.approved=false;me.id_verified=false;localStorage.setItem("fy_me",JSON.stringify(me));renderAll();show("waiting");toast("Checking your ID card…");const idOk=await uploadAndCheckId();if(idOk){toast("✅ ID verified — welcome to FUTES Yard 🎓");renderAll();show("home");loadRealData();}else{toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");}}
+if(!me||String(me.id)!==String(pending.id))fyClearIdentityState();fySessionUid=String(pending.id);me=pending;me.badge="";me.badge_label="";me.badge_scope="";me.approved=false;me.id_verified=false;localStorage.setItem("fy_me",JSON.stringify(me));renderAll();show("waiting");toast("Checking your ID card…");const idOk=await uploadAndCheckId();if(idOk){toast("✅ ID verified — welcome to FUTES Yard 🎓");renderAll();show("home");loadRealData();}else{toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");}}
 async function login(){const email=$("lEmail").value.trim(),pass=$("lPass").value;
 if(sb){const {data,error}=await sb.auth.signInWithPassword({email,password:pass});if(error){toast(error.message);return;}
 let {data:prof}=await sb.from("profiles").select("*").eq("id",data.user.id).maybeSingle();
-const prev=(me&&me.email===email)?me:{};
-me={id:data.user.id,email,name:prof?prof.id_card_name:(prev.name||email),matric_number:prof?(prof.matric_number||""):(prev.matric_number||""),department:prof?prof.department:(prev.department||""),faculty:prof?prof.faculty:(prev.faculty||""),level:prof?prof.level:(prev.level||100),badge:prof?(prof.badge||""):"",badge_label:prof?(prof.badge_label||""):"",badge_scope:prof?(prof.badge_scope||""):"",approved:prof?(("approved" in prof)?prof.approved===true:true):false,is_admin:!!prev.is_admin,id_card_path:prof?(prof.id_card_path||""):"",id_verified:prof?prof.id_verified===true:false,location_status:prof?(prof.location_status||null):null,location_updated_at:prof?(prof.location_updated_at||null):null,graduation_year:prof?prof.graduation_year:(prev.graduation_year||2030)};
+if(!me||String(me.id)!==String(data.user.id))fyClearIdentityState();
+fySessionUid=String(data.user.id);
+const prev=(me&&String(me.id)===String(data.user.id))?me:{};
+me={id:data.user.id,email,name:prof?prof.id_card_name:(prev.name||email),matric_number:prof?(prof.matric_number||""):(prev.matric_number||""),department:prof?prof.department:(prev.department||""),faculty:prof?prof.faculty:(prev.faculty||""),level:prof?prof.level:(prev.level||100),badge:prof?(prof.badge||""):"",badge_label:prof?(prof.badge_label||""):"",badge_scope:prof?(prof.badge_scope||""):"",approved:prof?(("approved" in prof)?prof.approved===true:true):false,is_admin:false,id_card_path:prof?(prof.id_card_path||""):"",id_verified:prof?prof.id_verified===true:false,location_status:prof?(prof.location_status||null):null,location_updated_at:prof?(prof.location_updated_at||null):null,graduation_year:prof?prof.graduation_year:(prev.graduation_year||2030)};
 if(!prof||prof.approved!==true){await ensureMyProfile();const again=await sb.from("profiles").select("*").eq("id",data.user.id).maybeSingle();if(again.data){prof=again.data;me.name=prof.id_card_name||me.name;me.department=prof.department||me.department;me.faculty=prof.faculty||me.faculty;me.level=prof.level||me.level;me.matric_number=prof.matric_number||me.matric_number;me.approved=prof.approved===true||!!me.is_admin;}}
-if(me.is_admin)me.approved=true;}
+await checkAmIAdmin();if(me.is_admin)me.approved=true;fyClearChatState();}
 else{toast("Backend not connected — please try again shortly.");return;}
 localStorage.setItem("fy_me",JSON.stringify(me));restoreFailedMsgs();if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");return;}toast("Welcome back");renderAll();show("home");loadRealData();}
-async function logout(){if(sb)await sb.auth.signOut();if(typeof fyOwner!=="undefined"){fyOwner=false;fyAdminVerified=false;}me=null;students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];deptMsgs={};dmMsgs={};myCheckin=null;typingUsers={};chatSig="";localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
+async function logout(){if(sb)await sb.auth.signOut();if(typeof fyOwner!=="undefined"){fyOwner=false;fyAdminVerified=false;}fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
 function renderAdmin(){if(!me||me.email!==cfg.adminEmail){$("view-admin").innerHTML='<div class="card">Admin only.</div>';return;}
 $("view-admin").innerHTML='<h2>🛡️ Admin</h2><div class="card"><h3>Private check-ins</h3><p class="muted">Loaded from backend; only this account can read them.</p><div id="adminCheckins">—</div></div>'+
 '<div class="card"><h3>Reports</h3><div id="adminReports">—</div></div>'+
@@ -1010,11 +1055,15 @@ const l=document.createElement("link");l.rel="manifest";l.href="data:application
 const t=document.createElement("meta");t.name="theme-color";t.content="#0b6b3a";document.head.appendChild(t);})();
 if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
 $("view-home").innerHTML='<div class="skel"></div><div class="skel"></div>';
-setTimeout(()=>{restoreFailedMsgs();renderAll();if(pendingApproval())show("waiting");else show("home");if(me&&me.id)refreshMyProfile(false);else loadRealData();},450);
+setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();if(pendingApproval())show("waiting");else show("home");if(me&&me.id)refreshMyProfile(false);else loadRealData();},450);
 setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();}},3000);
 setInterval(()=>{heartbeat();},60000);
 loadPayAccount();
-if(sb){try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>loadRealData())
+if(sb){try{sb.auth.onAuthStateChange((event,session)=>{const uid=session&&session.user?String(session.user.id):null;
+if(event==="TOKEN_REFRESHED"||event==="USER_UPDATED"){if(uid&&me&&String(me.id)===uid){fySessionUid=uid;return;}}
+if(event==="SIGNED_OUT"){if(me||fySessionUid){fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");setTimeout(()=>{renderAll();show("home");},0);}return;}
+if(uid&&(!me||String(me.id)!==uid)){setTimeout(async()=>{const r=await syncAuthIdentity();if(r==="switched"){renderAll();show(pendingApproval()?"waiting":"home");if(!pendingApproval())loadRealData();}},0);}});}catch(e){}
+try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>loadRealData())
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>onRealtimeMsg(p))
 .on("postgres_changes",{event:"UPDATE",schema:"public",table:"messages"},p=>onRealtimeMsg(p)).subscribe();
 window._fyTypingCh=sb.channel("fy-typing",{config:{broadcast:{self:false}}});
@@ -1140,14 +1189,14 @@ fyLoadReal();}
 document.addEventListener("click",e=>{const b=e.target.closest?e.target.closest("#fyBrand"):null;if(!b)return;const now=Date.now();fyTaps=fyTaps.filter(t=>now-t<2500);fyTaps.push(now);if(fyTaps.length>=5){fyTaps=[];fyOpenGate();}});
 
 /* ===== WhatsApp extras: Status (6h), reactions, forward/edit/pin/archive/mute/star/search/disappearing/block, voice call ===== */
-let fyStatuses=[],fyStatusViews=[],fySeenStatus=new Set(JSON.parse(localStorage.getItem("fy_seen_status")||"[]")),fyStatusFile=null,fyStatusBg="#075e54",fyViewer=null,fyViewerTimer=null;
+let fyStatuses=[],fyStatusViews=[],fySeenStatus=new Set(JSON.parse(localStorage.getItem(fyScopedKey("fy_seen_status"))||"[]")),fyStatusFile=null,fyStatusBg="#075e54",fyViewer=null,fyViewerTimer=null;
 let fyReactions={},fyArchivedOpen=false,fyChatSearch={};
-function fyPrefs(){try{return JSON.parse(localStorage.getItem("fy_chat_prefs")||"{}");}catch(e){return{};}}
+function fyPrefs(){try{return JSON.parse(localStorage.getItem(fyScopedKey("fy_chat_prefs"))||"{}");}catch(e){return{};}}
 function fyPref(ctx){return fyPrefs()[ctx]||{};}
-function fySetPref(ctx,k,v){const p=fyPrefs();p[ctx]=p[ctx]||{};p[ctx][k]=v;localStorage.setItem("fy_chat_prefs",JSON.stringify(p));renderChats();renderNav(curView);}
-function fyBlocked(){try{return JSON.parse(localStorage.getItem("fy_blocked")||"[]");}catch(e){return[];}}
+function fySetPref(ctx,k,v){const p=fyPrefs();p[ctx]=p[ctx]||{};p[ctx][k]=v;localStorage.setItem(fyScopedKey("fy_chat_prefs"),JSON.stringify(p));renderChats();renderNav(curView);}
+function fyBlocked(){try{return JSON.parse(localStorage.getItem(fyScopedKey("fy_blocked"))||"[]");}catch(e){return[];}}
 function fyIsBlocked(id){return fyBlocked().map(String).includes(String(id));}
-function fyStarred(){try{return JSON.parse(localStorage.getItem("fy_starred")||"[]");}catch(e){return[];}}
+function fyStarred(){try{return JSON.parse(localStorage.getItem(fyScopedKey("fy_starred"))||"[]");}catch(e){return[];}}
 function fyIsStarred(id){return fyStarred().some(x=>String(x.id)===String(id));}
 function fyModal(html){const el=$("fyWaModal");el.innerHTML='<div class="fyModalBox">'+html+'<button class="btn ghost" onclick="fyCloseWaModal()">Close</button></div>';el.classList.remove("hidden");}
 function fyCloseWaModal(){$("fyWaModal").classList.add("hidden");$("fyWaModal").innerHTML="";}
@@ -1182,7 +1231,7 @@ const{data,error}=await sb.from("statuses").insert(row).select().single();if(err
 async function fyDeleteStatus(id){if(!confirm("Delete this status?"))return;fyStatuses=fyStatuses.filter(s=>s.id!==id);renderStatus();renderChats();if(sb)await sb.from("statuses").delete().eq("id",id).eq("user_id",me.id);}
 function fyOpenStatus(uid){const g=fyStatusGroups();const list=g[uid]||[];if(!list.length)return;fyViewer={uid:uid,list:list,i:0};fyShowStatus();}
 function fyShowStatus(){const v=fyViewer;if(!v)return;const s=v.list[v.i];if(!s){fyCloseStatus();return;}
-fySeenStatus.add(s.id);localStorage.setItem("fy_seen_status",JSON.stringify([...fySeenStatus].slice(-300)));
+fySeenStatus.add(s.id);localStorage.setItem(fyScopedKey("fy_seen_status"),JSON.stringify([...fySeenStatus].slice(-300)));
 if(sb&&me&&String(s.user_id)!==String(me.id))sb.from("status_views").upsert({status_id:s.id,viewer_id:me.id},{onConflict:"status_id,viewer_id"}).then(()=>{});
 const bars=v.list.map((x,i)=>'<span class="stBar"><span id="stBar'+i+'" style="width:'+(i<v.i?100:0)+'%"></span></span>').join("");
 const media=s.media_type==="image"?'<img src="'+esc(s.media_url)+'">':s.media_type==="video"?'<video id="fyStatusVid" src="'+esc(s.media_url)+'" autoplay playsinline controls></video>':'<div class="statusBig" style="background:'+esc(s.bg||"#075e54")+'">'+esc(s.body||"")+'</div>';
@@ -1207,7 +1256,7 @@ fyRerenderCtx(ctx);}
 function fyRerenderCtx(ctx){if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:"))renderDM(ctx.slice(3));else if(ctx.startsWith("group:"))renderGroups();renderChats();}
 function fyToggleStar(ctx,id){const m=findMsg(ctx,id);if(!m)return;let all=fyStarred();if(fyIsStarred(id)){all=all.filter(x=>String(x.id)!==String(id));toast("☆ Unstarred");if(sb)sb.from("starred_messages").delete().eq("user_id",me.id).eq("message_id",id).then(()=>{});}
 else{all.unshift({id:id,ctx:ctx,body:msgPreview(m),from:m.from,at:m.at});toast("⭐ Starred");if(sb&&/^[0-9a-f-]{36}$/i.test(String(id)))sb.from("starred_messages").upsert({user_id:me.id,message_id:id},{onConflict:"user_id,message_id"}).then(()=>{});}
-localStorage.setItem("fy_starred",JSON.stringify(all.slice(0,200)));fyRerenderCtx(ctx);}
+localStorage.setItem(fyScopedKey("fy_starred"),JSON.stringify(all.slice(0,200)));fyRerenderCtx(ctx);}
 function fyShowStarred(){const all=fyStarred();fyModal('<h3>⭐ Starred messages</h3>'+(all.length?all.map(x=>'<div class="card"><b>'+esc(x.from||"")+'</b><p>'+esc(x.body||"")+'</p><span class="muted">'+esc(x.at?fmtTime(x.at):"")+'</span></div>').join(""):'<p class="muted">No starred messages yet. Tap ☆ on a message.</p>'));}
 function fyForward(ctx,id){const m=findMsg(ctx,id);if(!m)return;window._fyForwardMsg=m;const entries=inboxEntries();
 fyModal('<h3>↪ Forward to…</h3>'+entries.map(e=>'<div class="chatRow" onclick="fyForwardTo(\''+e.ctx+'\')"><div class="avatar">'+esc(e.avatar)+'</div><div class="grow"><b>'+esc(e.name)+'</b><div class="muted">'+esc(e.sub)+'</div></div></div>').join("")
@@ -1231,7 +1280,7 @@ function fySearchInChat(ctx){fyCloseWaModal();const q=prompt("Search in this cha
 async function fyToggleBlock(id){let all=fyBlocked().map(String);const blocked=all.includes(String(id));
 if(blocked){all=all.filter(x=>x!==String(id));toast("Unblocked");if(sb)sb.from("blocked_users").delete().eq("user_id",me.id).eq("blocked_id",id).then(()=>{});}
 else{if(!confirm("Block this student? Their DM hides from your inbox."))return;all.push(String(id));toast("🚫 Blocked");if(sb)sb.from("blocked_users").upsert({user_id:me.id,blocked_id:id},{onConflict:"user_id,blocked_id"}).then(()=>{});}
-localStorage.setItem("fy_blocked",JSON.stringify(all));fyCloseWaModal();renderChats();renderNav(curView);}
+localStorage.setItem(fyScopedKey("fy_blocked"),JSON.stringify(all));fyCloseWaModal();renderChats();renderNav(curView);}
 /* ---- Voice call (WebRTC + Supabase broadcast signaling, best effort) ---- */
 let fyCall=null;
 function fyCallChannel(){if(!window._fyCallCh&&sb){window._fyCallCh=sb.channel("fy-calls",{config:{broadcast:{self:false}}});
