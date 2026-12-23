@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="icon-192.png"><title>FUTES Yard — Students Only | FUTES-IYIN</title>
-<meta name="description" content="FUTES Yard: the students-only campus community of FUTES-IYIN.">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="description" content="FUTES Yard: the students-only campus community of FUTES-IYIN.">
 <style>
 :root{--green:#0b6b3a;--green2:#084d29;--orange:#f07818;--bg:#f4f7f2;--card:#fff;--ink:#14231a;--mut:#5c6f63;--line:#dfe8dd}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
@@ -33,7 +33,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);borde
 
 body.dark{--bg:#0d1712;--card:#16241b;--ink:#e8f2ea;--mut:#9db8a7;--line:#274233}
 body.dark input,body.dark select,body.dark textarea{background:#0f1d15;color:var(--ink)}
-.card{animation:rise .35s ease both}@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{animation:none}@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .btn,.place,.fac,.dept{transition:transform .15s,box-shadow .15s}.btn:hover,.place:hover,.fac:hover,.dept:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(11,107,58,.15)}
 .dot{width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block;margin-left:6px;box-shadow:0 0 0 3px #dcfce7}
 .skel{height:90px;border-radius:16px;background:linear-gradient(90deg,#e5eee6,#f7faf7,#e5eee6);background-size:200% 100%;animation:sh 1.2s infinite;margin:12px 0}@keyframes sh{to{background-position:-200% 0}}
@@ -264,13 +264,14 @@ body.dark .fyTopMenu button.on{background:#2a1c0d}
 .annBar u{display:block;height:100%;background:var(--orange);text-decoration:none}
 body.dark .annBar{background:#24382b}
 .annComment{display:flex;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.bar i{transition:width .35s ease}.debateMeta{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.debateSides{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.debateSide{border:1px solid var(--line);border-radius:12px;padding:10px}.debateSide.mine{border-color:var(--green);background:rgba(11,107,58,.07)}.debateSide .btn{width:100%;white-space:normal}.debateReacts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.debateReact{min-height:36px;padding:5px 9px}.debateComment{display:flex;gap:8px;padding:9px 0;border-top:1px solid var(--line)}.debateComment .grow{min-width:0}.debateReplies{margin-left:18px;padding-left:12px;border-left:2px solid var(--line)}.debateComment .debateReacts{margin:5px 0}.debateComment .debateReact{min-height:32px;padding:3px 7px;font-size:13px}.debateReplyBtn{min-height:32px;padding:3px 9px}@media(max-width:640px){.debateSides{grid-template-columns:1fr}.debateReplies{margin-left:8px;padding-left:8px}}
 .annComment .grow{min-width:0}
 .annLike{flex:none;align-self:flex-start}
 .annLike.on{background:#ffe4e6;border-color:#fda4af}
 body.dark .annLike.on{background:#3b1220}
 @media(max-width:640px){.fyBellBtn,.fyDarkBtn{width:40px;height:40px;min-height:40px;font-size:17px}.annVote{min-width:118px}}
 </style></head><body>
-<header><div class="brand" id="fyBrand"><img class="crest" src="icon-192.png?v=2" alt="FUTES Yard logo"><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
+<header><div class="brand" id="fyBrand"><img class="crest" src="icon-192.png" alt="FUTES Yard logo"><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
 <div class="grow"></div><div id="who"></div></div>
 <nav id="nav"></nav></header>
 <main><div id="toast"></div>
@@ -292,9 +293,34 @@ body.dark .annLike.on{background:#3b1220}
 <section id="view-waiting" class="hidden"></section>
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div>
 </main>
+<script>
+const FY_BUILD="2026-12-23-stability-1";window.FY_BUILD=FY_BUILD;
+let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
+["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
+function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
+function fyGuardBusy(key){if(fyBusyKeys.has(key))return false;fyBusyKeys.add(key);return true;}
+function fyDoneBusy(key){fyBusyKeys.delete(key);}
+window.addEventListener("error",e=>{try{if(typeof toast==="function"&&e.message)toast("⚠️ Something went wrong: "+e.message);}catch(_){}});
+window.addEventListener("unhandledrejection",e=>{try{if(typeof toast==="function")toast("⚠️ Could not finish: "+fyErrText(e.reason));}catch(_){}});
+function fyHasDraftOrFocus(){const a=document.activeElement;if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return true;return [...document.querySelectorAll("input,textarea")].some(el=>el.type!=="file"&&el.type!=="password"&&String(el.value||"").trim()&&el.value!==el.defaultValue&&el.offsetParent!==null);}
+async function fyCheckFreshBuild(){try{if(document.hidden||fyUpdatePendingBuild)return;const r=await fetch(location.pathname||"/",{cache:"no-store",headers:{"Cache-Control":"no-cache"}});if(!r.ok)return;const t=await r.text();const m=t.match(/FY_BUILD="([^"]+)"/);if(m&&m[1]&&m[1]!==FY_BUILD)fyUpdatePendingBuild=m[1];}catch(e){}}
+function fyMaybeQuietUpdate(){if(!fyUpdatePendingBuild||document.hidden)return;if(Date.now()-fyLastInteract<20000||fyHasDraftOrFocus()||fyBusyKeys.size)return;try{if(sessionStorage.getItem("fy_updated_to")===fyUpdatePendingBuild)return;sessionStorage.setItem("fy_updated_to",fyUpdatePendingBuild);sessionStorage.setItem("fy_restore",JSON.stringify({view:typeof curView!=="undefined"?curView:"home",y:window.scrollY||0,at:Date.now()}));}catch(e){}location.reload();}
+setInterval(fyCheckFreshBuild,300000);setInterval(fyMaybeQuietUpdate,15000);setTimeout(fyCheckFreshBuild,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){fyCheckFreshBuild();}});
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script>
+
+/* Invisible updates: identical HTML never touches the DOM, so polling cannot
+   blink, restart card animations, reload images, lose focus/drafts/menu/scroll. */
+(function(){try{const d=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML");if(!d||!d.set||window.__fyHtmlGuard)return;window.__fyHtmlGuard=true;const last=new WeakMap();
+Object.defineProperty(Element.prototype,"innerHTML",{configurable:true,enumerable:d.enumerable,get:d.get,set:function(html){html=String(html??"");if(last.get(this)===html)return;
+const ae=document.activeElement,inside=ae&&this.contains(ae),fid=inside?ae.id:"",fval=inside&&"value"in ae?ae.value:null,fs=inside&&ae.selectionStart,fe=inside&&ae.selectionEnd,wy=window.scrollY;
+const scrolls=[];this.querySelectorAll("[id]").forEach(x=>{if(x.scrollTop||x.scrollLeft)scrolls.push([x.id,x.scrollTop,x.scrollLeft]);});
+last.set(this,html);d.set.call(this,html);
+scrolls.forEach(a=>{const x=document.getElementById(a[0]);if(x){x.scrollTop=a[1];x.scrollLeft=a[2];}});
+if(fid){const x=document.getElementById(fid);if(x&&this.contains(x)){if(fval!==null&&"value"in x&&x.value!==fval)x.value=fval;try{x.focus({preventScroll:true});if(fs!=null&&x.setSelectionRange)x.setSelectionRange(fs,fe);}catch(e){}}}
+if(Math.abs(window.scrollY-wy)>1&&!window.__fyIntentionalScroll)window.scrollTo(window.scrollX,wy);}});}catch(e){}})();
 const FACULTIES={
 "Natural and Applied Sciences":["Biochemistry","Biology","Mathematics","Forensic Science","Geology","Chemistry","Microbiology","Physics","Statistics","Animal and Environmental Biology","Biotechnology","Science Laboratory Technology","Environmental Chemistry and Toxicology"],
 "Engineering and Technology":["Agricultural and Biosystems Engineering","Biomedical Engineering","Mining Engineering","Civil and Environmental Engineering","Computer Engineering","Electrical and Electronics Engineering","Mechanical Engineering","Mechatronics Engineering"],
@@ -355,7 +381,7 @@ let students=[];
 let feed=[];
 let anonPosts=[];let anonComments=[];let anonReactions=[];let fyAnonAllow=true;let fyAnonDraft="";let fyAnonCommentDrafts={};let fyAnonLoading=false;let fyAnonLastLoad=0;
 let groups=[];
-let debate=null;
+let debate=null;let debateComments=[];let debateReactions=[];let debateCommentReactions=[];let fyDebateAuthors={};let fyDebateDrafts={};let fyDebateReplyOpen={};let fyDebateCommentsOpen=true;let fyDebateLoading=false;let fyDebateLoadPending=false;let fyDebateLastLoad=0;let fyDebateSig="";let fyDebateExtrasReady=true;let fySetOtherDraft="";let fySetIssueDraft="";let fyDebTopicDraft="";let fyDebADraft="";let fyDebBDraft="";
 let settlements=[];
 let deptMsgs={};let dmMsgs={};let curDept="",curDeptLevel="",curFac="";
 /* Auth session is the identity truth. fy_me in localStorage is only a cache:
@@ -369,7 +395,7 @@ function fyDeptThreadsKey(){return fyScopedKey("fy_dept_threads");}
 function fyParticipatedDeptKeys(){try{const v=JSON.parse(localStorage.getItem(fyDeptThreadsKey())||"[]");return Array.isArray(v)?v.map(String):[];}catch(e){return[];}}
 function fyMarkDeptParticipated(key){if(!key||!fyUid())return;const all=fyParticipatedDeptKeys();if(!all.includes(String(key))){all.push(String(key));try{localStorage.setItem(fyDeptThreadsKey(),JSON.stringify(all.slice(-100)));}catch(e){}}}
 function fyClearChatState(){dmMsgs={};deptMsgs={};groups=[];chatSig="";typingUsers={};lastTypingSent={};fyOpenGroupId="";if(typeof curDmId!=="undefined")curDmId="";if(typeof fyReactions!=="undefined")fyReactions={};if(typeof fyStatuses!=="undefined"){fyStatuses=[];fyStatusViews=[];}if(typeof fySeenStatus!=="undefined"){try{fySeenStatus=new Set(JSON.parse(localStorage.getItem(fyScopedKey("fy_seen_status"))||"[]"));}catch(e){fySeenStatus=new Set();}}}
-function fyClearIdentityState(){fyClearChatState();students=[];feed=[];anonPosts=[];anonComments=[];anonReactions=[];debate=null;settlements=[];myCheckin=null;curDept="";curDeptLevel="";curFac="";}
+function fyClearIdentityState(){fyClearChatState();students=[];feed=[];anonPosts=[];anonComments=[];anonReactions=[];debate=null;debateComments=[];debateReactions=[];debateCommentReactions=[];fyDebateAuthors={};fyDebateDrafts={};fyDebateReplyOpen={};fyDebateSig="";settlements=[];myCheckin=null;curDept="";curDeptLevel="";curFac="";}
 function fyMeFromProfile(prof,user){const meta=(user&&user.user_metadata)||{};return{id:String(user.id),email:(prof&&prof.email)||user.email||"",name:prof?fyDisplayName(prof):(meta.name||user.email||"FUTES student"),id_card_name:prof?(prof.id_card_name||""):(meta.name||""),display_name:prof?(prof.display_name||""):"",avatar_url:prof?(prof.avatar_url||""):"",matric_number:prof?(prof.matric_number||""):(meta.matric_number||""),department:prof?prof.department:(meta.department||""),faculty:prof?prof.faculty:(meta.faculty||""),level:prof?prof.level:(meta.level||100),badge:prof?(prof.badge||""):"",badge_label:prof?(prof.badge_label||""):"",badge_scope:prof?(prof.badge_scope||""):"",approved:prof?(("approved" in prof)?prof.approved===true:true):false,is_admin:false,id_card_path:prof?(prof.id_card_path||""):"",id_verified:prof?prof.id_verified===true:false,location_status:prof?(prof.location_status||null):null,location_updated_at:prof?(prof.location_updated_at||null):null,graduation_year:prof?prof.graduation_year:(meta.graduation_year||2030)};}
 async function fyFetchOwnProfile(uid){const{data}=await sb.from("profiles").select("*").eq("id",uid).maybeSingle();return data||null;}
 /* Returns "same" | "switched" | "signed-out" | "unavailable".
@@ -548,7 +574,7 @@ function fyOpenEditProfile(which){if(!me||!me.id){show("auth");return;}fyOwnStud
 function syncMeStudent(){if(!me||!me.name||pendingApproval()){if(me)students=students.filter(x=>!fyIsOwn(x));return;}const mine={id:me.id||"me",name:fyDisplayName(me),display_name:me.display_name||"",id_card_name:me.id_card_name||me.name||"",avatar_url:me.avatar_url||"",dept:me.department||"",fac:me.faculty||"",level:me.level||"",badge:me.badge||"",badge_label:me.badge_label||"",badge_scope:me.badge_scope||"",approved:true,location_status:me.location_status||null,location_updated_at:me.location_updated_at||null,last_seen_at:new Date().toISOString(),posts:(students.find(x=>fyIsOwn(x))||{}).posts||[]};
 const i=students.findIndex(x=>String(x.id)===String(mine.id));if(i>=0)students[i]={...students[i],...mine,posts:students[i].posts&&students[i].posts.length?students[i].posts:mine.posts};else students.unshift(mine);}
 async function loadRealData(){syncMeStudent();
-if(!sb||!isApprovedMe()){students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];deptMsgs={};dmMsgs={};syncMeStudent();renderDataViews();return;}
+if(!sb||!isApprovedMe()){students=[];feed=[];anonPosts=[];groups=[];debate=null;debateComments=[];debateReactions=[];debateCommentReactions=[];settlements=[];deptMsgs={};dmMsgs={};syncMeStudent();renderDataViews();return;}
 try{let r=await sb.from("profiles").select("id,id_card_name,display_name,avatar_url,faculty,department,level,badge,badge_label,badge_scope,approved,location_status,location_updated_at,last_seen_at,created_at").order("created_at",{ascending:true});
 if(r.error)r=await sb.from("profiles").select("id,id_card_name,display_name,faculty,department,level,badge,badge_label,badge_scope,approved,location_status,location_updated_at,last_seen_at,created_at").order("created_at",{ascending:true});
 if(r.error)r=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,approved,created_at")
@@ -569,11 +595,7 @@ try{const r=await selectMessages(cols=>sb.from("messages").select(cols).eq("kind
 if(Array.isArray(r.data))gmsgs=r.data;}catch(e){}
 const byId={};students.forEach(x=>byId[x.id]=x);
 groups=gs.map(g=>{const old=groups.find(x=>String(x.id)===String(g.id));return{id:g.id,name:g.name,desc:g.description||"",created_by:g.created_by,avatar_url:g.avatar_url||"",assistant_admin_id:g.assistant_admin_id||null,members:members.filter(m=>m.group_id===g.id).map(m=>m.user_id),msgs:mergeLocalMsgs(mapChatMsgs(gmsgs.filter(m=>normalizeMsg(m).kind==="group"&&String(normalizeMsg(m).thread_key)===String(g.id))),(old&&old.msgs)||[])};});}}catch(e){}
-try{const{data:ds}=await sb.from("debates").select("id,topic,side_a,side_b,created_at").order("created_at",{ascending:false}).limit(1);
-if(Array.isArray(ds)&&ds.length){const d=ds[0];let va=0,vb=0,voted=null;
-try{const{data:votes}=await sb.from("debate_votes").select("user_id,side").eq("debate_id",d.id);
-if(Array.isArray(votes)){va=votes.filter(v=>v.side==="a").length;vb=votes.filter(v=>v.side==="b").length;const mine=me&&votes.find(v=>v.user_id===me.id);voted=mine?mine.side:null;}}catch(e){}
-debate={id:d.id,topic:d.topic,a:d.side_a,b:d.side_b,va:va,vb:vb,voted:voted};}else debate=null;}catch(e){}
+try{await loadArena(true);}catch(e){}
 try{const{data:ss}=await sb.from("settlements").select("id,other_party,issue,status,created_at").order("created_at",{ascending:false}).limit(50);
 if(Array.isArray(ss))settlements=ss.map(x=>({id:x.id,other:x.other_party,issue:x.issue,status:x.status}));}catch(e){}
 restoreFailedMsgs();renderDataViews();loadAllChatMessages();heartbeat();loadAnnouncements();}
@@ -584,15 +606,15 @@ function gradYear(level,years){const now=new Date().getFullYear();return now+(ye
 function yearsLeft(){if(!me)return"";const gy=Number(me.graduation_year);if(!isFinite(gy)||gy<2000)return"";const y=gy-new Date().getFullYear();return y>0?y+" year(s) remaining":"final year";}
 let curView="home";
 function fySafeViewRender(view){const el=$("view-"+view);if(!el)return;
-const always={positions:1,faculties:1,chats:1,status:1,waiting:1,announcements:1,anon:1};
-const renderers={home:()=>renderHome(),faculties:()=>{if(!window._openFac)renderFaculties();},positions:()=>renderPositions(),chats:()=>{renderChats();loadAllChatMessages();loadStatuses();},status:()=>{renderStatus();loadStatuses();},groups:()=>renderGroups(),anon:()=>{renderAnon();loadAnon();},arena:()=>renderArena(),checkin:()=>renderCheckin(),wallet:()=>renderWallet(),auth:()=>renderAuth(),admin:()=>renderAdmin(),waiting:()=>renderWaiting(),announcements:()=>{renderAnnouncements();loadAnnouncements();}};
+const always={positions:1,faculties:1,chats:1,status:1,waiting:1,announcements:1,anon:1,arena:1};
+const renderers={home:()=>renderHome(),faculties:()=>{if(!window._openFac)renderFaculties();},positions:()=>renderPositions(),chats:()=>{renderChats();loadAllChatMessages();loadStatuses();},status:()=>{renderStatus();loadStatuses();},groups:()=>renderGroups(),anon:()=>{renderAnon();loadAnon();},arena:()=>{renderArena();loadArena();},checkin:()=>renderCheckin(),wallet:()=>renderWallet(),auth:()=>renderAuth(),admin:()=>renderAdmin(),waiting:()=>renderWaiting(),announcements:()=>{renderAnnouncements();loadAnnouncements();}};
 const fn=renderers[view];if(!fn)return;
 if(!always[view]&&el.innerHTML.trim())return;
 try{fn();}catch(e){try{console.error("render "+view,e);}catch(_){}}
 if(!el.innerHTML.trim()){const labels={home:"🏠 Home",faculties:"🎓 Faculties",positions:"🎖️ Positions",chats:"💬 Chats",status:"📸 Status",groups:"👥 Groups",anon:"🎭 Anonymous",arena:"⚔️ Arena",checkin:"📍 Check-in",wallet:"🪙 Wallet",announcements:"🔔 Announcements",auth:"Join / Log in",admin:"🛡️ Admin",waiting:"⏳ Waiting",department:"Department",profile:"Profile"};
 el.innerHTML='<h2>'+(labels[view]||"FUTES Yard")+'</h2><div class="card"><p class="muted">This page could not load fully. Tap the tab again, or hard-refresh.</p><button class="btn orange" onclick="show(\''+view+'\')">Try again</button></div>';
 if(view==="positions"){el.innerHTML=fyPositionsFallbackHtml();renderPositionList();}}}
-function show(view){try{fyCloseTopMenu();}catch(e){}if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;["home","faculties","department","profile","positions","chats","status","groups","anon","arena","checkin","wallet","auth","admin","waiting","announcements"].forEach(v=>{const s=$("view-"+v);if(s)s.classList.toggle("hidden",v!==view);});try{renderNav(view);}catch(e){try{console.error("renderNav",e);}catch(_){}}fySafeViewRender(view);window.scrollTo(0,0);}
+function show(view){try{fyCloseTopMenu();}catch(e){}if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;["home","faculties","department","profile","positions","chats","status","groups","anon","arena","checkin","wallet","auth","admin","waiting","announcements"].forEach(v=>{const s=$("view-"+v);if(s)s.classList.toggle("hidden",v!==view);});try{renderNav(view);}catch(e){try{console.error("renderNav",e);}catch(_){}}fySafeViewRender(view);window.__fyIntentionalScroll=true;window.scrollTo(0,0);window.__fyIntentionalScroll=false;}
 function renderWaiting(){const el=$("view-waiting");if(!el)return;el.innerHTML='<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:44px">⏳</div><h2>Waiting for approval</h2><p><b>FUTES students only.</b> Upload your school ID card — if the FUTES logo and your full name read clearly, you are approved automatically.</p>'+(me?'<p class="muted">'+esc(me.name||"")+(me.matric_number?' · Matric: '+esc(me.matric_number):"")+(me.department?' · '+esc(me.department):"")+(me.level?' · '+esc(me.level)+'L':"")+'</p>':"")+(me&&me.id_check_msg?'<p class="muted">⚠️ '+esc(me.id_check_msg)+'</p>':"")+'<div style="text-align:left">'+idUploadHtml("w")+'</div><button class="btn orange" onclick="reuploadId()">Upload ID &amp; check again</button> <button class="btn ghost" onclick="refreshMyProfile(true)">Check again</button><p class="muted">If the automatic check cannot read your ID, the admin can still approve you manually.</p></div>';}
 async function refreshMyProfile(announce){if(!sb)return;const _sync=await syncAuthIdentity();if(_sync==="signed-out"||!me||!me.id){renderAll();show("home");return;}
 try{let{data:prof,error}=await sb.from("profiles").select("*").eq("id",me.id).maybeSingle();
@@ -731,9 +753,9 @@ $("view-home").innerHTML='<div class="card"><div class="sendrow"><input id="sear
 '<h2>Faculties</h2><div class="grid">'+Object.keys(FACULTIES).map(f=>{const n=fyCountStudents(x=>x.fac===f);return '<div class="card fac" onclick="openFaculty(\''+f.replace(/'/g,"\\'")+'\')"><h3>🎓 '+esc(f)+'</h3><p class="muted">'+FACULTIES[f].length+' departments · '+n+' student'+(n===1?"":"s")+' here — tap to enter</p></div>';}).join("")+'</div>';
 }
 let feedSig="";
-function postFeed(){const v=$("feedInput").value.trim();if(!v)return;if(!me){show("auth");return;}
-feed.unshift({author_id:me.id,name:me.name,dept:me.department,level:me.level,badge:me.badge||"",badge_label:me.badge_label||"",location_status:me.location_status||null,location_updated_at:me.location_updated_at||null,body:v,when:"now"});const _st=students.find(x=>fyIsOwn(x));if(_st)_st.posts.unshift(v);$("feedInput").value="";refreshFeed(true);
-if(sb)sb.from("posts").insert({author_id:me.id,scope:"school",body:v});}
+async function postFeed(){const inp=$("feedInput");const v=inp.value.trim();if(!v){toast("Type your message first");return;}if(!me){show("auth");return;}if(pendingApproval()){show("waiting");return;}if(!fyGuardBusy("feed"))return;
+const optimistic={author_id:me.id,name:me.name,dept:me.department,level:me.level,badge:me.badge||"",badge_label:me.badge_label||"",location_status:me.location_status||null,location_updated_at:me.location_updated_at||null,body:v,when:"now"};feed.unshift(optimistic);inp.value="";refreshFeed(true);
+try{if(!sb)throw new Error("Backend not connected");const{data,error}=await sb.from("posts").insert({author_id:me.id,scope:"school",body:v}).select("id,created_at").single();if(error)throw error;optimistic.id=data.id;optimistic.when=data.created_at;const _st=students.find(x=>fyIsOwn(x));if(_st)_st.posts.unshift(v);toast("✅ Posted to whole school");}catch(e){feed=feed.filter(x=>x!==optimistic);refreshFeed(true);inp.value=v;inp.focus();toast("⚠️ Post not sent — tap Post to retry: "+fyErrText(e));}finally{fyDoneBusy("feed");}}
 function refreshFeed(force){const sig=feed.map(p=>p.name+p.body).join("|");if(!force&&sig===feedSig)return;feedSig=sig;const el=$("feedList");if(el)el.innerHTML=feed.length?feed.map(postCard).join(""):'<div class="card"><p class="muted">No posts yet — be the first to drop a message for the whole school.</p></div>';}
 function renderFaculties(){$("view-faculties").innerHTML='<h2>🎓 Faculties</h2><p class="muted">Tap any faculty, then department and level to find people there. Class messages stay private to that class — tap a student to DM them.</p><div class="grid">'+Object.keys(FACULTIES).map(f=>{const n=fyCountStudents(x=>x.fac===f);return '<div class="card fac" onclick="openFaculty(\''+f.replace(/'/g,"\\'")+'\')"><h3>🎓 '+esc(f)+'</h3><p class="muted">'+FACULTIES[f].length+' departments · '+n+' student'+(n===1?"":"s")+' here — tap to enter</p></div>';}).join("")+'</div>';}
 function openFaculty(f){window._openFac=true;show("faculties");window._openFac=false;
@@ -1149,21 +1171,21 @@ groups.forEach(g=>scrollChat($("gchat-"+g.id)));}
 async function createGroup(){const n=gNameVal.trim();if(!n){toast("Give your group a name");return;}if(!me){show("auth");return;}
 const picked=[...gSelected].filter(id=>id!==me.id);
 const g={id:"g"+Date.now(),name:n,desc:gDescVal.trim(),created_by:me.id,avatar_url:"",assistant_admin_id:null,members:[me.id,...picked],msgs:[]};
-groups.unshift(g);gNameVal="";gDescVal="";gPickQuery="";gSelected=new Set();gFormOpen=false;renderGroups();toast("👥 Group created: "+n);
+const _gName=gNameVal,_gDesc=gDescVal,_gSel=new Set(gSelected);groups.unshift(g);gNameVal="";gDescVal="";gPickQuery="";gSelected=new Set();gFormOpen=false;renderGroups();
 if(sb&&me.id){try{const{data,error}=await sb.from("groups").insert({name:g.name,description:g.desc,created_by:me.id}).select().single();
-if(error||!data){toast("Group saved on this device only — "+(error?error.message:"backend error"));return;}
+if(error||!data){groups=groups.filter(x=>x!==g);gNameVal=_gName;gDescVal=_gDesc;gSelected=_gSel;gFormOpen=true;renderGroups();toast("⚠️ Group not created — tap Create to retry: "+(error?error.message:"backend error"));return;}
 g.id=data.id;const rows=[me.id,...picked].map(uid=>({group_id:data.id,user_id:uid}));
 const{error:e2}=await sb.from("group_members").insert(rows);
-if(e2)toast("Group created, but adding people failed: "+e2.message);
-renderGroups();}catch(e){toast("Group saved on this device only");}}}
+if(e2)toast("⚠️ Group created, but adding people failed: "+e2.message);else toast("👥 Group created: "+n);
+renderGroups();renderChats();}catch(e){groups=groups.filter(x=>x!==g);gNameVal=_gName;gDescVal=_gDesc;gSelected=_gSel;gFormOpen=true;renderGroups();toast("⚠️ Group not created — tap Create to retry: "+fyErrText(e));}}else toast("👥 Group created: "+n);}
 async function joinGroup(id){if(!me){show("auth");return;}const g=groups.find(x=>x.id===id);if(!g||g.members.includes(me.id))return;
-g.members.push(me.id);renderGroups();toast("You joined "+g.name);
-if(sb&&me.id&&/^[0-9a-f-]{36}$/i.test(id)){const{error}=await sb.from("group_members").insert({group_id:id,user_id:me.id});if(error)toast(error.message);}}
+g.members.push(me.id);renderGroups();
+if(sb&&me.id&&/^[0-9a-f-]{36}$/i.test(id)){try{const{error}=await sb.from("group_members").insert({group_id:id,user_id:me.id});if(error&&!/duplicate|unique/i.test(error.message))throw error;toast("✅ You joined "+g.name);}catch(e){g.members=g.members.filter(x=>String(x)!==String(me.id));renderGroups();toast("⚠️ Could not join — tap Join to retry: "+fyErrText(e));}}else toast("✅ You joined "+g.name);}
 function sendGroup(id){sendChat("group:"+id);}
 const FY_ANON_EMOJIS=["❤️","😂","👍","😮","😢","🙏"];
 async function loadAnonExtras(){if(!sb||!isApprovedMe()||!anonPosts.length)return;const ids=anonPosts.map(x=>x.id).filter(Boolean);if(!ids.length)return;
 try{const[c,r]=await Promise.all([sb.from("post_comments").select("id,post_id,author_id,body,created_at").in("post_id",ids).order("created_at",{ascending:true}).limit(1000),sb.from("post_reactions").select("post_id,user_id,emoji").in("post_id",ids).limit(2000)]);
-if(Array.isArray(c.data))anonComments=c.data;if(Array.isArray(r.data))anonReactions=r.data;if(curView==="anon")renderAnon();}catch(e){}}
+if(Array.isArray(c.data))anonComments=c.data;if(Array.isArray(r.data))anonReactions=r.data.map(x=>({...x,emoji:x.emoji==="❤"?"❤️":x.emoji}));if(curView==="anon")renderAnon();}catch(e){}}
 async function loadAnon(force){if(!sb||!isApprovedMe()||fyAnonLoading)return;const now=Date.now();if(!force&&now-fyAnonLastLoad<2500)return;fyAnonLoading=true;fyAnonLastLoad=now;
 try{let r=await sb.from("posts").select("id,body,allow_comments,created_at").eq("scope","anonymous").order("created_at",{ascending:false}).limit(200);
 if(r.error)r=await sb.from("posts").select("id,body,created_at").eq("scope","anonymous").order("created_at",{ascending:false}).limit(200);
@@ -1191,31 +1213,76 @@ async function fyAnonComment(postId){const inp=$("anonComment-"+postId);const v=
 const post=anonPosts.find(x=>String(x.id)===String(postId));if(!post||!post.allow_comments){toast("Comments are off on this post — reactions only");return;}
 fyAnonCommentDrafts[postId]="";try{const{data,error}=await sb.from("post_comments").insert({post_id:postId,author_id:me.id,body:v}).select("id,post_id,author_id,body,created_at").single();if(error)throw error;
 if(!anonComments.some(c=>String(c.id)===String(data.id)))anonComments.push(data);renderAnon();}catch(e){fyAnonCommentDrafts[postId]=v;renderAnon();toast("⚠️ Comment not sent — comments may not be switched on yet");}}
-async function fyAnonReact(postId,emoji){if(!me){show("auth");return;}const mine=anonReactions.find(r=>String(r.post_id)===String(postId)&&String(r.user_id)===String(me.id)&&r.emoji===emoji);
-if(mine)anonReactions=anonReactions.filter(r=>r!==mine);else anonReactions.push({post_id:postId,user_id:me.id,emoji:emoji});renderAnon();
-try{const r=mine?await sb.from("post_reactions").delete().eq("post_id",postId).eq("user_id",me.id).eq("emoji",emoji):await sb.from("post_reactions").insert({post_id:postId,user_id:me.id,emoji:emoji});if(r.error)throw r.error;loadAnonExtras();}
-catch(e){if(mine)anonReactions.push(mine);else anonReactions=anonReactions.filter(r=>!(String(r.post_id)===String(postId)&&String(r.user_id)===String(me.id)&&r.emoji===emoji));renderAnon();toast("⚠️ Reaction not saved — reactions may not be switched on yet");}}
-function renderArena(){let debateHtml;
-if(debate){const t=debate.va+debate.vb;const pa=t?Math.round(debate.va/t*100):50;
-debateHtml='<div class="card"><h3>'+esc(debate.topic)+'</h3><div class="bar"><i style="width:'+pa+'%"></i></div><p><b>'+pa+'%</b> '+esc(debate.a)+'<br><b>'+(100-pa)+'%</b> '+esc(debate.b)+'</p><p class="muted">'+t+' vote(s)</p><div class="sendrow"><button class="btn" onclick="vote(\'a\')">Vote A</button><button class="btn orange" onclick="vote(\'b\')">Vote B</button></div>'+(debate.voted?'<p class="muted">Vote counted.</p>':'')+'</div>';}
-else debateHtml='<div class="card"><p class="muted">No debate yet — start the first debate.</p><input id="debTopic" placeholder="Debate topic" onkeydown="if(event.keyCode===13){event.preventDefault();createDebate()}"><input id="debA" placeholder="Side A" onkeydown="if(event.keyCode===13){event.preventDefault();createDebate()}"><input id="debB" placeholder="Side B" onkeydown="if(event.keyCode===13){event.preventDefault();createDebate()}"><button class="btn" onclick="createDebate()">Start debate</button></div>';
-$("view-arena").innerHTML='<h2>⚔️ Debate arena</h2>'+debateHtml+
-'<h2>🕊️ Settlement room</h2><p class="muted">Fight don finish? Request mediation and settle it like family.</p><div class="card"><input id="setOther" placeholder="Who is the other person?" onkeydown="if(event.keyCode===13){event.preventDefault();requestSettlement()}"><textarea id="setIssue" placeholder="What happened?" onkeydown="if(event.keyCode===13&&!event.shiftKey){event.preventDefault();requestSettlement()}"></textarea><button class="btn" onclick="requestSettlement()">Request settlement</button></div>'+
+async function fyAnonReact(postId,emoji){if(!me||!sb){show("auth");return;}emoji=emoji==="❤"?"❤️":emoji;let uid=String(me.id);
+try{const{data}=await sb.auth.getUser();if(data&&data.user&&data.user.id)uid=String(data.user.id);}catch(e){}
+const mine=anonReactions.find(r=>String(r.post_id)===String(postId)&&String(r.user_id)===uid&&r.emoji===emoji);
+if(mine)anonReactions=anonReactions.filter(r=>r!==mine);else anonReactions.push({post_id:postId,user_id:uid,emoji:emoji});renderAnon();
+try{const r=mine?await sb.from("post_reactions").delete().eq("post_id",postId).eq("user_id",uid).in("emoji",emoji==="❤️"?["❤️","❤"]:[emoji]):await sb.from("post_reactions").upsert({post_id:postId,user_id:uid,emoji:emoji},{onConflict:"post_id,user_id,emoji",ignoreDuplicates:true});if(r.error)throw r.error;await loadAnonExtras();}
+catch(e){if(mine)anonReactions.push(mine);else anonReactions=anonReactions.filter(r=>!(String(r.post_id)===String(postId)&&String(r.user_id)===uid&&r.emoji===emoji));renderAnon();toast("⚠️ Reaction failed: "+(e&&e.message?e.message:String(e)));}}
+const FY_DEBATE_EMOJIS=["❤️","😂","👍","😮","😢","🙏"];
+function fyDebateAuthor(id){if(me&&String(id)===String(me.id))return{id:me.id,name:fyDisplayName(me),avatar_url:me.avatar_url||"",dept:me.department||"",level:me.level||""};return fyStudentById(id)||fyDebateAuthors[String(id)]||null;}
+function fyDebateReactHtml(kind,id,rows){return '<div class="debateReacts" aria-label="Reactions">'+FY_DEBATE_EMOJIS.map(e=>{const n=rows.filter(r=>r.emoji===e).length;const mine=me&&rows.some(r=>r.emoji===e&&String(r.user_id)===String(me.id));return '<button class="btn '+(mine?"orange":"ghost")+' debateReact" title="React '+e+'" onclick="fyDebateReact(\''+kind+'\',\''+id+'\',\''+e+'\')">'+e+(n?" "+n:"")+'</button>';}).join("")+'</div>';}
+function fyDebateCommentHtml(c,children,depth){const a=fyDebateAuthor(c.author_id);const parent=c.parent_id?debateComments.find(x=>String(x.id)===String(c.parent_id)):null;const pa=parent?fyDebateAuthor(parent.author_id):null;const kids=children[String(c.id)]||[];const reacts=debateCommentReactions.filter(r=>String(r.comment_id)===String(c.id));const replyOpen=!!fyDebateReplyOpen[c.id];
+let h='<div class="debateComment">'+fyAvatarHtml(a||"Student","width:34px;height:34px;font-size:13px")+'<div class="grow"><b>'+esc(a?fyDisplayName(a):"FUTES student")+'</b> <span class="muted" style="font-size:12px">'+esc(a&&(a.dept||a.department)?(a.dept||a.department)+" · ":"")+esc(a&&a.level?a.level+"L · ":"")+esc(whenText(c.created_at))+(pa?' · replying to '+esc(fyDisplayName(pa)):"")+'</span><p style="margin:3px 0;white-space:pre-wrap">'+esc(c.body)+'</p>'+fyDebateReactHtml("comment",c.id,reacts)+'<button class="btn ghost debateReplyBtn" onclick="fyDebateToggleReply(\''+c.id+'\')">↩ Reply'+(kids.length?" ("+kids.length+")":"")+'</button>';
+if(replyOpen)h+='<div class="sendrow" style="margin-top:8px"><input id="debateReply-'+c.id+'" data-debate-draft="'+c.id+'" maxlength="1000" placeholder="Reply to '+esc(a?fyDisplayName(a):"this comment")+'…" value="'+esc(fyDebateDrafts[c.id]||"")+'" oninput="fyDebateDrafts[\''+c.id+'\']=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();fyDebateComment(\''+c.id+'\')}"><button class="btn" onclick="fyDebateComment(\''+c.id+'\')">Send</button></div>';
+if(kids.length)h+='<div class="debateReplies"'+(depth>=2?' style="margin-left:0;padding-left:8px"':"")+'>'+kids.map(k=>fyDebateCommentHtml(k,children,depth+1)).join("")+'</div>';
+return h+'</div></div>';}
+function fyDebateCommentsHtml(){if(!debate||!debate.id)return"";const byId={};debateComments.forEach(c=>byId[String(c.id)]=c);const children={};const roots=[];[...debateComments].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))).forEach(c=>{const pid=c.parent_id?String(c.parent_id):"";if(pid&&byId[pid]&&pid!==String(c.id)){(children[pid]=children[pid]||[]).push(c);}else roots.push(c);});
+let h='<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px"><div class="sendrow">'+fyAvatarHtml(me||"Student","width:36px;height:36px;font-size:13px")+'<input id="debateCommentInput" data-debate-draft="root" maxlength="1000" placeholder="Join the debate — comment…" value="'+esc(fyDebateDrafts.root||"")+'" oninput="fyDebateDrafts.root=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();fyDebateComment(null)}"><button class="btn orange" onclick="fyDebateComment(null)">Comment</button></div>';
+if(!fyDebateExtrasReady)h+='<p class="muted">Comments and reactions are not switched on in the database yet.</p>';
+h+=roots.length?roots.map(c=>fyDebateCommentHtml(c,children,0)).join(""):'<p class="muted">No comments yet — boys, girls, everybody: drop your take.</p>';
+return h+'</div>';}
+function renderArena(){const el=$("view-arena");if(!el)return;
+document.querySelectorAll("[data-debate-draft]").forEach(x=>fyDebateDrafts[x.getAttribute("data-debate-draft")]=x.value);
+if($("setOther"))fySetOtherDraft=$("setOther").value;if($("setIssue"))fySetIssueDraft=$("setIssue").value;
+if($("debTopic"))fyDebTopicDraft=$("debTopic").value;if($("debA"))fyDebADraft=$("debA").value;if($("debB"))fyDebBDraft=$("debB").value;
+let debateHtml;
+if(debate){const t=debate.va+debate.vb;const pa=t?Math.round(debate.va/t*100):50;const pb=t?100-pa:50;const creator=debate.created_by?fyDebateAuthor(debate.created_by):null;
+debateHtml='<div class="card"><div class="debateMeta"><span class="badge orange">🔥 Public debate</span><span class="muted">Every approved student can see, vote, react and comment</span>'+(creator?'<span class="muted">Started by '+esc(fyDisplayName(creator))+'</span>':"")+'</div><h3>'+esc(debate.topic)+'</h3><div class="bar"><i style="width:'+pa+'%"></i></div><div class="debateSides"><div class="debateSide'+(debate.voted==="a"?" mine":"")+'"><b>'+pa+'%</b> '+esc(debate.a)+'<div class="muted">'+debate.va+' vote'+(debate.va===1?"":"s")+'</div><button class="btn" onclick="vote(\'a\')">'+(debate.voted==="a"?"✓ Your vote: ":"Vote ")+esc(debate.a)+'</button></div><div class="debateSide'+(debate.voted==="b"?" mine":"")+'"><b>'+pb+'%</b> '+esc(debate.b)+'<div class="muted">'+debate.vb+' vote'+(debate.vb===1?"":"s")+'</div><button class="btn orange" onclick="vote(\'b\')">'+(debate.voted==="b"?"✓ Your vote: ":"Vote ")+esc(debate.b)+'</button></div></div><p class="muted">'+t+' vote'+(t===1?"":"s")+' total · one vote each · tap the other side anytime to change your vote</p>'+fyDebateReactHtml("debate",debate.id,debateReactions)+'<button class="btn ghost" onclick="fyDebateToggleComments()">💬 Comments ('+debateComments.length+')</button>'+(fyDebateCommentsOpen?fyDebateCommentsHtml():"")+'</div>';}
+else debateHtml='<div class="card"><p class="muted">No debate yet — start the first debate. It will show publicly to every approved student.</p><input id="debTopic" maxlength="200" placeholder="Debate topic — e.g. Who is better, boys or girls?" value="'+esc(fyDebTopicDraft)+'" oninput="fyDebTopicDraft=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();createDebate()}"><input id="debA" maxlength="80" placeholder="Side A — e.g. Boys" value="'+esc(fyDebADraft)+'" oninput="fyDebADraft=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();createDebate()}"><input id="debB" maxlength="80" placeholder="Side B — e.g. Girls" value="'+esc(fyDebBDraft)+'" oninput="fyDebBDraft=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();createDebate()}"><button class="btn" onclick="createDebate()">Start debate</button></div>';
+el.innerHTML='<h2>⚔️ Debate arena</h2>'+debateHtml+
+'<h2>🕊️ Settlement room</h2><p class="muted">Fight don finish? Request mediation and settle it like family.</p><div class="card"><input id="setOther" placeholder="Who is the other person?" value="'+esc(fySetOtherDraft)+'" oninput="fySetOtherDraft=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();requestSettlement()}"><textarea id="setIssue" placeholder="What happened?" oninput="fySetIssueDraft=this.value" onkeydown="if(event.keyCode===13&&!event.shiftKey){event.preventDefault();requestSettlement()}">'+esc(fySetIssueDraft)+'</textarea><button class="btn" onclick="requestSettlement()">Request settlement</button></div>'+
 (settlements.length?settlements.map(x=>'<div class="card"><b>'+esc(x.other)+'</b> — '+esc(x.issue)+' <span class="badge">'+esc(x.status)+'</span></div>').join(""):'<div class="card"><p class="muted">No settlement requests yet.</p></div>');}
-async function createDebate(){const topic=$("debTopic").value.trim(),a=$("debA").value.trim(),b=$("debB").value.trim();if(!topic||!a||!b){toast("Fill topic, Side A and Side B");return;}if(!me){show("auth");return;}
-debate={id:null,topic:topic,a:a,b:b,va:0,vb:0,voted:null};renderArena();renderHome();
-if(sb&&me.id){const{data}=await sb.from("debates").insert({topic:topic,side_a:a,side_b:b,created_by:me.id}).select().single();if(data)debate.id=data.id;}}
-function vote(side){if(!me){show("auth");return;}if(!debate||debate.voted===side)return;if(debate.voted)debate["v"+debate.voted]--;debate["v"+side]++;debate.voted=side;renderArena();
-if(sb&&me.id&&debate.id)sb.from("debate_votes").upsert({debate_id:debate.id,user_id:me.id,side:side},{onConflict:"debate_id,user_id"});}
-function requestSettlement(){const o=$("setOther").value.trim(),i=$("setIssue").value.trim();if(!o||!i)return;if(!me){show("auth");return;}
-settlements.unshift({other:o,issue:i,status:"open"});renderArena();
-if(sb&&me.id)sb.from("settlements").insert({requester_id:me.id,other_party:o,issue:i});}
+function fyDebateToggleComments(){fyDebateCommentsOpen=!fyDebateCommentsOpen;renderArena();if(fyDebateCommentsOpen)setTimeout(()=>{const i=$("debateCommentInput");if(i){i.scrollIntoView({behavior:"smooth",block:"center"});i.focus();}},60);}
+function fyDebateToggleReply(id){fyDebateReplyOpen[id]=!fyDebateReplyOpen[id];renderArena();if(fyDebateReplyOpen[id])setTimeout(()=>{const i=$("debateReply-"+id);if(i)i.focus();},60);}
+async function fyDebateUid(){let uid=me&&me.id?String(me.id):"";try{const{data}=await sb.auth.getUser();if(data&&data.user&&data.user.id)uid=String(data.user.id);}catch(e){}return uid;}
+async function loadArena(force){if(!sb||!isApprovedMe())return;const now=Date.now();if(!force&&now-fyDebateLastLoad<2500)return;if(fyDebateLoading){fyDebateLoadPending=true;return;}fyDebateLoading=true;fyDebateLastLoad=now;
+try{const{data:ds,error}=await sb.from("debates").select("id,topic,side_a,side_b,created_by,created_at").order("created_at",{ascending:false}).limit(1);if(error)throw error;
+if(!Array.isArray(ds)||!ds.length){const sig="none";if(sig!==fyDebateSig){fyDebateSig=sig;debate=null;debateComments=[];debateReactions=[];debateCommentReactions=[];renderArena();renderHome();}return;}
+const d=ds[0];const[v,c,r]=await Promise.all([sb.from("debate_votes").select("user_id,side").eq("debate_id",d.id),sb.from("debate_comments").select("id,debate_id,parent_id,author_id,body,created_at").eq("debate_id",d.id).order("created_at",{ascending:true}).limit(1000),sb.from("debate_reactions").select("debate_id,user_id,emoji").eq("debate_id",d.id).limit(5000)]);
+if(v.error)throw v.error;fyDebateExtrasReady=!c.error&&!r.error;
+const votes=Array.isArray(v.data)?v.data:[];const comments=!c.error&&Array.isArray(c.data)?c.data:[];const reactions=!r.error&&Array.isArray(r.data)?r.data.map(x=>({...x,emoji:x.emoji==="❤"?"❤️":x.emoji})):[];
+let commentReactions=[];if(comments.length){const cr=await sb.from("debate_comment_reactions").select("comment_id,user_id,emoji").in("comment_id",comments.map(x=>x.id)).limit(5000);if(cr.error)fyDebateExtrasReady=false;else if(Array.isArray(cr.data))commentReactions=cr.data.map(x=>({...x,emoji:x.emoji==="❤"?"❤️":x.emoji}));}
+const authorIds=[...new Set([d.created_by,...comments.map(x=>x.author_id)].filter(Boolean).map(String))].filter(id=>!fyStudentById(id)&&!fyDebateAuthors[id]&&!(me&&String(me.id)===id));
+if(authorIds.length){try{const pr=await sb.from("profiles").select("id,id_card_name,display_name,avatar_url,department,level").in("id",authorIds);if(Array.isArray(pr.data))pr.data.forEach(x=>fyDebateAuthors[String(x.id)]={id:x.id,name:fyDisplayName(x),display_name:x.display_name||"",avatar_url:x.avatar_url||"",dept:x.department||"",level:x.level||""});}catch(e){}}
+const mine=me&&votes.find(x=>String(x.user_id)===String(me.id));
+const next={id:d.id,topic:d.topic,a:d.side_a,b:d.side_b,created_by:d.created_by||null,created_at:d.created_at,va:votes.filter(x=>x.side==="a").length,vb:votes.filter(x=>x.side==="b").length,voted:mine?mine.side:null};
+const sig=JSON.stringify([next,comments,reactions,commentReactions,fyDebateExtrasReady]);
+if(sig!==fyDebateSig){fyDebateSig=sig;debate=next;debateComments=comments;debateReactions=reactions;debateCommentReactions=commentReactions;renderArena();renderHome();}
+}catch(e){}finally{fyDebateLoading=false;if(fyDebateLoadPending){fyDebateLoadPending=false;setTimeout(()=>loadArena(true),60);}}}
+async function createDebate(){const topic=($("debTopic")?$("debTopic").value:fyDebTopicDraft).trim(),a=($("debA")?$("debA").value:fyDebADraft).trim(),b=($("debB")?$("debB").value:fyDebBDraft).trim();if(!topic||!a||!b){toast("Fill topic, Side A and Side B");return;}if(!me){show("auth");return;}if(!isApprovedMe()){toast("Only approved FUTES students can start a debate");return;}
+fyDebTopicDraft=topic;fyDebADraft=a;fyDebBDraft=b;try{const uid=await fyDebateUid();const{data,error}=await sb.from("debates").insert({topic:topic,side_a:a,side_b:b,created_by:uid}).select("id,topic,side_a,side_b,created_by,created_at").single();if(error)throw error;
+debate={id:data.id,topic:data.topic,a:data.side_a,b:data.side_b,created_by:data.created_by,created_at:data.created_at,va:0,vb:0,voted:null};debateComments=[];debateReactions=[];debateCommentReactions=[];fyDebateDrafts={};fyDebateReplyOpen={};fyDebateCommentsOpen=true;fyDebTopicDraft="";fyDebADraft="";fyDebBDraft="";fyDebateSig="";renderArena();renderHome();toast("⚔️ Debate is live for everybody");loadArena(true);}catch(e){renderArena();toast("⚠️ Debate not started: "+(e&&e.message?e.message:String(e)));}}
+async function vote(side){if(!me){show("auth");return;}if(!debate||!debate.id){toast("Debate is still loading — try again");loadArena(true);return;}if(debate.voted===side)return;const old=debate.voted,ova=debate.va,ovb=debate.vb;if(old)debate["v"+old]=Math.max(0,debate["v"+old]-1);debate["v"+side]++;debate.voted=side;renderArena();
+try{const uid=await fyDebateUid();const{error}=await sb.from("debate_votes").upsert({debate_id:debate.id,user_id:uid,side:side},{onConflict:"debate_id,user_id"});if(error)throw error;fyDebateSig="";await loadArena(true);}catch(e){debate.voted=old;debate.va=ova;debate.vb=ovb;renderArena();toast("⚠️ Vote not counted: "+(e&&e.message?e.message:String(e)));}}
+async function fyDebateComment(parentId){if(!me){show("auth");return;}if(!debate||!debate.id){toast("Debate is still loading — try again");return;}const key=parentId?String(parentId):"root";const inp=$(parentId?"debateReply-"+parentId:"debateCommentInput");const v=(inp?inp.value:(fyDebateDrafts[key]||"")).trim();if(!v)return;
+fyDebateDrafts[key]="";try{const uid=await fyDebateUid();const{data,error}=await sb.from("debate_comments").insert({debate_id:debate.id,parent_id:parentId||null,author_id:uid,body:v}).select("id,debate_id,parent_id,author_id,body,created_at").single();if(error)throw error;
+if(!debateComments.some(c=>String(c.id)===String(data.id)))debateComments.push(data);fyDebateCommentsOpen=true;if(parentId)fyDebateReplyOpen[parentId]=true;fyDebateSig="";renderArena();await loadArena(true);}catch(e){fyDebateDrafts[key]=v;renderArena();toast("⚠️ Comment not sent: "+(e&&e.message?e.message:String(e)));}}
+async function fyDebateReact(kind,id,emoji){if(!me||!sb){show("auth");return;}emoji=emoji==="❤"?"❤️":emoji;const uid=await fyDebateUid();const isDebate=kind==="debate";const rows=isDebate?debateReactions:debateCommentReactions;const key=isDebate?"debate_id":"comment_id";
+const mine=rows.find(r=>String(r[key])===String(id)&&String(r.user_id)===uid&&r.emoji===emoji);
+if(mine){if(isDebate)debateReactions=rows.filter(r=>r!==mine);else debateCommentReactions=rows.filter(r=>r!==mine);}else rows.push(isDebate?{debate_id:id,user_id:uid,emoji:emoji}:{comment_id:id,user_id:uid,emoji:emoji});
+renderArena();
+try{const table=isDebate?"debate_reactions":"debate_comment_reactions";const payload=isDebate?{debate_id:id,user_id:uid,emoji:emoji}:{comment_id:id,user_id:uid,emoji:emoji};const conflict=isDebate?"debate_id,user_id,emoji":"comment_id,user_id,emoji";
+const r=mine?await sb.from(table).delete().eq(key,id).eq("user_id",uid).in("emoji",emoji==="❤️"?["❤️","❤"]:[emoji]):await sb.from(table).upsert(payload,{onConflict:conflict,ignoreDuplicates:true});if(r.error)throw r.error;fyDebateSig="";await loadArena(true);}
+catch(e){const cur=isDebate?debateReactions:debateCommentReactions;let clean;if(mine)clean=cur.some(r=>String(r[key])===String(id)&&String(r.user_id)===uid&&r.emoji===emoji)?cur:[...cur,mine];else clean=cur.filter(r=>!(String(r[key])===String(id)&&String(r.user_id)===uid&&r.emoji===emoji));if(isDebate)debateReactions=clean;else debateCommentReactions=clean;renderArena();toast("⚠️ Reaction failed: "+(e&&e.message?e.message:String(e)));}}
+async function requestSettlement(){const o=$("setOther").value.trim(),i=$("setIssue").value.trim();if(!o||!i){toast("Fill who and what happened");return;}if(!me){show("auth");return;}if(!fyGuardBusy("settlement"))return;const item={other:o,issue:i,status:"open"};settlements.unshift(item);renderArena();
+try{if(!sb)throw new Error("Backend not connected");const{error}=await sb.from("settlements").insert({requester_id:me.id,other_party:o,issue:i});if(error)throw error;fySetOtherDraft="";fySetIssueDraft="";toast("🕊️ Settlement request sent");}catch(e){settlements=settlements.filter(x=>x!==item);fySetOtherDraft=o;fySetIssueDraft=i;renderArena();toast("⚠️ Settlement not sent — tap again to retry: "+fyErrText(e));}finally{fyDoneBusy("settlement");}}
 function renderCheckin(){$("view-checkin").innerHTML='<h2>📍 Private check-in</h2><p class="muted">Only you and the site admin can see this, and only after an incident. It expires by itself. Students never see it.</p><div class="card">'+
 ["In Lagos","On campus: Library","On campus: Hostel","On campus: Clinic / Medical","Visiting a friend","Arrived"].map(s=>'<button class="btn ghost" style="margin:4px" onclick="setCheckin(\''+s+'\')">'+s+'</button>').join("")+
 (myCheckin?'<p>Current: <b>'+esc(myCheckin.status)+'</b> · expires '+esc(myCheckin.expires)+'</p>':'<p class="muted">No active check-in.</p>')+'</div>';}
-function setCheckin(s){if(!me){show("auth");return;}const exp=new Date(Date.now()+6*3600*1000);
+async function setCheckin(s){if(!me){show("auth");return;}const prev=myCheckin;const exp=new Date(Date.now()+6*3600*1000);
 myCheckin={status:s,expires:exp.toLocaleString()};renderCheckin();
-if(sb)sb.from("checkins").insert({user_id:me.id,status:s,expires_at:exp.toISOString()});}
+try{if(!sb)throw new Error("Backend not connected");const{error}=await sb.from("checkins").insert({user_id:me.id,status:s,expires_at:exp.toISOString()});if(error)throw error;toast("📍 Private check-in saved");}catch(e){myCheckin=prev;renderCheckin();toast("⚠️ Check-in not saved — tap again to retry: "+fyErrText(e));}}
 
 let notif=0,likes={};
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),2600);}
@@ -1381,7 +1448,7 @@ function fillDepts(){const f=$("aFac").value;$("aDept").innerHTML=(FACULTIES[f]|
 function updateGrad(){const g=gradYear(+$("aLevel").value,+$("aYears").value);$("gradNote").textContent="Graduation year: "+g+" — account ends after graduation.";}
 document.addEventListener("change",e=>{if(["aLevel","aYears"].includes(e.target.id))updateGrad();});
 let pending=null;
-async function signup(){const name=$("aName").value.trim(),matric=$("aMatric").value.trim(),email=$("aEmail").value.trim(),pass=$("aPass").value;
+async function signup(){if(!fyGuardBusy("signup"))return;try{await fySignupInner();}finally{fyDoneBusy("signup");}}async function fySignupInner(){const name=$("aName").value.trim(),matric=$("aMatric").value.trim(),email=$("aEmail").value.trim(),pass=$("aPass").value;
 if(!name||!matric||!email||!pass){toast("Fill name, matric number, email and password");return;}
 if(matric.length<3){toast("Enter your correct matric number");return;}
 if(name.split(/\s+/).filter(Boolean).length<2){toast("Enter your full name exactly as on your ID card");return;}
@@ -1389,13 +1456,13 @@ if(!idCardBlob){toast("Upload a photo of your school ID card first");return;}
 pending={name,matric_number:matric,email,faculty:$("aFac").value,department:$("aDept").value,level:+$("aLevel").value,course_years:+$("aYears").value,entry_type:$("aEntry").value,graduation_year:gradYear(+$("aLevel").value,+$("aYears").value),approved:false};
 if(sb){const {data,error}=await sb.auth.signUp({email,password:pass});if(error){toast(error.message);return;}pending.id=data.user&&data.user.id;}
 $("verifyBox").classList.remove("hidden");toast("Code sent to your email");}
-async function verifyCode(){const code=$("aCode").value.trim();if(!/^\d{6}$/.test(code)){toast("Enter the 6-digit code");return;}
+async function verifyCode(){if(!pending){toast("Create account first, then enter the code");return;}const code=$("aCode").value.trim();if(!/^\d{6}$/.test(code)){toast("Enter the 6-digit code");return;}
 if(sb){const {data,error}=await sb.auth.verifyOtp({email:pending.email,token:code,type:"signup"});if(error){toast(error.message);return;}
 pending.id=data.user.id;let ins=await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,matric_number:pending.matric_number,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year,approved:false});
 if(ins.error&&/matric_number|approved|column/i.test(ins.error.message))ins=await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year});
 if(ins.error){toast(/duplicate|unique/i.test(ins.error.message)?"That matric number or email is already registered. Log in, or check your matric number.":ins.error.message);return;}}
 if(!me||String(me.id)!==String(pending.id))fyClearIdentityState();fySessionUid=String(pending.id);me=pending;me.badge="";me.badge_label="";me.badge_scope="";me.approved=false;me.id_verified=false;localStorage.setItem("fy_me",JSON.stringify(me));renderAll();show("waiting");toast("Checking your ID card…");const idOk=await uploadAndCheckId();if(idOk){toast("✅ ID verified — welcome to FUTES Yard 🎓");renderAll();show("home");loadRealData();}else{toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");}}
-async function login(){const email=$("lEmail").value.trim(),pass=$("lPass").value;
+async function login(){if(!fyGuardBusy("login"))return;try{await fyLoginInner();}finally{fyDoneBusy("login");}}async function fyLoginInner(){const email=$("lEmail").value.trim(),pass=$("lPass").value;
 if(sb){const {data,error}=await sb.auth.signInWithPassword({email,password:pass});if(error){toast(error.message);return;}
 let {data:prof}=await sb.from("profiles").select("*").eq("id",data.user.id).maybeSingle();
 if(!me||String(me.id)!==String(data.user.id))fyClearIdentityState();
@@ -1406,7 +1473,7 @@ if(!prof||prof.approved!==true){await ensureMyProfile();const again=await sb.fro
 await checkAmIAdmin();if(me.is_admin)me.approved=true;fyClearChatState();}
 else{toast("Backend not connected — please try again shortly.");return;}
 localStorage.setItem("fy_me",JSON.stringify(me));restoreFailedMsgs();if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];debate=null;settlements=[];toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");return;}toast("Welcome back");renderAll();show("home");loadRealData();}
-async function logout(){if(sb)await sb.auth.signOut();if(typeof fyOwner!=="undefined"){fyOwner=false;fyAdminVerified=false;}fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
+async function logout(){try{if(sb){const{error}=await sb.auth.signOut();if(error)toast("Sign-out warning: "+error.message);}}catch(e){toast("Sign-out warning: "+fyErrText(e));}if(typeof fyOwner!=="undefined"){fyOwner=false;fyAdminVerified=false;}fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
 function renderAdmin(){if(!me||me.email!==cfg.adminEmail){$("view-admin").innerHTML='<div class="card">Admin only.</div>';return;}
 $("view-admin").innerHTML='<h2>🛡️ Admin</h2><div class="card"><h3>Private check-ins</h3><p class="muted">Loaded from backend; only this account can read them.</p><div id="adminCheckins">—</div></div>'+
 '<div class="card"><h3>Reports</h3><div id="adminReports">—</div></div>'+
@@ -1427,8 +1494,8 @@ const l=document.createElement("link");l.rel="manifest";l.href="data:application
 const t=document.createElement("meta");t.name="theme-color";t.content="#0b6b3a";document.head.appendChild(t);})();
 if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
 $("view-home").innerHTML='<div class="skel"></div><div class="skel"></div>';
-setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();if(pendingApproval())show("waiting");else show("home");if(me&&me.id)refreshMyProfile(false);else loadRealData();},450);
-setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();}},3000);
+setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();let _rv=null;try{_rv=JSON.parse(sessionStorage.getItem("fy_restore")||"null");sessionStorage.removeItem("fy_restore");}catch(e){}if(pendingApproval())show("waiting");else if(_rv&&Date.now()-_rv.at<120000&&_rv.view&&document.getElementById("view-"+_rv.view)){show(_rv.view);setTimeout(()=>window.scrollTo(0,_rv.y||0),80);}else show("home");if(me&&me.id)refreshMyProfile(false);else loadRealData();},450);
+setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();if(curView==="arena")loadArena();}},3000);
 setInterval(()=>{heartbeat();},60000);
 loadPayAccount();
 if(sb){try{sb.auth.onAuthStateChange((event,session)=>{const uid=session&&session.user?String(session.user.id):null;
@@ -1441,7 +1508,7 @@ try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"announcements"},()=>loadAnnouncements(true))
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"announcement_comments"},()=>loadAnnouncements(true))
 .on("postgres_changes",{event:"*",schema:"public",table:"announcement_votes"},()=>loadAnnouncements(true))
-.on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>loadAnnouncements(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>loadAnon(true)).subscribe();
+.on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>loadAnnouncements(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"debates"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_votes"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comments"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comment_reactions"},()=>loadArena(true)).subscribe();
 window._fyTypingCh=sb.channel("fy-typing",{config:{broadcast:{self:false}}});
 window._fyTypingCh.on("broadcast",{event:"typing"},msg=>{const ctx=ctxForTyping(msg.payload);if(!ctx)return;typingUsers[ctx]={name:msg.payload.name||"Student",until:Date.now()+3500};refreshTypingUi();}).subscribe();}catch(e){}}
 
@@ -1620,11 +1687,11 @@ const path=me.id+"/status-"+Date.now()+"-"+Math.random().toString(36).slice(2,9)
 const row={user_id:me.id,body:body,media_url:media_url,media_type:media_type,bg:fyStatusBg,expires_at:new Date(Date.now()+6*3600*1000).toISOString()};
 const{data,error}=await sb.from("statuses").insert(row).select().single();if(error)throw error;fyStatuses.push(data);fyStatusFile=null;toast("📸 Status posted — disappears in 6 hours");renderStatus();renderChats();
 }catch(e){toast("Status failed: "+(e.message||e));}}
-async function fyDeleteStatus(id){if(!confirm("Delete this status?"))return;fyStatuses=fyStatuses.filter(s=>s.id!==id);renderStatus();renderChats();if(sb)await sb.from("statuses").delete().eq("id",id).eq("user_id",me.id);}
+async function fyDeleteStatus(id){if(!confirm("Delete this status?"))return;const prev=fyStatuses.slice();fyStatuses=fyStatuses.filter(s=>s.id!==id);renderStatus();renderChats();try{if(sb){const{error}=await sb.from("statuses").delete().eq("id",id).eq("user_id",me.id);if(error)throw error;}toast("Status deleted");}catch(e){fyStatuses=prev;renderStatus();renderChats();toast("⚠️ Status not deleted — tap Delete to retry: "+fyErrText(e));}}
 function fyOpenStatus(uid){if(!fyCanSeeStatus(uid)){toast("Status is only for people you DM-chat with");return;}const g=fyStatusGroups();const list=g[uid]||[];if(!list.length)return;fyViewer={uid:uid,list:list,i:0};fyShowStatus();}
 function fyShowStatus(){const v=fyViewer;if(!v)return;const s=v.list[v.i];if(!s){fyCloseStatus();return;}
 fySeenStatus.add(s.id);localStorage.setItem(fyScopedKey("fy_seen_status"),JSON.stringify([...fySeenStatus].slice(-300)));
-if(sb&&me&&String(s.user_id)!==String(me.id))sb.from("status_views").upsert({status_id:s.id,viewer_id:me.id},{onConflict:"status_id,viewer_id"}).then(()=>{});
+if(sb&&me&&String(s.user_id)!==String(me.id))sb.from("status_views").upsert({status_id:s.id,viewer_id:me.id},{onConflict:"status_id,viewer_id"}).then(r=>{if(r.error)setTimeout(()=>sb.from("status_views").upsert({status_id:s.id,viewer_id:me.id},{onConflict:"status_id,viewer_id"}).then(()=>{}),3000);});
 const bars=v.list.map((x,i)=>'<span class="stBar"><span id="stBar'+i+'" style="width:'+(i<v.i?100:0)+'%"></span></span>').join("");
 const media=s.media_type==="image"?'<img src="'+esc(s.media_url)+'">':s.media_type==="video"?'<video id="fyStatusVid" src="'+esc(s.media_url)+'" autoplay playsinline controls></video>':'<div class="statusBig" style="background:'+esc(s.bg||"#075e54")+'">'+esc(s.body||"")+'</div>';
 $("fyStatusViewer").innerHTML='<div class="stHead"><div class="stBars">'+bars+'</div><div class="row">'+fyAvatarHtml(fyStudentById(s.user_id)||fyStatusName(s.user_id),"width:36px;height:36px")+'<b>'+esc(fyStatusName(s.user_id))+'</b><span class="muted">'+esc(fmtTime(s.created_at))+' · expires '+esc(fmtTime(s.expires_at))+'</span><span class="grow"></span><button class="btn ghost" onclick="fyCloseStatus()">✕</button></div></div>'
@@ -1642,12 +1709,12 @@ function fyReplyStatus(){const v=fyViewer;const inp=$("fyStatusReply");const txt
 async function loadReactions(){if(!sb||!me||pendingApproval())return;try{const{data,error}=await sb.from("message_reactions").select("*").limit(1000);if(error||!Array.isArray(data))return;fyReactions={};data.forEach(r=>{(fyReactions[r.message_id]=fyReactions[r.message_id]||[]).push(r);});}catch(e){}}
 function fyReactionHtml(m){const rs=fyReactions[m.id]||[];if(!rs.length)return "";const counts={};rs.forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);return '<span class="reactPill">'+Object.entries(counts).map(([e,n])=>e+(n>1?n:"")).join(" ")+'</span>';}
 async function fyReact(ctx,id,emoji){const m=findMsg(ctx,id);if(!m)return;const list=fyReactions[id]=fyReactions[id]||[];const i=list.findIndex(r=>String(r.user_id)===String(me.id));
-if(i>=0&&list[i].emoji===emoji){list.splice(i,1);if(sb)await sb.from("message_reactions").delete().eq("message_id",id).eq("user_id",me.id);}
-else{if(i>=0)list[i].emoji=emoji;else list.push({message_id:id,user_id:me.id,emoji:emoji});if(sb&&/^[0-9a-f-]{36}$/i.test(String(id))){const{error}=await sb.from("message_reactions").upsert({message_id:id,user_id:me.id,emoji:emoji},{onConflict:"message_id,user_id"});if(error)toast("Reaction saved here only");}}
+const prev=list.slice();try{if(i>=0&&list[i].emoji===emoji){list.splice(i,1);if(sb&&/^[0-9a-f-]{36}$/i.test(String(id))){const{error}=await sb.from("message_reactions").delete().eq("message_id",id).eq("user_id",me.id);if(error)throw error;}}
+else{if(i>=0)list[i]={...list[i],emoji:emoji};else list.push({message_id:id,user_id:me.id,emoji:emoji});if(sb&&/^[0-9a-f-]{36}$/i.test(String(id))){const{error}=await sb.from("message_reactions").upsert({message_id:id,user_id:me.id,emoji:emoji},{onConflict:"message_id,user_id"});if(error)throw error;}}}catch(e){fyReactions[id]=prev;toast("⚠️ Reaction not saved — tap again to retry: "+fyErrText(e));}
 fyRerenderCtx(ctx);}
 function fyRerenderCtx(ctx){if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:"))renderDM(ctx.slice(3));else if(ctx.startsWith("group:"))renderGroups();renderChats();}
-function fyToggleStar(ctx,id){const m=findMsg(ctx,id);if(!m)return;let all=fyStarred();if(fyIsStarred(id)){all=all.filter(x=>String(x.id)!==String(id));toast("☆ Unstarred");if(sb)sb.from("starred_messages").delete().eq("user_id",me.id).eq("message_id",id).then(()=>{});}
-else{all.unshift({id:id,ctx:ctx,body:msgPreview(m),from:m.from,at:m.at});toast("⭐ Starred");if(sb&&/^[0-9a-f-]{36}$/i.test(String(id)))sb.from("starred_messages").upsert({user_id:me.id,message_id:id},{onConflict:"user_id,message_id"}).then(()=>{});}
+function fyToggleStar(ctx,id){const m=findMsg(ctx,id);if(!m)return;let all=fyStarred();if(fyIsStarred(id)){all=all.filter(x=>String(x.id)!==String(id));toast("☆ Unstarred");if(sb)sb.from("starred_messages").delete().eq("user_id",me.id).eq("message_id",id).then(r=>{if(r.error)toast("⭐ Star sync failed: "+r.error.message);});}
+else{all.unshift({id:id,ctx:ctx,body:msgPreview(m),from:m.from,at:m.at});toast("⭐ Starred");if(sb&&/^[0-9a-f-]{36}$/i.test(String(id)))sb.from("starred_messages").upsert({user_id:me.id,message_id:id},{onConflict:"user_id,message_id"}).then(r=>{if(r.error)toast("⭐ Star sync failed: "+r.error.message);});}
 localStorage.setItem(fyScopedKey("fy_starred"),JSON.stringify(all.slice(0,200)));fyRerenderCtx(ctx);}
 function fyShowStarred(){const all=fyStarred();fyModal('<h3>⭐ Starred messages</h3>'+(all.length?all.map(x=>'<div class="card"><b>'+esc(x.from||"")+'</b><p>'+esc(x.body||"")+'</p><span class="muted">'+esc(x.at?fmtTime(x.at):"")+'</span></div>').join(""):'<p class="muted">No starred messages yet. Tap ☆ on a message.</p>'));}
 function fyForward(ctx,id){const m=findMsg(ctx,id);if(!m)return;window._fyForwardMsg=m;const entries=inboxEntries();
@@ -1670,8 +1737,8 @@ fyModal('<h3>'+esc(name||"Chat options")+'</h3><div class="optList">'
 +'</div>');}
 function fySearchInChat(ctx){fyCloseWaModal();const q=prompt("Search in this chat");if(q===null)return;fyChatSearch[ctx]=q.trim().toLowerCase();fyRerenderCtx(ctx);if(q.trim())toast("🔎 Showing matches for “"+q.trim()+"” — clear in chat options");}
 async function fyToggleBlock(id){let all=fyBlocked().map(String);const blocked=all.includes(String(id));
-if(blocked){all=all.filter(x=>x!==String(id));toast("Unblocked");if(sb)sb.from("blocked_users").delete().eq("user_id",me.id).eq("blocked_id",id).then(()=>{});}
-else{if(!confirm("Block this student? Their DM hides from your inbox."))return;all.push(String(id));toast("🚫 Blocked");if(sb)sb.from("blocked_users").upsert({user_id:me.id,blocked_id:id},{onConflict:"user_id,blocked_id"}).then(()=>{});}
+if(blocked){all=all.filter(x=>x!==String(id));toast("Unblocked");if(sb)sb.from("blocked_users").delete().eq("user_id",me.id).eq("blocked_id",id).then(r=>{if(r.error)toast("Unblock sync failed: "+r.error.message);});}
+else{if(!confirm("Block this student? Their DM hides from your inbox."))return;all.push(String(id));toast("🚫 Blocked");if(sb)sb.from("blocked_users").upsert({user_id:me.id,blocked_id:id},{onConflict:"user_id,blocked_id"}).then(r=>{if(r.error)toast("Block sync failed: "+r.error.message);});}
 localStorage.setItem(fyScopedKey("fy_blocked"),JSON.stringify(all));fyCloseWaModal();renderChats();renderNav(curView);}
 /* ---- Voice call (WebRTC + Supabase broadcast signaling, best effort) ---- */
 let fyCall=null;
