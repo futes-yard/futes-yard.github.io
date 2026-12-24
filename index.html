@@ -437,7 +437,7 @@ img{decoding:async}
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-push-badge-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-coin-receipt-approval-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -794,7 +794,7 @@ return "switched";}catch(e){return "unavailable";}finally{fyIdentitySyncing=fals
 function classKey(d,l){return d+"|"+l;}function myClassKey(){return me?classKey(me.department||"",me.level||""):"";}function curClassKey(){return curDept?classKey(curDept,curDeptLevel):"";}function deptCtx(){return "dept:"+curClassKey();}let myCheckin=null;
 function pendingApproval(){return !!(me&&me.approved===false&&!me.is_admin);}
 function isApprovedMe(){return !!(me&&(me.approved!==false||me.is_admin));}
-async function checkAmIAdmin(){if(!sb||!me||!me.id)return false;try{const{data,error}=await sb.rpc("am_i_admin");if(!error&&(data===true||data===false)){const was=!!me.is_admin;me.is_admin=data===true;if(me.is_admin)me.approved=true;localStorage.setItem("fy_me",JSON.stringify(me));if(was!==me.is_admin){try{renderNav(curView||"home");if(curView==="admin")renderAdmin();}catch(e){}}return me.is_admin;}}catch(e){}return !!(me&&me.is_admin);}
+async function checkAmIAdmin(){if(!sb||!me||!me.id)return false;try{const{data,error}=await sb.rpc("am_i_admin");if(!error&&(data===true||data===false)){const was=!!me.is_admin;me.is_admin=data===true;if(me.is_admin)me.approved=true;localStorage.setItem("fy_me",JSON.stringify(me));if(me.is_admin&&typeof fyAdminPurchasePoll==="function")fyAdminPurchasePoll(true);if(was!==me.is_admin){try{renderNav(curView||"home");if(curView==="admin")renderAdmin();}catch(e){}}return me.is_admin;}}catch(e){}return !!(me&&me.is_admin);}
 async function ensureMyProfile(){if(!sb||!me||!me.id)return false;try{const{data,error}=await sb.rpc("ensure_my_profile",{p_name:me.id_card_name||me.name||"",p_department:me.department||"",p_faculty:me.faculty||"",p_level:parseInt(me.level,10)||100,p_matric:me.matric_number||""});if(error)throw error;await checkAmIAdmin();return data!==false;}catch(e){await checkAmIAdmin();return false;}}
 let idCardBlob=null,idCardPreviewUrl="";
 function idUploadHtml(prefix){return '<label class="muted">School ID card photo — must show the FUTES logo and your full name</label>'
@@ -1009,6 +1009,10 @@ function fyMenuEdit(){fyCloseTopMenu();fyOpenEditProfile();}
 function fyMenuLogout(){fyCloseTopMenu();logout();}
 document.addEventListener("click",e=>{if(fyTopMenuOpen&&!(e.target.closest&&e.target.closest(".fyTopMenuWrap")))fyCloseTopMenu();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&fyTopMenuOpen)fyCloseTopMenu();});
+let fyAdminPurchaseCount=0,fyAdminPurchaseCountKnown=false,fyAdminPurchaseLastPoll=0,fyAdminPurchases=[],fyAdminPurchasesErr="",fyAdminPurchasesLoading=false,fyReceiptUrlCache={},fyReviewingPurchases=new Set();
+function fyAdminPurchaseBadgeHtml(){return fyAdminPurchaseCountKnown&&fyAdminPurchaseCount>0?' <span class="badge orange" title="Coin purchases waiting approval">'+fyAdminPurchaseCount+'</span>':"";}
+function fyAdminPurchaseAlertHtml(){if(typeof fyIsAdminUser!=="function"||!fyIsAdminUser()||!fyAdminPurchaseCountKnown||fyAdminPurchaseCount<1)return "";
+return '<div class="card" style="border:2px solid var(--orange);cursor:pointer" onclick="show(\'admin\')"><h3 style="margin:0">🧾 '+fyAdminPurchaseCount+' coin purchase'+(fyAdminPurchaseCount===1?"":"s")+' waiting your approval</h3><p class="muted" style="margin:6px 0 0">Tap to open Admin — check the receipt + your OPay alert, then Approve or Reject.</p></div>';}
 function fyTopMenuHtml(active){
 let items="";
 if(!me){
@@ -1019,7 +1023,7 @@ items='<button onclick="event.stopPropagation();fyMenuEdit()">⚙️ Edit profil
 items='<button class="'+(active==="wallet"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'wallet\')"><span class="grow">🪙 Wallet<span class="fyMenuSub">Buy / sell coins · 🪙 '+fmtCoins(wallet.balance)+' tradable · 🎁 '+fmtCoins(wallet.bonus||0)+' bonus locked</span></span></button>'
 +'<button class="'+(active==="checkin"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'checkin\')">📍 Check-in</button>'
 +'<button onclick="event.stopPropagation();fyMenuEdit()">⚙️ Edit profile</button>'
-+(fyIsAdminUser()?'<button class="'+(active==="admin"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'admin\')">🛡️ Admin</button>':"")
++(fyIsAdminUser()?'<button class="'+(active==="admin"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'admin\')"><span class="grow">🛡️ Admin'+fyAdminPurchaseBadgeHtml()+(fyAdminPurchaseCountKnown&&fyAdminPurchaseCount>0?'<span class="fyMenuSub">🧾 '+fyAdminPurchaseCount+' coin purchase'+(fyAdminPurchaseCount===1?"":"s")+' waiting approval</span>':"")+'</span></button>':"")
 +fyPushMenuItemHtml()
 +'<div class="fyMenuSep"></div><button onclick="event.stopPropagation();fyMenuLogout()">🚪 Log out</button>';
 }
@@ -1138,7 +1142,7 @@ if(!live.length)return '<div class="card fyHomeArena" data-home-arena="empty" on
 return live.slice(0,3).map(fyHomeArenaCardHtml).join("")
 +(live.length>3?'<div class="card" style="text-align:center"><button class="btn orange" onclick="fyOpenArena()">View all '+live.length+' live debates →</button></div>':"");}
 function renderHome(){
-$("view-home").innerHTML=fyPushPromptHtml()+'<div class="card"><div class="sendrow"><input id="searchBox" placeholder="🔎 Search students or departments…  ( / )" oninput="searchAll(this.value)" onkeydown="if(event.keyCode===13){event.preventDefault();searchAll(this.value)}"><button class="btn ghost bell" onclick="openAnnouncements()" title="Announcements">🔔'+(fyAnnUnread()?'<b>'+fyAnnUnread()+'</b>':'')+'</button><button class="btn ghost" onclick="toggleDark()" title="Dark / light mode (d)">'+(document.body.classList.contains("dark")?"☀️":"🌙")+'</button></div><div id="searchResults"></div></div>'+locPickerHtml("Home")+studentsAroundHtml()+
+$("view-home").innerHTML=fyAdminPurchaseAlertHtml()+fyPushPromptHtml()+'<div class="card"><div class="sendrow"><input id="searchBox" placeholder="🔎 Search students or departments…  ( / )" oninput="searchAll(this.value)" onkeydown="if(event.keyCode===13){event.preventDefault();searchAll(this.value)}"><button class="btn ghost bell" onclick="openAnnouncements()" title="Announcements">🔔'+(fyAnnUnread()?'<b>'+fyAnnUnread()+'</b>':'')+'</button><button class="btn ghost" onclick="toggleDark()" title="Dark / light mode (d)">'+(document.body.classList.contains("dark")?"☀️":"🌙")+'</button></div><div id="searchResults"></div></div>'+locPickerHtml("Home")+studentsAroundHtml()+
 fyHomeArenaHtml()+
 '<h2>Whole-school feed</h2><p class="muted">General messages every FUTES-IYIN student sees.</p>'+
 '<div class="card"><div class="sendrow"><input id="feedInput" placeholder="Drop a message for the whole school…" onkeydown="if(event.keyCode===13)postFeed()"><button class="btn orange" onclick="postFeed()">Post</button></div></div>'+
@@ -2102,48 +2106,201 @@ async function loadWalletBackend(force){
     /* If the account changed while loading, load the new account now. */
     if(me&&me.id&&String(me.id)!==uid&&isApprovedMe())loadWalletBackend(true);}
 }
-let buySel=null,receiptData="",receiptName="";
+let buySel=null,receiptFile=null,receiptName="",receiptPreviewUrl="",purchaseBusy=false,purchaseStatusMsg="";
+let myPurchases=[],myPurchasesErr="",myPurchasesLoadedFor="",myPurchasesLoading=false,myPurchasesLastLoad=0;
 let remotePayAccount=null;
 function payAccount(){if(remotePayAccount)return remotePayAccount;try{return JSON.parse(localStorage.getItem("fy_pay_account")||"null");}catch(e){return null;}}
 async function loadPayAccount(){if(!sb)return;try{const{data,error}=await sb.from("site_settings").select("value").eq("key","pay_account").maybeSingle();
 if(!error&&data&&data.value&&data.value.number&&data.value.name){remotePayAccount={bank:data.value.bank||"OPay",number:String(data.value.number),name:String(data.value.name)};
 localStorage.setItem("fy_pay_account",JSON.stringify(remotePayAccount));renderWallet();if(typeof fyOwner!=="undefined"&&fyOwner)renderAdmin();}}catch(e){}}
 function coinPurchases(){try{return JSON.parse(localStorage.getItem("fy_coin_purchases")||"[]");}catch(e){return[];}}
-function savePurchases(a){localStorage.setItem("fy_coin_purchases",JSON.stringify(a));}
+function savePurchases(a){try{const clean=(Array.isArray(a)?a:[]).slice(0,30).map(x=>{const y=Object.assign({},x);delete y.receiptData;return y;});localStorage.setItem("fy_coin_purchases",JSON.stringify(clean));}catch(e){try{localStorage.removeItem("fy_coin_purchases");}catch(_){}}}
 function cashoutReqs(){let a=null;try{a=JSON.parse(localStorage.getItem("fy_cashouts")||"null");}catch(e){}
 if(!Array.isArray(a))a=[];
 const clean=a.filter(x=>x&&!/^[a-z]{4}\d$/.test(String(x.id||""))&&!/^[A-Za-z]+ Student [A-Z]$/.test(String(x.who||"")));
 if(clean.length!==a.length)localStorage.setItem("fy_cashouts",JSON.stringify(clean));
 return clean;}
 function saveCashouts(a){localStorage.setItem("fy_cashouts",JSON.stringify(a));}
-function buyPack(coins,naira){if(!me){show("auth");toast("Log in first to buy coins");return;}buySel={coins:coins,naira:naira};receiptData="";receiptName="";renderWallet();loadPayAccount();const el=$("buyBox");if(el)el.scrollIntoView({behavior:"smooth"});}
+function buyPack(coins,naira){if(!me){show("auth");toast("Log in first to buy coins");return;}buySel={coins:coins,naira:naira};receiptFile=null;receiptName="";purchaseStatusMsg="";if(receiptPreviewUrl){try{URL.revokeObjectURL(receiptPreviewUrl);}catch(e){}receiptPreviewUrl="";}renderWallet();loadPayAccount();loadMyPurchases(true);const el=$("buyBox");if(el)el.scrollIntoView({behavior:"smooth"});}
 function copyAcct(){const a=payAccount();if(a&&navigator.clipboard)navigator.clipboard.writeText(a.number).then(()=>toast("Account number copied"));}
-function previewReceipt(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;if(!/^image\//.test(f.type)){toast("Upload a receipt image");return;}
-receiptName=f.name;const r=new FileReader();r.onload=()=>{receiptData=r.result;const img=$("receiptPreview");if(img){img.src=receiptData;img.classList.remove("hidden");}const n=$("receiptName");if(n)n.textContent="Receipt: "+receiptName;};r.readAsDataURL(f);}
-async function submitPurchase(){if(!me){show("auth");return;}if(!buySel){toast("Choose a coin pack first");return;}
+/* ===== Coin purchase receipts: private storage upload + owner approval =====
+   The receipt IMAGE goes to the private `coin-receipts` bucket under
+   <buyer_uid>/... and the purchase row stores receipt_path. The owner
+   views it through a short-lived signed URL. Screenshot alone is never
+   approval: owner verifies the OPay alert before approving. */
+const FY_RECEIPT_MAX_BYTES=8*1024*1024;
+const FY_RECEIPT_TYPES={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif","image/heic":"heic","image/heif":"heif"};
+function fyReceiptValidate(f){if(!f)return{ok:false,error:"Upload your payment receipt first"};
+const type=String(f.type||"").toLowerCase();
+if(!FY_RECEIPT_TYPES[type])return{ok:false,error:"Receipt must be a JPG, PNG, WebP, GIF or HEIC image"};
+const size=Number(f.size)||0;
+if(size<=0)return{ok:false,error:"That receipt file is empty — pick it again"};
+if(size>FY_RECEIPT_MAX_BYTES)return{ok:false,error:"Receipt image is too big (max 8MB) — crop it or screenshot it smaller, then try again"};
+return{ok:true,ext:FY_RECEIPT_TYPES[type],type:type,size:size};}
+function fyReceiptPath(uid,f,now,rand){const v=fyReceiptValidate(f);const ext=v.ok?v.ext:"jpg";
+const r=String(rand||Math.random().toString(36).slice(2,10)).replace(/[^a-z0-9]/gi,"").slice(0,12)||"receipt";
+return String(uid)+"/"+(now||Date.now())+"-"+r+"."+ext;}
+function fyPurchaseStatusMeta(status){
+if(status==="approved")return{label:"✅ Approved — coins credited",cls:""};
+if(status==="rejected")return{label:"❌ Rejected — no coins credited",cls:""};
+return{label:"⏳ Waiting for owner approval",cls:" orange"};}
+function fyPurchaseWhen(c){if(c&&c.created_at)return fmtTime(c.created_at);return (c&&c.when)||"";}
+function fyMyPurchaseRowHtml(c){const meta=fyPurchaseStatusMeta(c.status);
+return '<div class="row" style="margin:8px 0;align-items:flex-start"><div class="grow"><b>🪙 '+fmtCoins(c.coins)+' coins · ₦'+fmtCoins(c.amount_naira!=null?c.amount_naira:c.naira)+'</b> <span class="badge'+meta.cls+'">'+meta.label+'</span><br><span class="muted">'+esc(fyPurchaseWhen(c))+(c.receipt_name?' · receipt: '+esc(c.receipt_name):"")+(c.status==="pending"?' · Owner verifies the OPay alert first — screenshot alone is not approval.':"")+'</span></div></div>';}
+function fyMyPurchasesHtml(){if(!me)return "";
+let inner="";
+if(myPurchasesErr)inner='<p style="color:#c2410c">⚠️ Could not load your purchase status: '+esc(myPurchasesErr)+'</p><button class="btn ghost" onclick="loadMyPurchases(true)">Retry</button>';
+else if(!myPurchases.length)inner='<p class="muted">No coin purchases yet. When you send a receipt, it will show here as “Waiting for owner approval”.</p>';
+else inner=myPurchases.map(fyMyPurchaseRowHtml).join("");
+return '<div class="card" id="myPurchasesCard"><h3>🧾 My coin purchases</h3>'+inner+'<p class="muted">After you transfer, upload the receipt and wait here. The owner checks the OPay alert before approving — a screenshot alone is not approval.</p><button class="btn ghost" onclick="loadMyPurchases(true)">↻ Refresh status</button></div>';}
+async function loadMyPurchases(force){if(!sb||!me||!me.id)return myPurchases;
+const now=Date.now();if(myPurchasesLoading)return myPurchases;
+if(!force&&myPurchasesLoadedFor===String(me.id)&&now-myPurchasesLastLoad<10000)return myPurchases;
+myPurchasesLoading=true;
+try{let r=await sb.from("coin_purchases").select("id,coins,amount_naira,receipt_name,receipt_path,status,created_at,reviewed_at").eq("user_id",me.id).order("created_at",{ascending:false}).limit(20);
+if(r.error&&/receipt_path|column/i.test(r.error.message||""))r=await sb.from("coin_purchases").select("id,coins,amount_naira,receipt_name,status,created_at,reviewed_at").eq("user_id",me.id).order("created_at",{ascending:false}).limit(20);
+if(r.error)throw r.error;
+myPurchases=Array.isArray(r.data)?r.data:[];myPurchasesErr="";myPurchasesLoadedFor=String(me.id);myPurchasesLastLoad=Date.now();
+}catch(e){myPurchasesErr=(e&&e.message)||String(e||"load failed");myPurchasesLoadedFor=String(me.id);myPurchasesLastLoad=Date.now();}
+finally{myPurchasesLoading=false;if(curView==="wallet")renderWallet();}
+return myPurchases;}
+function fySetPurchaseStatus(msg,isErr){purchaseStatusMsg=msg||"";
+const el=$("purchaseStatus");if(el){el.textContent=purchaseStatusMsg;el.style.color=isErr?"#c2410c":"";}
+const b=$("submitPurchaseBtn");if(b){b.disabled=!!purchaseBusy||!payAccount();b.textContent=purchaseBusy?"Sending receipt…":"Send receipt — Waiting approval";}}
+function previewReceipt(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;
+const v=fyReceiptValidate(f);
+if(!v.ok){receiptFile=null;receiptName="";fySetPurchaseStatus("⚠️ "+v.error,true);toast("⚠️ "+v.error);ev.target.value="";return;}
+receiptFile=f;receiptName=f.name||("receipt."+v.ext);
+if(receiptPreviewUrl){try{URL.revokeObjectURL(receiptPreviewUrl);}catch(e){}}
+try{receiptPreviewUrl=URL.createObjectURL(f);}catch(e){receiptPreviewUrl="";}
+const img=$("receiptPreview");if(img&&receiptPreviewUrl){img.src=receiptPreviewUrl;img.classList.remove("hidden");}
+const n=$("receiptName");if(n)n.textContent="Receipt: "+receiptName+" ("+(v.size/1024/1024).toFixed(2)+"MB)";
+fySetPurchaseStatus("Receipt ready — tap “Send receipt” and it goes to the owner for approval.",false);}
+function fyReceiptSetupError(e){const m=String((e&&e.message)||e||"");
+return /bucket not found|receipt_path|column .* does not exist|row-level security|violates row-level|policy/i.test(m);}
+async function submitPurchase(){if(purchaseBusy)return;
+if(!me){show("auth");return;}
+if(pendingApproval()){show("waiting");toast("Wait for student approval first, then buy coins");return;}
+if(!buySel){toast("Choose a coin pack first");return;}
 if(!payAccount()){toast("Payment account coming soon");return;}
-if(!receiptData){toast("Upload your payment receipt first");return;}
-const pur={id:"p"+Date.now(),who:me.name,coins:buySel.coins,naira:buySel.naira,receiptName:receiptName,receiptData:receiptData,status:"pending",when:new Date().toLocaleString()};
-const all=coinPurchases();all.unshift(pur);savePurchases(all);
-let dbOk=false;
-if(sb){try{const{data,error}=await sb.from("coin_purchases")
-  .insert({user_id:me.id,coins:pur.coins,amount_naira:pur.naira,
-           receipt_name:receiptName,status:"pending"}).select().single();
-  if(!error&&data){pur.dbId=data.id;savePurchases(all);dbOk=true;}}catch(e){}}
-if(!dbOk){savePurchases(all.filter(x=>x.id!==pur.id));
-  toast("⚠️ Could not send your receipt — check connection and try again");
-  renderWallet();return;}
-addTx("Buy "+fmtCoins(pur.coins)+" coins (₦"+fmtCoins(pur.naira)+") — Waiting approval",0);
-buySel=null;receiptData="";receiptName="";toast("🧾 Receipt sent — Waiting approval. Coins drop after approval.");renderWallet();}
+const v=fyReceiptValidate(receiptFile);
+if(!v.ok){fySetPurchaseStatus("⚠️ "+v.error,true);toast("⚠️ "+v.error);return;}
+if(!sb){fySetPurchaseStatus("⚠️ No connection — your receipt is still here. Check data and tap Send again.",true);return;}
+/* Duplicate guard: same pack already waiting. */
+await loadMyPurchases(true);
+const dup=myPurchases.find(c=>c.status==="pending"&&Number(c.coins)===Number(buySel.coins));
+if(dup&&!confirm("You already have a "+fmtCoins(buySel.coins)+" coins purchase waiting for owner approval ("+fyPurchaseWhen(dup)+").\n\nSend another receipt for the same pack anyway? Only do this if you paid again.")){
+fySetPurchaseStatus("⏳ Your earlier "+fmtCoins(buySel.coins)+" coins request is already waiting for owner approval — no need to send it twice.",false);return;}
+purchaseBusy=true;fySetPurchaseStatus("⬆️ Uploading your receipt securely…",false);
+const path=fyReceiptPath(me.id,receiptFile);
+let uploaded=false;
+try{
+const up=await sb.storage.from("coin-receipts").upload(path,receiptFile,{contentType:v.type,upsert:false});
+if(up.error)throw up.error;
+uploaded=true;
+fySetPurchaseStatus("🧾 Receipt uploaded — sending it to the owner for approval…",false);
+const ins=await sb.from("coin_purchases").insert({user_id:me.id,coins:buySel.coins,amount_naira:buySel.naira,receipt_name:receiptName,receipt_path:path,status:"pending"}).select("id,coins,amount_naira,receipt_name,receipt_path,status,created_at").single();
+if(ins.error)throw ins.error;
+const row=ins.data;
+myPurchases=[row].concat(myPurchases.filter(c=>String(c.id)!==String(row.id)));
+myPurchasesErr="";myPurchasesLoadedFor=String(me.id);myPurchasesLastLoad=Date.now();
+try{const all=coinPurchases();all.unshift({id:"p"+Date.now(),dbId:row.id,who:me.name,coins:row.coins,naira:Number(row.amount_naira),receiptName:receiptName,receiptPath:path,status:"pending",when:new Date().toLocaleString()});savePurchases(all);}catch(e){}
+addTx("Buy "+fmtCoins(row.coins)+" coins (₦"+fmtCoins(row.amount_naira)+") — Waiting for owner approval",0);
+buySel=null;receiptFile=null;receiptName="";purchaseStatusMsg="";
+if(receiptPreviewUrl){try{URL.revokeObjectURL(receiptPreviewUrl);}catch(e){}receiptPreviewUrl="";}
+toast("🧾 Receipt sent to owner — Waiting for owner approval. Coins drop after approval.");
+}catch(e){
+/* Never leave a misleading pending row without its receipt, and never
+   lose the buyer's form: buySel + receiptFile stay for one-tap retry. */
+if(uploaded){try{await sb.storage.from("coin-receipts").remove([path]);}catch(_){}}
+const setup=fyReceiptSetupError(e);
+const msg=setup
+ ?"⚠️ Receipt upload is not switched on in the database yet (owner must run coin-receipts.sql). Your receipt is still here — do not pay again. Tap Send again after the owner confirms it is fixed."
+ :"⚠️ Could not send your receipt: "+((e&&e.message)||e||"connection problem")+" — your receipt is still here, check data and tap Send again. Do not pay again.";
+fySetPurchaseStatus(msg,true);toast(msg);
+}finally{purchaseBusy=false;fySetPurchaseStatus(purchaseStatusMsg,!!purchaseStatusMsg&&purchaseStatusMsg.indexOf("⚠️")===0);renderWallet();}}
 function buyBoxHtml(){if(!buySel)return "";
 const a=payAccount();
-const acct=a?'<div class="card" style="background:var(--surface2,#f3f7f4)"><h3>🏦 Pay to this account</h3><p>Bank: <b>'+esc(a.bank||"OPay")+'</b><br>Account number: <b style="font-size:20px">'+esc(a.number)+'</b> <button class="btn ghost" onclick="copyAcct()">Copy</button><br>Account name: <b>'+esc(a.name)+'</b></p><p class="muted">Transfer exactly <b>₦'+fmtCoins(buySel.naira)+'</b>, then upload your payment receipt below. Coins drop in your wallet after approval.</p></div>'
+const acct=a?'<div class="card" style="background:var(--surface2,#f3f7f4)"><h3>🏦 Pay to this account</h3><p>Bank: <b>'+esc(a.bank||"OPay")+'</b><br>Account number: <b style="font-size:20px">'+esc(a.number)+'</b> <button class="btn ghost" onclick="copyAcct()">Copy</button><br>Account name: <b>'+esc(a.name)+'</b></p><p class="muted">Transfer exactly <b>₦'+fmtCoins(buySel.naira)+'</b>, then upload your payment receipt below. The receipt goes privately to the owner, who verifies the OPay alert before approving — screenshot alone is not approval. Coins drop after approval.</p></div>'
 :'<div class="card"><h3>🏦 Payment account coming soon</h3><p class="muted">The payment account is not set yet. Please check back shortly.</p></div>';
 return '<div class="card" id="buyBox"><h3>Buy 🪙 '+fmtCoins(buySel.coins)+' coins — ₦'+fmtCoins(buySel.naira)+'</h3>'+acct+
-'<label class="muted">Upload payment receipt</label><input type="file" accept="image/*" onchange="previewReceipt(event)" onkeydown="if(event.keyCode===13){event.preventDefault();submitPurchase()}">'+
-'<p class="muted" id="receiptName"></p><img id="receiptPreview" class="hidden" style="max-width:220px;border-radius:12px;display:block;margin:8px 0" alt="Payment receipt preview">'+
-'<button class="btn orange" '+(a?"":"disabled style=\"opacity:.5\"")+' onclick="submitPurchase()">Send receipt — Waiting approval</button> '+
-'<button class="btn ghost" onclick="buySel=null;renderWallet()">Cancel</button></div>';}
+'<label class="muted">Upload payment receipt (JPG/PNG/WebP/GIF/HEIC, max 8MB)</label><input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" onchange="previewReceipt(event)" onkeydown="if(event.keyCode===13){event.preventDefault();submitPurchase()}">'+
+'<p class="muted" id="receiptName">'+(receiptName?'Receipt: '+esc(receiptName):"")+'</p><img id="receiptPreview" class="'+(receiptPreviewUrl?"":"hidden")+'" '+(receiptPreviewUrl?'src="'+esc(receiptPreviewUrl)+'" ':"")+'style="max-width:220px;border-radius:12px;display:block;margin:8px 0" alt="Payment receipt preview">'+
+'<p class="muted" id="purchaseStatus" aria-live="polite">'+esc(purchaseStatusMsg||"")+'</p>'+
+'<button class="btn orange" id="submitPurchaseBtn" '+((a&&!purchaseBusy)?"":"disabled style=\"opacity:.5\"")+' onclick="submitPurchase()">'+(purchaseBusy?"Sending receipt…":"Send receipt — Waiting approval")+'</button> '+
+'<button class="btn ghost" onclick="buySel=null;receiptFile=null;receiptName=\'\';purchaseStatusMsg=\'\';renderWallet()">Cancel</button></div>';}
+/* ---- Owner side: pending purchases, signed receipt URLs, count badge ---- */
+function fyAdminPurchaseRowHtml(c,buyer,url,busy){
+const name=buyer?fyDisplayName(buyer):"Student";
+const sub=[buyer&&buyer.email?buyer.email:"",buyer&&buyer.department?buyer.department+(buyer.level?" · "+buyer.level+"L":""):""].filter(Boolean).join(" · ");
+let receipt="";
+if(c.receipt_path){
+ receipt=url
+  ?'<a href="'+esc(url)+'" target="_blank" rel="noopener" title="Tap to view full receipt"><img src="'+esc(url)+'" style="width:110px;max-height:150px;object-fit:cover;border-radius:10px;display:block" alt="Payment receipt — tap to view full"></a><span class="muted">Tap receipt to view full</span>'
+  :'<span class="badge orange">🧾 Receipt uploaded — loading preview…</span>';
+}else{
+ receipt='<span class="badge orange">⚠️ Receipt image was not stored (old version) — verify OPay alert before approving</span>';
+}
+return '<div class="row" style="align-items:flex-start;gap:12px;margin:12px 0"><div>'+receipt+'</div><div class="grow"><b>'+esc(name)+'</b> · 🪙 '+fmtCoins(c.coins)+' coins · ₦'+fmtCoins(c.amount_naira)+'<br><span class="muted">'+(sub?esc(sub)+'<br>':"")+esc(fyPurchaseWhen(c))+' · status: '+esc(c.status||"pending")+(c.receipt_name?' · '+esc(c.receipt_name):"")+'</span><br><span class="muted">Verify the ₦'+fmtCoins(c.amount_naira)+' OPay alert first — screenshot alone is not approval.</span><br><button class="btn orange" '+(busy?"disabled":"")+' onclick="fyReviewDbPurchase(\''+c.id+'\','+Number(c.coins)+',true)">'+(busy?"Working…":"Approve — credit tradable coins")+'</button> <button class="btn ghost" '+(busy?"disabled":"")+' onclick="fyReviewDbPurchase(\''+c.id+'\','+Number(c.coins)+',false)">Reject</button></div></div>';}
+let fyAdminPaintSig="";
+function fyPaintAdminPurchases(){
+const countEl=$("fyPurchaseCount");if(countEl)countEl.textContent=fyAdminPurchaseCountKnown?(" ("+fyAdminPurchaseCount+")"):"";
+const el=$("fyDbPurchases");if(!el)return;
+const sig=fyAdminPurchasesErr+"|"+(fyAdminPurchasesLoading&&!fyAdminPurchases.length)+"|"+fyAdminPurchases.map(c=>[c.id,c.status,c.receipt_path||"",c._receiptUrl||"",fyReviewingPurchases.has(String(c.id))].join(":")).join(",");
+if(sig===fyAdminPaintSig&&el.innerHTML)return;fyAdminPaintSig=sig;
+if(fyAdminPurchasesErr){el.innerHTML='<p style="color:#c2410c">⚠️ Could not load pending coin purchases: '+esc(fyAdminPurchasesErr)+'</p><p class="muted">This does not mean there are none — check connection / database setup, then retry.</p><button class="btn ghost" onclick="fyLoadAdminPurchases(true)">Retry loading purchases</button>';return;}
+if(fyAdminPurchasesLoading&&!fyAdminPurchases.length){el.innerHTML='<p class="muted">Loading pending coin purchases…</p>';return;}
+if(!fyAdminPurchases.length){el.innerHTML='<p class="muted">No pending coin purchases waiting approval.</p>';return;}
+el.innerHTML=fyAdminPurchases.map(c=>fyAdminPurchaseRowHtml(c,c._buyer,c._receiptUrl,fyReviewingPurchases.has(String(c.id)))).join("");}
+async function fySignReceiptUrls(rows){
+await Promise.all((rows||[]).map(async c=>{
+ if(!c.receipt_path)return;
+ const cached=fyReceiptUrlCache[c.receipt_path];
+ if(cached&&cached.exp>Date.now()+60000){c._receiptUrl=cached.url;return;}
+ try{const{data,error}=await sb.storage.from("coin-receipts").createSignedUrl(c.receipt_path,3600);
+  if(!error&&data&&data.signedUrl){c._receiptUrl=data.signedUrl;fyReceiptUrlCache[c.receipt_path]={url:data.signedUrl,exp:Date.now()+3600000};}
+  else c._receiptUrl="";
+ }catch(e){c._receiptUrl="";}
+}));}
+async function fyLoadAdminPurchases(force){
+if(!sb||!fyIsAdminUser())return fyAdminPurchases;
+if(fyAdminPurchasesLoading)return fyAdminPurchases;
+fyAdminPurchasesLoading=true;fyPaintAdminPurchases();
+try{
+let r=await sb.from("coin_purchases").select("id,user_id,coins,amount_naira,receipt_name,receipt_path,status,created_at,reviewed_at").eq("status","pending").order("created_at",{ascending:true}).limit(100);
+if(r.error&&/receipt_path|column/i.test(r.error.message||""))r=await sb.from("coin_purchases").select("id,user_id,coins,amount_naira,receipt_name,status,created_at,reviewed_at").eq("status","pending").order("created_at",{ascending:true}).limit(100);
+if(r.error)throw r.error;
+const rows=Array.isArray(r.data)?r.data:[];
+const ids=[...new Set(rows.map(c=>c.user_id).filter(Boolean))];
+if(ids.length){try{const pr=await sb.from("profiles").select("id,display_name,id_card_name,email,department,level").in("id",ids);
+ if(!pr.error&&Array.isArray(pr.data)){const byId={};pr.data.forEach(p=>byId[String(p.id)]=p);rows.forEach(c=>c._buyer=byId[String(c.user_id)]||null);}}catch(e){}}
+fyAdminPurchases=rows;fyAdminPurchasesErr="";
+fyAdminPurchaseCount=rows.length;fyAdminPurchaseCountKnown=true;fyAdminPurchaseLastPoll=Date.now();
+fyPaintAdminPurchases();
+await fySignReceiptUrls(rows);
+}catch(e){
+fyAdminPurchasesErr=(e&&e.message)||String(e||"load failed");
+}finally{fyAdminPurchasesLoading=false;fyPaintAdminPurchases();try{renderNav(curView);}catch(e){}}
+return fyAdminPurchases;}
+
+async function fyAdminPurchasePoll(force){
+if(!sb||typeof fyIsAdminUser!=="function"||!fyIsAdminUser())return;
+const now=Date.now();if(!force&&now-fyAdminPurchaseLastPoll<30000)return;
+fyAdminPurchaseLastPoll=now;
+try{const{count,error}=await sb.from("coin_purchases").select("id",{count:"exact",head:true}).eq("status","pending");
+if(error)throw error;
+const n=Number(count)||0;const changed=!fyAdminPurchaseCountKnown||n!==fyAdminPurchaseCount;
+fyAdminPurchaseCount=n;fyAdminPurchaseCountKnown=true;
+if(changed){try{renderNav(curView);}catch(e){}
+ if(curView==="home"){try{renderHome();}catch(e){}}
+ if(curView==="admin")fyLoadAdminPurchases(true);}
+}catch(e){/* count stays last-known; admin panel load surfaces the error */}}
+function fyOnPurchaseRealtime(p){
+try{if(me&&p&&p.new&&String(p.new.user_id||"")===String(me.id)){loadMyPurchases(true);if(curView==="wallet")loadWalletBackend(true);}}catch(e){}
+if(typeof fyIsAdminUser==="function"&&fyIsAdminUser()){
+ if(p&&p.eventType==="INSERT"&&p.new&&p.new.status==="pending")toast("🧾 New coin purchase receipt waiting your approval — open Admin");
+ fyAdminPurchasePoll(true);
+ if(curView==="admin")fyLoadAdminPurchases(true);}}
 let _walletBusy=false;
 function fyGiftSplit(amt,source,tradable,bonus){amt=Math.max(0,Math.floor(Number(amt)||0));
  tradable=Math.max(0,Math.floor(Number(tradable)||0));bonus=Math.max(0,Math.floor(Number(bonus)||0));
@@ -2212,14 +2369,14 @@ try{
   await loadWalletBackend(true);renderWallet();
 }catch(e){toast("⚠️ "+(e.message||"Cash-out failed — no coins moved"));await loadWalletBackend(true);}
 finally{_walletBusy=false;}}
-function renderWallet(){loadWalletBackend();const packs=[[1000,100],[10000,1000],[100000,10000]];
+function renderWallet(){loadWalletBackend();loadMyPurchases();fyAdminPurchasePoll();const packs=[[1000,100],[10000,1000],[100000,10000]];
 const fyNetTotal=(Number(wallet.balance)||0)+(Number(wallet.bonus)||0);
 $("view-wallet").innerHTML='<h2>🪙 Yard Coins wallet</h2><p class="muted">🪙 Tradable coins can be gifted and cashed out. 🎁 Bonus coins can be gifted to anybody and gifted onward, but can never be cashed out to real money.</p>'
 +'<div class="card fyCoinNetCard"><p style="margin:0;opacity:.92">✨ Your public net worth — this is the display students see beside your name</p><div class="fyCoinProfileLine">'+fyCoinBadgeHtml(me?me.id:"","big")+'<b style="font-size:22px">🪙 '+fmtCoins(fyNetTotal)+' coins</b></div><p class="muted" style="margin:6px 0 0">Tradable '+fmtCoins(wallet.balance)+' + bonus (giftable, never cashable) '+fmtCoins(wallet.bonus||0)+' = net worth '+fmtCoins(fyNetTotal)+'.</p>'+fyCoinLegendHtml(false)+'</div>'+
 '<div class="grid"><div class="card" style="background:linear-gradient(135deg,var(--green2),var(--green));color:#fff"><p style="margin:0;opacity:.9">🪙 Tradable coins</p><h2 style="margin:4px 0;font-size:30px">'+fmtCoins(wallet.balance)+' coins</h2><p style="margin:0;opacity:.9">Gift / cash-out allowed · Cash-out value: ₦'+fmtCoins(Math.floor(wallet.balance/1000*80))+' · 1,000 coins = ₦80</p></div>'+
 '<div class="card"><p style="margin:0" class="muted">🎁 Bonus coins</p><h2 style="margin:4px 0;font-size:30px">'+fmtCoins(wallet.bonus||0)+' coins</h2><p style="margin:0" class="muted">🎁 Giftable to anybody + giftable onward · 🚫 Never cashable to real money</p></div></div>'+
 '<h2>Buy coins</h2><p class="muted">Bought coins are tradable — gift them or cash them out.</p>'+'<div class="grid">'+packs.map(pk=>'<div class="card"><h3>🪙 '+fmtCoins(pk[0])+' coins</h3><p class="muted">₦'+fmtCoins(pk[1])+'</p><button class="btn orange" onclick="buyPack('+pk[0]+','+pk[1]+')">Buy coins</button></div>').join("")+'</div>'+buyBoxHtml()+
-'<div class="card"><h3>💸 Cash out</h3><p class="muted">Rate: <b>1,000 tradable coins = ₦80</b> on cash-out. Minimum 1,000, maximum your tradable balance (🪙 '+fmtCoins(wallet.balance)+'). 🎁 Bonus coins can never be cashed out — even bonus you received as a gift. Cash-out is tradable coins only. Requests are reviewed by admin before payment.</p>'+
+fyMyPurchasesHtml()+'<div class="card"><h3>💸 Cash out</h3><p class="muted">Rate: <b>1,000 tradable coins = ₦80</b> on cash-out. Minimum 1,000, maximum your tradable balance (🪙 '+fmtCoins(wallet.balance)+'). 🎁 Bonus coins can never be cashed out — even bonus you received as a gift. Cash-out is tradable coins only. Requests are reviewed by admin before payment.</p>'+
 '<input id="coCoins" type="number" min="1000" max="'+wallet.balance+'" step="1000" placeholder="Tradable coins to cash out (max '+fmtCoins(wallet.balance)+')" oninput="cashoutPreview()" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><p class="muted" id="coPayout"></p>'+
 '<input id="coBank" placeholder="Bank name" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><input id="coAcctNum" inputmode="numeric" placeholder="Account number" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><input id="coAcctName" placeholder="Account name" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}">'+
 '<button class="btn" onclick="requestCashout()">Request cash-out</button><p class="muted">Requests reviewed by admin. Coins are held while your request is reviewed.</p></div>'+
@@ -2284,7 +2441,9 @@ async function logout(){try{await fyPushDetachForLogout();}catch(e){}try{if(sb){
 function fyRenderLegacyAdmin(){if(!fyIsAdminUser()){$("view-admin").innerHTML='<div class="card">Admin only.</div>';return;}
 $("view-admin").innerHTML='<h2>🛡️ Admin</h2><div class="card"><h3>Private check-ins</h3><p class="muted">Loaded from backend; only this account can read them.</p><div id="adminCheckins">—</div></div>'+
 '<div class="card"><h3>Reports</h3><div id="adminReports">—</div></div>'+
+'<div class="card"><h3>🧾 Pending coin purchases<span id="fyPurchaseCount"></span></h3><p class="muted">Receipts students sent for coin buys. Verify the money entered your OPay account first — screenshot alone is not approval — then Approve to credit tradable coins, or Reject.</p><div id="fyPurchases">'+fyPurchasesHtml()+'</div></div>'+
 '<div class="card"><h3>Verify badges</h3><p class="muted">Set course rep / SUG badges on student profiles from the backend.</p></div>';
+fyLoadAdminPurchases(true);
 if(sb){sb.from("checkins").select("*").gt("expires_at",new Date().toISOString()).then(({data})=>{if(data)$("adminCheckins").innerHTML=data.map(c=>'<p>'+esc(c.status)+' · expires '+esc(c.expires_at)+'</p>').join("")||"None";});
 sb.from("reports").select("*").then(({data})=>{if(data)$("adminReports").innerHTML=data.map(r=>'<p>'+esc(r.target)+': '+esc(r.reason)+'</p>').join("")||"None";});}}
 function renderAll(){if(pendingApproval()){try{renderWaiting();}catch(e){}try{renderAuth();}catch(e){}try{renderNav("waiting");}catch(e){}return;}[renderHome,renderFaculties,renderPositions,renderChats,renderStatus,renderGroups,renderAnon,renderArena,renderCheckin,renderWallet,renderAuth,renderAdmin].forEach(fn=>{try{fn();}catch(e){try{console.error(fn.name,e);}catch(_){}}});if(curView==="announcements"){try{renderAnnouncements();}catch(e){}}try{renderNav(curView||"home");}catch(e){}}
@@ -2431,7 +2590,7 @@ window.addEventListener("hashchange",fyHandlePushHash);
 if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
 $("view-home").innerHTML='<div class="card"><p class="muted">Loading FUTES Yard…</p></div>';
 setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();let _rv=null;try{_rv=JSON.parse(sessionStorage.getItem("fy_restore")||"null");sessionStorage.removeItem("fy_restore");}catch(e){}if(pendingApproval())show("waiting");else if(_rv&&Date.now()-_rv.at<120000&&_rv.view&&document.getElementById("view-"+_rv.view)){show(_rv.view);setTimeout(()=>window.scrollTo(0,_rv.y||0),80);}else show("home");if(me&&me.id){loadWalletBackend(true);refreshMyProfile(false);}else loadRealData();fyHandlePushHash();fyPushInit();},450);
-setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();fyRefreshAnonBadge({toast:true});fyRefreshArenaBadge({toast:true});if(curView==="arena"||curView==="home")loadArena();fyCoinPoll();}},15000);
+setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();fyRefreshAnonBadge({toast:true});fyRefreshArenaBadge({toast:true});if(curView==="arena"||curView==="home")loadArena();fyCoinPoll();fyAdminPurchasePoll();if(curView==="wallet")loadMyPurchases();if(curView==="admin")fyLoadAdminPurchases();}},15000);
 setInterval(()=>{heartbeat();},60000);
 loadPayAccount();
 if(sb){try{sb.auth.onAuthStateChange((event,session)=>{const uid=session&&session.user?String(session.user.id):null;
@@ -2445,7 +2604,7 @@ try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"announcements"},()=>loadAnnouncements(true))
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"announcement_comments"},()=>loadAnnouncements(true))
 .on("postgres_changes",{event:"*",schema:"public",table:"announcement_votes"},()=>loadAnnouncements(true))
-.on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>loadAnnouncements(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"debates"},()=>{loadArena(true);fyRefreshArenaBadge({toast:true});}).on("postgres_changes",{event:"*",schema:"public",table:"debate_votes"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comments"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comment_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"wallets"},p=>{const uid=p.new&&p.new.user_id?p.new.user_id:(p.old&&p.old.user_id);if(uid&&me&&String(uid)===String(me.id))loadWalletBackend(true);else if(uid){if(fyCoinTotals[String(uid)])fyCoinTotals[String(uid)].at=0;fyCoinQueueIds([uid]);}}).subscribe();
+.on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>loadAnnouncements(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"debates"},()=>{loadArena(true);fyRefreshArenaBadge({toast:true});}).on("postgres_changes",{event:"*",schema:"public",table:"debate_votes"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comments"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comment_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"coin_purchases"},p=>fyOnPurchaseRealtime(p)).on("postgres_changes",{event:"*",schema:"public",table:"wallets"},p=>{const uid=p.new&&p.new.user_id?p.new.user_id:(p.old&&p.old.user_id);if(uid&&me&&String(uid)===String(me.id))loadWalletBackend(true);else if(uid){if(fyCoinTotals[String(uid)])fyCoinTotals[String(uid)].at=0;fyCoinQueueIds([uid]);}}).subscribe();
 window._fyTypingCh=sb.channel("fy-typing",{config:{broadcast:{self:false}}});
 window._fyTypingCh.on("broadcast",{event:"typing"},msg=>{const ctx=ctxForTyping(msg.payload);if(!ctx)return;typingUsers[ctx]={name:msg.payload.name||"Student",until:Date.now()+3500};refreshTypingUi();}).subscribe();}catch(e){}}
 
@@ -2491,10 +2650,7 @@ else{el.innerHTML=data.map(x=>'<div class="row" style="align-items:flex-start;ga
 try{const{count}=await sb.from("profiles").select("*",{count:"exact",head:true}).eq("approved",true);if(count!=null&&$("fyApprovedCount"))$("fyApprovedCount").textContent=count;if(count!=null&&$("fyStatStudents"))$("fyStatStudents").textContent=count;}catch(e){}
 try{const{data}=await sb.from("checkins").select("*").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(50);
 fyList("fyCheckins",(data||[]).length?data.map(c=>'<p>📍 '+esc(c.status)+' <span class="muted">expires '+esc(String(c.expires_at).slice(0,16).replace("T"," "))+'</span></p>'):[]);}catch(e){}
-try{const{data}=await sb.from("coin_purchases").select("*").eq("status","pending").order("created_at",{ascending:false}).limit(50);
-const localDb=coinPurchases().map(x=>x.dbId).filter(Boolean);
-const rows=(data||[]).filter(c=>!localDb.includes(c.id));
-if(rows.length)fyList("fyDbPurchases",rows.map(c=>'<p>🧾 🪙 '+esc(fmtCoins(c.coins))+' coins · ₦'+esc(fmtCoins(c.amount_naira))+'<br><span class="muted">'+esc(c.receipt_name||"receipt")+' · backend</span><br><button class="btn orange" onclick="fyReviewDbPurchase(\''+c.id+'\','+c.coins+',true)">Approve</button> <button class="btn ghost" onclick="fyReviewDbPurchase(\''+c.id+'\','+c.coins+',false)">Reject</button></p>'));}catch(e){}
+await fyLoadAdminPurchases(true);
 try{const{data}=await sb.from("cashout_requests").select("*").eq("status","pending").order("created_at",{ascending:false}).limit(50);
 const localDb2=cashoutReqs().map(x=>x.dbId).filter(Boolean);
 const rows2=(data||[]).filter(c=>!localDb2.includes(c.id));
@@ -2525,17 +2681,28 @@ async function fyRejectPurchase(id){const all=coinPurchases();const pur=all.find
 if(!pur.dbId){pur.status="rejected";savePurchases(all);toast("Purchase rejected (local-only record)");renderAdmin();return;}
 await fyReviewDbPurchase(pur.dbId,pur.coins,false);}
 async function fyReviewDbPurchase(id,coins,ok){if(!sb)return;
+const key=String(id);if(fyReviewingPurchases.has(key))return;
+const row=fyAdminPurchases.find(c=>String(c.id)===key);
+const buyerName=row&&row._buyer?fyDisplayName(row._buyer):"this student";
+const amt=row?row.amount_naira:(Number(coins)/10);
+if(ok&&!confirm("Approve "+fmtCoins(coins)+" tradable coins for "+buyerName+"?\n\nOnly approve if ₦"+fmtCoins(amt)+" has actually entered your OPay account. Screenshot alone is not approval."))return;
+if(!ok&&!confirm("Reject this coin purchase from "+buyerName+"? No coins will be credited."))return;
+fyReviewingPurchases.add(key);fyPaintAdminPurchases();
 try{
   const{data,error}=await sb.rpc(ok?"approve_coin_purchase":"reject_coin_purchase",
     {p_purchase_id:id});
   if(error)throw error;
-  const all=coinPurchases();const pur=all.find(x=>x.dbId===id);
+  const all=coinPurchases();const pur=all.find(x=>String(x.dbId)===key);
   if(pur){pur.status=ok?"approved":"rejected";savePurchases(all);}
-  toast(ok?(data.already?"Already approved — coins were credited once, not twice"
-                        :"✅ Approved — "+fmtCoins(coins)+" tradable coins credited to the student")
-          :"Purchase rejected");
-}catch(e){toast("⚠️ "+(e.message||"Could not review purchase"));}
-renderAdmin();}
+  fyAdminPurchases=fyAdminPurchases.filter(c=>String(c.id)!==key);
+  fyAdminPurchaseCount=fyAdminPurchases.length;fyAdminPurchaseCountKnown=true;
+  toast(ok?(data&&data.already?"Already approved — coins were credited once, not twice"
+                        :"✅ Approved — "+fmtCoins(coins)+" tradable coins credited to "+buyerName)
+          :"Purchase rejected — no coins credited");
+}catch(e){toast("⚠️ "+((e&&e.message)||"Could not review purchase")+" — request is still pending, try again.");}
+finally{fyReviewingPurchases.delete(key);fyPaintAdminPurchases();fyAdminPurchasePoll(true);
+ if(curView==="admin"&&typeof fyOwner!=="undefined"&&fyOwner)renderAdmin();}
+}
 async function fyApproveCashout(id){const all=cashoutReqs();const c=all.find(x=>x.id===id);if(!c||c.status!=="pending")return;
 if(!c.dbId){toast("⚠️ Old local-only cash-out — no server record. Check manually before paying.");return;}
 await fyReviewDbCashout(c.dbId,true);}
@@ -2555,10 +2722,11 @@ try{
               :"Cash-out rejected (old request had no coins held, so no refund)"));
 }catch(e){toast("⚠️ "+(e.message||"Could not review cash-out"));}
 renderAdmin();renderWallet();}
-function fyPurchasesHtml(){const all=coinPurchases();const pend=all.filter(x=>x.status==="pending");
-const rows=pend.length?pend.map(x=>'<div class="row" style="align-items:flex-start;gap:12px;margin:10px 0">'+(x.receiptData?'<img src="'+x.receiptData+'" style="width:84px;border-radius:10px" alt="Receipt">':"")+'<div class="grow"><b>'+esc(x.who)+'</b> · 🪙 '+fmtCoins(x.coins)+' coins · ₦'+fmtCoins(x.naira)+'<br><span class="muted">'+esc(x.receiptName||"receipt")+' · '+esc(x.when||"")+'</span><br><button class="btn orange" onclick="fyApprovePurchase(\''+x.id+'\')">Approve — credit tradable coins</button> <button class="btn ghost" onclick="fyRejectPurchase(\''+x.id+'\')">Reject</button></div></div>').join(""):'<p class="muted">No pending coin purchases.</p>';
-const done=all.filter(x=>x.status!=="pending").slice(0,5).map(x=>'<p class="muted">'+esc(x.who)+' · 🪙 '+fmtCoins(x.coins)+' · <span class="badge">'+esc(x.status)+'</span></p>').join("");
-return rows+done+'<div id="fyDbPurchases"></div>';}
+function fyPurchasesHtml(){const dbIds=new Set(fyAdminPurchases.map(c=>String(c.id)));
+const all=coinPurchases();const pend=all.filter(x=>x.status==="pending"&&!(x.dbId&&dbIds.has(String(x.dbId))));
+const rows=pend.map(x=>'<div class="row" style="align-items:flex-start;gap:12px;margin:10px 0"><div class="grow"><b>'+esc(x.who||"Student")+'</b> · 🪙 '+fmtCoins(x.coins)+' coins · ₦'+fmtCoins(x.naira)+'<br><span class="muted">'+esc(x.receiptName||"receipt")+' · '+esc(x.when||"")+'</span><br><span class="badge orange">⚠️ Receipt image was not stored (old version) — verify OPay alert before approving</span><br><button class="btn orange" onclick="fyApprovePurchase(\''+x.id+'\')">Approve — credit tradable coins</button> <button class="btn ghost" onclick="fyRejectPurchase(\''+x.id+'\')">Reject</button></div></div>').join("");
+const done=all.filter(x=>x.status!=="pending").slice(0,5).map(x=>'<p class="muted">'+esc(x.who||"Student")+' · 🪙 '+fmtCoins(x.coins)+' · <span class="badge">'+esc(x.status)+'</span></p>').join("");
+return '<div id="fyDbPurchases"><p class="muted">Loading pending coin purchases…</p></div>'+rows+done;}
 function fyCashoutsHtml(){const all=cashoutReqs();const pend=all.filter(x=>x.status==="pending");
 const rows=pend.length?pend.map(c=>'<p><b>'+esc(c.who)+'</b> · '+fmtCoins(c.coins)+' coins → ₦'+fmtCoins(c.payout)+'<br><span class="muted">'+esc(c.bank||"")+(c.number?" · "+esc(c.number):"")+(c.acctName?" · "+esc(c.acctName):"")+'</span><br><button class="btn orange" onclick="fyApproveCashout(\''+c.id+'\')">Approve — mark paid</button> <button class="btn ghost" onclick="fyRejectCashout(\''+c.id+'\')">Reject</button></p>').join(""):'<p class="muted">No pending cash-out requests.</p>';
 const done=all.filter(x=>x.status!=="pending").slice(0,5).map(c=>'<p class="muted">'+esc(c.who)+' · '+fmtCoins(c.coins)+' coins · <span class="badge">'+esc(c.status)+'</span></p>').join("");
@@ -2572,7 +2740,7 @@ $("view-admin").innerHTML='<div class="ownerProof"><div class="crown">👑</div>
 (fyAdminVerified?'<div class="card"><h3>✅ Pending approvals — FUTES students only</h3><p class="muted">Most students are approved automatically by ID-card check. These are the ones it could not read — check the ID photo, name + matric, then approve manually. Approved students: <b id="fyApprovedCount">—</b></p><div id="fyPendingApprovals"><p class="muted">Loading…</p></div></div>'+
 '<div class="card"><h3>📍 Private check-ins</h3><p class="muted">Live from the backend. Only you can read these.</p><div id="fyCheckins"><p class="muted">None yet.</p></div></div>'+
 '<div class="card"><h3>🏦 Coin payment account</h3><p class="muted">Students see this account when buying coins, on every device. Set it here and it is saved to the backend for all students.</p>'+(function(){const a=payAccount()||{};return '<input id="fyPayBank" placeholder="Bank (e.g. OPay)" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.bank||"OPay")+'"><input id="fyPayNumber" inputmode="numeric" placeholder="Account number" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.number||"")+'"><input id="fyPayName" placeholder="Account name" onkeydown="if(event.keyCode===13){event.preventDefault();fySavePayAccount()}" value="'+esc(a.name||"")+'">';})()+'<button class="btn orange" onclick="fySavePayAccount()">Save payment account</button></div>'+
-'<div class="card"><h3>🧾 Pending coin purchases</h3><p class="muted">Check the receipt, then approve to credit <b>tradable</b> coins to the student wallet (bonus stays bonus — giftable, never cashable).</p><div id="fyPurchases">'+fyPurchasesHtml()+'</div></div>'+
+'<div class="card"><h3>🧾 Pending coin purchases<span id="fyPurchaseCount"></span></h3><p class="muted">Check the receipt <b>and verify the money entered your OPay account</b> — screenshot alone is not approval — then approve to credit <b>tradable</b> coins to the student wallet (bonus stays bonus — giftable, never cashable).</p><div id="fyPurchases">'+fyPurchasesHtml()+'</div></div>'+
 '<div class="card"><h3>🪙 Cash-out requests</h3><p class="muted">Send the money, then approve to mark paid.</p><div id="fyCashouts">'+fyCashoutsHtml()+'</div></div>'+
 '<div class="card"><h3>🚩 Reports</h3><div id="fyReports"><p class="muted">None yet.</p></div></div>'+
 '<div class="card"><h3>🎖️ Badge manager</h3><div class="sendrow"><select id="fyBadgeStudent" onkeydown="if(event.keyCode===13){event.preventDefault();fySetBadge()}">'+(students.length?students.map(x=>'<option value="'+x.id+'">'+esc(x.name)+' ('+esc(x.dept)+')</option>').join(""):'<option value="">No students yet</option>')+'</select><select id="fyBadgeKind" onkeydown="if(event.keyCode===13){event.preventDefault();fySetBadge()}"><option value="">No badge</option>'+POSITIONS.map(x=>'<option value="'+x[0]+'">'+esc(x[2])+'</option>').join("")+'</select><button class="btn orange" onclick="fySetBadge()">Set badge</button></div><p class="muted">Current: '+(students.filter(x=>x.badge).length?students.filter(x=>x.badge).map(x=>esc(x.name)+" = "+esc(badgeLabel(x.badge,x.badge_label))).join(", "):"None yet — no badges given.")+'</p></div>'+
