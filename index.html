@@ -230,6 +230,29 @@ body.dark .quoteBox{background:rgba(255,255,255,.08)}
 .fyCropBtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
 @media(max-width:640px){.fyCropBox{padding:13px}.fyCropStage{width:min(82vw,320px)}}
 
+#fyCallUi{z-index:260;background:rgba(0,0,0,.82)}
+.fyCallBox{background:#0b141a;color:#fff;border-radius:18px;padding:16px;width:min(96vw,880px);max-height:96dvh;overflow:auto;box-sizing:border-box}
+.fyCallHead{display:flex;align-items:center;gap:10px;margin-bottom:12px}.fyCallSub{color:#aebac1;font-size:13px;margin:4px 0}
+.fyCallGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.fyCallGrid.dmVideo{display:block;position:relative;height:min(68dvh,560px);background:#000;border-radius:14px;overflow:hidden}
+.fyCallGrid.dmVideo .fyCallTile.remote{position:absolute;inset:0;aspect-ratio:auto;border-radius:0}
+.fyCallGrid.dmVideo .fyCallTile.self{position:absolute;right:12px;bottom:12px;width:118px;aspect-ratio:3/4;z-index:2;border:2px solid rgba(255,255,255,.7)}
+.fyCallTile{position:relative;background:#1f2c34;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;min-height:130px}
+.fyCallTile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.fyCallTile video.fyCallSelfVid{transform:scaleX(-1)}
+.fyCallTileName{position:absolute;left:8px;bottom:8px;z-index:3;background:rgba(0,0,0,.55);color:#fff;padding:2px 8px;border-radius:999px;font-size:12px;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fyCallAvatar{border-radius:50%;background:#075e54;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;position:relative;overflow:hidden;flex:none}
+.fyCallAvatar.big{width:112px;height:112px;font-size:44px;margin:14px auto}
+.fyCallAvatar.tile{width:74px;height:74px;font-size:30px}
+.fyCallAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fyCallRing{text-align:center;padding:10px}.fyCallRingIcon{font-size:34px}
+.fyCallBtns{display:flex;gap:18px;justify-content:center;align-items:center;margin-top:16px}
+.fyCallBtn{width:58px;height:58px;border-radius:50%;border:0;font-size:24px;cursor:pointer;color:#fff;background:#2a3942;display:flex;align-items:center;justify-content:center}
+.fyCallBtn.accept{background:#25d366}.fyCallBtn.decline{background:#ea0038;transform:rotate(135deg)}
+.fyCallBtn:active{transform:scale(.96)}.fyCallBtn.decline:active{transform:rotate(135deg) scale(.96)}
+#fyGroupCallBanner{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:180;background:#075e54;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:94vw;font-size:14px}
+#fyGroupCallBanner.hidden{display:none}
+@media(max-width:640px){#fyCallUi{padding:0}.fyCallBox{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:14px}.fyCallGrid{grid-template-columns:repeat(auto-fit,minmax(42vw,1fr))}.fyCallGrid.dmVideo{height:66dvh}.fyCallAvatar.big{width:96px;height:96px}}
 /* Top-right three-dot menu (Wallet / Check-in / Edit profile / Log out) */
 .fyTopMenuWrap{position:relative;flex:none}
 .fyDotsBtn{width:44px;height:44px;min-height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
@@ -385,10 +408,10 @@ img{decoding:async}
 <section id="view-admin" class="hidden"></section>
 <section id="view-announcements" class="hidden"></section>
 <section id="view-waiting" class="hidden"></section>
-<div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div>
+<div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-unique-nickname-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-voice-video-group-calls-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -1050,8 +1073,8 @@ function fyGroupMenu(){fyModal('<h3>Groups</h3><div class="optList">'
  +'<button class="btn ghost" onclick="fyCloseWaModal();fyGroupArchivedOpen=true;renderGroups()">🗄 Archived groups</button>'
  +'<button class="btn ghost" onclick="fyShowStarred()">⭐ Starred messages</button></div>');}
 function fyGroupFocusSearch(){const el=$("fyGroupSearch");if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}
-function fyWaVideo(){toast("📹 Video calls coming soon — voice call works now 📞");}
-function fyWaCall(ctx){if(ctx.startsWith("dm:"))fyStartCall(ctx.slice(3));else toast("📞 Voice calls are for individual chats — tap a student to call them.");}
+function fyWaVideo(ctx){if(!ctx)return;if(ctx.startsWith("dm:"))fyStartCall(ctx.slice(3),"video");else fyStartGroupCall(ctx,"video");}
+function fyWaCall(ctx){if(!ctx)return;if(ctx.startsWith("dm:"))fyStartCall(ctx.slice(3),"voice");else fyStartGroupCall(ctx,"voice");}
 function fyWaProfile(id){fyWaProfileReturn=(curView==="groups"&&fyGroupRoomCtx)?fyGroupRoomCtx:(fyWaRoomCtx||("dm:"+id));openProfile(id);}
 function fyProfileBack(){const ctx=fyWaProfileReturn;fyWaProfileReturn="";if(ctx)fyWaOpenCtx(ctx,false);else show("home");}
 function fyWaInfo(ctx){
@@ -1094,7 +1117,7 @@ function fyWaRoomHtml(ctx,page){page=page||fyCtxPage(ctx);
  +'<span class="avatarWrap">'+fyWaAvatarInner(r)+(r.student&&isOnline(r.student)?'<span class="onlineDot"></span>':'')+'</span>'
  +'<span style="min-width:0"><span class="fyWaRoomName" style="display:block">'+esc(r.name)+'</span>'
  +'<span class="fyWaRoomSub" id="'+(page==="groups"?"fyGroupRoomSub":"fyWaRoomSub")+'" style="display:block">'+esc(r.sub||"")+'</span></span></button>'
- +'<button class="fyWaIconBtn" title="Video call" onclick="fyWaVideo()">📹</button>'
+ +'<button class="fyWaIconBtn" title="Video call" onclick="fyWaVideo(\''+ctx+'\')">📹</button>'
  +'<button class="fyWaIconBtn" title="Voice call" onclick="fyWaCall(\''+ctx+'\')">📞</button>'
  +'<button class="fyWaIconBtn" title="Chat options" onclick="fyChatOptions(\''+ctx+'\',\''+esc(r.name).replace(/'/g,"")+'\')">⋮</button></div>'
  +'<div class="chat wa fyWaMsgs" id="'+(page==="groups"?"fyGroupMsgs":"fyWaMsgs")+'">'+(r.list&&r.list.length?renderChatList(r.list,ctx,true):'<p class="muted" style="text-align:center;background:rgba(255,255,255,.75);border-radius:8px;padding:6px 10px;align-self:center">No messages yet — say hello 👋</p>')+'</div>'+foot;}
@@ -1389,7 +1412,7 @@ function sendDept(){sendChat(deptCtx());}
 let curDmId="";function openProfile(id){let s=fyIsOwn(id)?fyOwnStudent():students.find(x=>String(x.id)===String(id));if(!s){const last=[...(dmMsgs[id]||[])].reverse().find(m=>String(m.sender_id)===String(id));s={id:id,name:(last&&last.from&&last.from!=="Student")?last.from:"FUTES student",avatar_url:"",dept:"",fac:"",level:"",badge:"",posts:[]};students.push(s);fetchMissingStudents([id]).then(()=>{const real=students.find(x=>String(x.id)===String(id));if(real&&(real.dept||real.level||real.avatar_url)&&curDmId===id&&curView==="profile"&&!document.activeElement?.value)openProfile(id);});}curDmId=id;const own=fyIsOwn(s);show("profile");
 $("view-profile").innerHTML='<button class="btn ghost" onclick="fyProfileBack()">← Back</button><div class="card"><div class="row">'+(own?'<span onclick="fyPickAvatar()" title="Change profile picture" style="cursor:pointer;display:inline-flex">'+fyAvatarHtml(me,"width:64px;height:64px;font-size:26px","tap")+'</span>':fyAvatarHtml(s,"width:64px;height:64px;font-size:26px"))+'<div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+locBadge(s)+(locFresh(s)?' <span class="muted">updated '+esc(locAgo(s.location_updated_at))+'</span>':'')+(own?'<div class="filterBtns" style="margin-top:8px"><button class="btn orange" onclick="fyOpenEditProfile(\'name\')">✏️ Edit display name</button><button class="btn orange" onclick="fyPickAvatar()">📷 Change profile picture</button><button class="btn ghost" onclick="show(\'positions\')">🎖️ '+(s.badge?'My post':'Claim my post')+'</button></div>':'')+'</div></div>'
 +(own?('<div class="card" id="fyEditPictureCard"><h3 style="margin-top:0">📷 Profile picture</h3><p class="muted">Tap your picture above, or choose a photo and fix it — drag to move, zoom, rotate, then save.</p><input id="fyAvatarFile" type="file" accept="image/*" hidden onchange="fyAvatarChosen(this)" onkeydown="if(event.keyCode===13){event.preventDefault();fyPickAvatar()}"><div class="filterBtns"><button class="btn orange" onclick="fyPickAvatar()">'+(me.avatar_url?"Change profile picture":"Add profile picture")+'</button>'+(me.avatar_url?'<button class="btn ghost" onclick="fyRemoveAvatar()">Remove picture</button>':'')+'</div></div><div class="card" id="fyEditNameCard"><h3 style="margin-top:0">✏️ Edit display name</h3><p class="muted">This is the name students see everywhere. ID card name: <b>'+esc(me.id_card_name||s.id_card_name||s.name)+'</b> (only you and the admin see this; it cannot be changed).</p><div class="sendrow"><input id="displayNameInput" maxlength="60" placeholder="Nickname — unique, e.g. Biggie" value="'+esc(me.display_name||"")+'" oninput="fyNickCheckUI(\'displayNameInput\',\'fyNickMsg\')" onkeydown="if(event.keyCode===13){event.preventDefault();saveDisplayName()}"><button class="btn orange" onclick="saveDisplayName()">Save</button></div><div id="fyNickMsg" style="margin-top:6px"></div><p class="muted">Your nickname is unique — one Biggie only; the next student gets Biggie1. Leave empty and Save to go back to your ID-card name.</p></div>'+locPickerHtml("Profile")):"")+'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
-'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" max="'+wallet.balance+'" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Tradable coins to gift '+esc(s.name.split(" ")[0])+' (max '+fmtCoins(wallet.balance)+')"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Tradable: 🪙 '+fmtCoins(wallet.balance)+' coins · 🎁 Bonus: '+fmtCoins(wallet.bonus||0)+' (locked — bonus coins can\'t be gifted or cashed out)</p>'+(!own?'<div class="filterBtns"><button class="btn orange" onclick="openProfileMessage(\''+s.id+'\')">💬 Message</button><button class="btn orange" onclick="fyStartCall(\''+s.id+'\')">📞 Voice call</button><button class="btn ghost" onclick="fyChatOptions(\'dm:'+s.id+'\',\''+esc(s.name).replace(/'/g,"")+'\')">⋮ Chat options</button></div>':'')+'<h3>Message</h3><div class="chat wa" id="dmChat"></div>'+chatComposerHtml("dm:"+s.id,"Message "+s.name.split(" ")[0]+"…","")+'</div>';
+'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" max="'+wallet.balance+'" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Tradable coins to gift '+esc(s.name.split(" ")[0])+' (max '+fmtCoins(wallet.balance)+')"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Tradable: 🪙 '+fmtCoins(wallet.balance)+' coins · 🎁 Bonus: '+fmtCoins(wallet.bonus||0)+' (locked — bonus coins can\'t be gifted or cashed out)</p>'+(!own?'<div class="filterBtns"><button class="btn orange" onclick="openProfileMessage(\''+s.id+'\')">💬 Message</button><button class="btn orange" onclick="fyStartCall(\''+s.id+'\',\'voice\')">📞 Voice call</button><button class="btn orange" onclick="fyStartCall(\''+s.id+'\',\'video\')">📹 Video call</button><button class="btn ghost" onclick="fyChatOptions(\'dm:'+s.id+'\',\''+esc(s.name).replace(/'/g,"")+'\')">⋮ Chat options</button></div>':'')+'<h3>Message</h3><div class="chat wa" id="dmChat"></div>'+chatComposerHtml("dm:"+s.id,"Message "+s.name.split(" ")[0]+"…","")+'</div>';
 renderDM(id);loadDM(id);markDmRead(id);}
 
 /* ===== Unique nickname (display_name): one Biggie, next Biggie1, Biggie2... =====
@@ -2227,7 +2250,7 @@ if(sb&&/^[0-9a-f-]{36}$/i.test(String(id))){const{error}=await sb.from("messages
 function fyChatOptions(ctx,name){const p=fyPref(ctx);const isDm=ctx.startsWith("dm:");const other=isDm?ctx.slice(3):null;
 fyModal('<h3>'+esc(name||"Chat options")+'</h3><div class="optList">'
 +'<button class="btn ghost" onclick="fyCloseWaModal();fyWaInfo(\''+ctx+'\')">'+(isDm?'👤 View profile':'ℹ️ '+(ctx.startsWith('dept:')?'Class info':'Group info'))+'</button>'
-+(isDm?'<button class="btn orange" onclick="fyCloseWaModal();fyStartCall(\''+other+'\')">📞 Voice call</button><button class="btn ghost" onclick="fyWaVideo()">📹 Video call</button>':'')
++'<button class="btn orange" onclick="fyCloseWaModal();fyWaCall(\''+ctx+'\')">📞 '+(isDm?'Voice call':'Group voice call')+'</button><button class="btn ghost" onclick="fyCloseWaModal();fyWaVideo(\''+ctx+'\')">📹 '+(isDm?'Video call':'Group video call')+'</button>'
 +'<button class="btn ghost" onclick="fySetPref(\''+ctx+'\',\'favorite\','+(!p.favorite)+');fyCloseWaModal()">⭐ '+(p.favorite?'Remove from favorites':'Add to favorites')+'</button>'
 +'<button class="btn ghost" onclick="fySetPref(\''+ctx+'\',\'pin\','+(!p.pin)+');fyCloseWaModal()">📌 '+(p.pin?"Unpin chat":"Pin chat")+'</button>'
 +'<button class="btn ghost" onclick="fySetPref(\''+ctx+'\',\'archive\','+(!p.archive)+');fyCloseWaModal()">🗄 '+(p.archive?"Unarchive":"Archive chat")+'</button>'
@@ -2241,40 +2264,247 @@ async function fyToggleBlock(id){let all=fyBlocked().map(String);const blocked=a
 if(blocked){all=all.filter(x=>x!==String(id));toast("Unblocked");if(sb)sb.from("blocked_users").delete().eq("user_id",me.id).eq("blocked_id",id).then(r=>{if(r.error)toast("Unblock sync failed: "+r.error.message);});}
 else{if(!confirm("Block this student? Their DM hides from your inbox."))return;all.push(String(id));toast("🚫 Blocked");if(sb)sb.from("blocked_users").upsert({user_id:me.id,blocked_id:id},{onConflict:"user_id,blocked_id"}).then(r=>{if(r.error)toast("Block sync failed: "+r.error.message);});}
 localStorage.setItem(fyScopedKey("fy_blocked"),JSON.stringify(all));fyCloseWaModal();renderChats();renderNav(curView);}
-/* ---- Voice call (WebRTC + Supabase broadcast signaling, best effort) ---- */
-let fyCall=null;
+/* ---- Voice + video calls: DM and group/class mesh (WebRTC + Supabase broadcast signaling) ----
+   Signaling rides the shared "fy-calls" broadcast channel; every payload is addressed
+   (to: userId or "*") and receivers verify DM peer / group membership before acting.
+   STUN only (no TURN): calls can fail on strict NATs — that is a real limitation. */
+let fyCall=null;let fyIncoming=null;let fyGroupCalls={};let fyGroupCallDeclined={};let fyGroupCallSeen={};let fyCallRingTimer=null;let fyCallAudioCtx=null;let fyCallLastQueryCtx="";
+const FY_CALL_STUN=[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302","stun:stun2.l.google.com:19302"]}];
+function fyCallCap(media){return media==="video"?8:12;}
+function fyCallConstraints(media,group){const audio={echoCancellation:true,noiseSuppression:true};if(media!=="video")return{audio:audio};
+ return{audio:audio,video:{facingMode:"user",width:{ideal:group?320:640},height:{ideal:group?240:480},frameRate:{ideal:24}}};}
+function fyCallMediaErr(e,media){const n=e&&e.name||"";if(n==="NotAllowedError"||n==="SecurityError")return "🚫 Permission denied — allow "+(media==="video"?"camera + microphone":"microphone")+" in your browser, then try again.";
+ if(n==="NotFoundError"||n==="OverconstrainedError")return "🚫 No "+(media==="video"?"camera/microphone":"microphone")+" found on this device.";
+ if(n==="NotReadableError")return "🚫 Your "+(media==="video"?"camera/mic":"mic")+" is busy in another app — close it and retry.";
+ return "📞 Call failed: "+((e&&e.message)||e);}
 function fyCallChannel(){if(!window._fyCallCh&&sb){window._fyCallCh=sb.channel("fy-calls",{config:{broadcast:{self:false}}});
 window._fyCallCh.on("broadcast",{event:"call"},msg=>fyOnCallSignal(msg.payload)).subscribe();}return window._fyCallCh;}
-function fyCallSend(payload){const ch=fyCallChannel();if(ch)ch.send({type:"broadcast",event:"call",payload:payload});}
-function fyCallUi(html){const el=$("fyCallUi");el.innerHTML=html?'<div class="fyModalBox" style="text-align:center">'+html+'</div>':"";el.classList.toggle("hidden",!html);}
-async function fyStartCall(otherId){if(!me||pendingApproval()){toast("Log in first");return;}if(!navigator.mediaDevices||!window.RTCPeerConnection){toast("📞 Voice calls not supported on this browser");return;}
-const s=students.find(x=>String(x.id)===String(otherId));fyCallUi('<div style="font-size:44px">📞</div><h3>Calling '+esc(s?s.name:"student")+'…</h3><p class="muted">They must have FUTES Yard open to answer.</p><button class="btn orange" onclick="fyEndCall(true)">End call</button>');
-try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
-fyCall={pc:pc,stream:stream,other:String(otherId),id:Date.now()+""+Math.random().toString(36).slice(2,7),caller:true};
-stream.getTracks().forEach(t=>pc.addTrack(t,stream));pc.ontrack=e=>{let a=$("fyCallAudio");if(!a){a=document.createElement("audio");a.id="fyCallAudio";a.autoplay=true;document.body.appendChild(a);}a.srcObject=e.streams[0];};
-pc.onicecandidate=e=>{if(e.candidate)fyCallSend({type:"ice",to:fyCall.other,from:String(me.id),name:me.name,callId:fyCall.id,candidate:e.candidate});};
-pc.onconnectionstatechange=()=>{if(pc.connectionState==="connected")fyCallUi('<div style="font-size:44px">📞</div><h3>On call</h3><button class="btn orange" onclick="fyEndCall(true)">End call</button>');if(["failed","disconnected","closed"].includes(pc.connectionState)&&fyCall)fyEndCall(false,"Call ended / connection failed");};
-const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-fyCallSend({type:"offer",to:fyCall.other,from:String(me.id),name:me.name,callId:fyCall.id,sdp:offer});
-setTimeout(()=>{if(fyCall&&fyCall.caller&&pc.connectionState!=="connected")fyEndCall(true,"No answer — they may not have the site open");},45000);
-}catch(e){fyCallUi("");toast("📞 Call failed: mic permission or connection — "+(e.message||e));}}
-async function fyOnCallSignal(p){if(!p||!me||String(p.to)!==String(me.id))return;
-if(p.type==="offer"){if(fyCall)return;window._fyIncoming=p;fyCallUi('<div style="font-size:44px">📞</div><h3>'+esc(p.name||"Student")+' is calling…</h3><button class="btn orange" onclick="fyAcceptCall()">✅ Accept</button> <button class="btn ghost" onclick="fyDeclineCall()">❌ Decline</button>');}
-else if(p.type==="answer"&&fyCall&&p.callId===fyCall.id){try{await fyCall.pc.setRemoteDescription(p.sdp);}catch(e){}}
-else if(p.type==="ice"&&fyCall&&p.callId===fyCall.id){try{await fyCall.pc.addIceCandidate(p.candidate);}catch(e){}}
-else if(p.type==="end"&&fyCall&&p.callId===fyCall.id){fyEndCall(false,"Call ended");}
-else if(p.type==="decline"&&fyCall&&p.callId===fyCall.id){fyEndCall(false,"Call declined");}}
-async function fyAcceptCall(){const p=window._fyIncoming;if(!p)return;try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
-fyCall={pc:pc,stream:stream,other:String(p.from),id:p.callId,caller:false};
-stream.getTracks().forEach(t=>pc.addTrack(t,stream));pc.ontrack=e=>{let a=$("fyCallAudio");if(!a){a=document.createElement("audio");a.id="fyCallAudio";a.autoplay=true;document.body.appendChild(a);}a.srcObject=e.streams[0];};
-pc.onicecandidate=e=>{if(e.candidate)fyCallSend({type:"ice",to:fyCall.other,from:String(me.id),name:me.name,callId:fyCall.id,candidate:e.candidate});};
-pc.onconnectionstatechange=()=>{if(pc.connectionState==="connected")fyCallUi('<div style="font-size:44px">📞</div><h3>On call with '+esc(p.name||"student")+'</h3><button class="btn orange" onclick="fyEndCall(true)">End call</button>');};
-await pc.setRemoteDescription(p.sdp);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
-fyCallSend({type:"answer",to:fyCall.other,from:String(me.id),name:me.name,callId:fyCall.id,sdp:ans});
-fyCallUi('<div style="font-size:44px">📞</div><h3>Connecting…</h3><button class="btn orange" onclick="fyEndCall(true)">End call</button>');
-}catch(e){fyCallUi("");toast("📞 Could not answer: mic permission — "+(e.message||e));fyDeclineCall();}}
-function fyDeclineCall(){const p=window._fyIncoming;if(p)fyCallSend({type:"decline",to:String(p.from),from:String(me.id),callId:p.callId});window._fyIncoming=null;fyCallUi("");}
-function fyEndCall(notify,msg){if(fyCall){if(notify)fyCallSend({type:"end",to:fyCall.other,from:String(me.id),callId:fyCall.id});try{fyCall.stream.getTracks().forEach(t=>t.stop());fyCall.pc.close();}catch(e){}fyCall=null;}window._fyIncoming=null;fyCallUi("");if(msg)toast(msg);}
+function fyCallSend(payload){const ch=fyCallChannel();if(ch)try{ch.send({type:"broadcast",event:"call",payload:payload});}catch(e){}}
+function fyCallBase(extra){return Object.assign({from:String(me.id),name:me.name,avatar:me.avatar_url||""},extra||{});}
+function fyCallPerson(id,name,avatar){const s=students.find(x=>String(x.id)===String(id));return{id:String(id),name:name||(s?s.name:"FUTES student"),avatar:avatar||(s?s.avatar_url||"":"")};}
+function fyCallAvatarHtml(person,cls){const url=person&&/^https?:\/\//i.test(person.avatar||"")?person.avatar:"";const initial=esc((String(person&&person.name||"S").trim()[0]||"S").toUpperCase());
+ return '<div class="fyCallAvatar '+(cls||"")+'"><span>'+initial+'</span>'+(url?'<img src="'+esc(url)+'" alt="" onerror="this.remove()">':"")+'</div>';}
+function fyCallCtxMember(ctx){const r=fyWaResolve(ctx);return !!(r&&r.isMember);}
+function fyCallCtxName(ctx){const r=fyWaResolve(ctx);return r?r.name:"Group";}
+function fyRingStart(){fyRingStop();try{if(navigator.vibrate)navigator.vibrate([400,200,400,200,400]);}catch(e){}
+ const beep=()=>{try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!fyCallAudioCtx)fyCallAudioCtx=new AC();if(fyCallAudioCtx.state==="suspended")fyCallAudioCtx.resume();
+  const o=fyCallAudioCtx.createOscillator(),g=fyCallAudioCtx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.08,fyCallAudioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,fyCallAudioCtx.currentTime+.7);
+  o.connect(g);g.connect(fyCallAudioCtx.destination);o.start();o.stop(fyCallAudioCtx.currentTime+.75);}catch(e){}try{if(navigator.vibrate)navigator.vibrate([400,200,400]);}catch(e){}};
+ beep();fyCallRingTimer=setInterval(beep,2500);}
+function fyRingStop(){if(fyCallRingTimer){clearInterval(fyCallRingTimer);fyCallRingTimer=null;}try{if(navigator.vibrate)navigator.vibrate(0);}catch(e){}}
+function fyCallTimerText(){if(!fyCall||!fyCall.startedAt)return "00:00";let s=Math.max(0,Math.floor((Date.now()-fyCall.startedAt)/1000));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;
+ return (h?h+":":"")+String(m).padStart(2,"0")+":"+String(ss).padStart(2,"0");}
+function fyCallParticipantCount(){if(!fyCall)return 0;if(fyCall.kind==="dm")return fyCall.peers.size?2:1;return 1+fyCall.peers.size;}
+function fyCallTileHtml(id,person,isSelf){const vid=fyCall&&fyCall.media==="video";const label=isSelf?"You":person.name;
+ return '<div class="fyCallTile'+(isSelf?" self":" remote")+'" id="fyCallTile-'+esc(id)+'">'+fyCallAvatarHtml(person,"tile")
+ +(vid?'<video id="fyCallVid-'+esc(id)+'" autoplay playsinline'+(isSelf?' muted class="fyCallSelfVid"':"")+'></video>':"")
+ +(fyCall&&fyCall.media!=="video"&&!isSelf?'<audio id="fyCallAud-'+esc(id)+'" autoplay></audio>':"")
+ +'<span class="fyCallTileName">'+esc(label)+(isSelf&&fyCall&&fyCall.muted?" 🔇":"")+'</span></div>';}
+function fyAttachCallMedia(){if(!fyCall)return;const attach=(id,stream)=>{["fyCallVid-","fyCallAud-"].forEach(pre=>{const el=$(pre+id);if(el&&stream){if(el.srcObject!==stream)el.srcObject=stream;const p=el.play&&el.play();if(p&&p.catch)p.catch(()=>{});}});};
+ attach("self",fyCall.stream);fyCall.peers.forEach((peer,id)=>attach(id,peer.stream));}
+function fyRenderCall(){const el=$("fyCallUi");if(!el)return;
+ if(fyIncoming&&!fyCall){const p=fyIncoming;const person=fyCallPerson(p.from,p.name,p.avatar);const group=p.kind==="group";
+  el.innerHTML='<div class="fyCallBox fyCallRing"><div class="fyCallRingIcon">'+(p.media==="video"?"📹":"📞")+'</div>'+fyCallAvatarHtml(person,"big")
+  +'<h3>'+esc(group?(p.groupName||"Group call"):person.name)+'</h3><p class="fyCallSub">'+(group?esc(p.hostName||person.name)+" started a group "+p.media+" call · "+(p.participants?p.participants.length:1)+" in call":"Incoming "+p.media+" call")+'</p>'
+  +'<div class="fyCallBtns"><button class="fyCallBtn decline" title="Decline" onclick="fyDeclineCall()">📞</button><button class="fyCallBtn accept" title="'+(group?"Join":"Accept")+'" onclick="fyAcceptCall()">'+(p.media==="video"?"📹":"📞")+'</button></div>'
+  +'<p class="fyCallSub">'+(group?"Join":"Accept")+' / Decline</p></div>';
+  el.classList.remove("hidden");return;}
+ if(!fyCall){el.innerHTML="";el.classList.add("hidden");return;}
+ const c=fyCall;const person=c.kind==="dm"?fyCallPerson(c.other,c.otherName,c.otherAvatar):null;
+ const title=c.kind==="dm"?person.name:(c.groupName||"Group call");
+ let status=c.state==="outgoing"?"Calling… they must have FUTES Yard open":c.state==="connecting"?"Connecting…":c.kind==="group"&&c.peers.size===0?"Waiting for members to join…":"";
+ const tiles=[];if(c.kind==="dm")c.peers.forEach((peer,id)=>tiles.push(fyCallTileHtml(id,fyCallPerson(id,peer.name,peer.avatar),false)));
+ tiles.push(fyCallTileHtml("self",fyCallPerson(me.id,me.name,me.avatar_url),true));
+ if(c.kind==="group")c.peers.forEach((peer,id)=>tiles.push(fyCallTileHtml(id,fyCallPerson(id,peer.name,peer.avatar),false)));
+ el.innerHTML='<div class="fyCallBox"><div class="fyCallHead"><div class="grow" style="min-width:0"><b>'+(c.media==="video"?"📹 ":"📞 ")+esc(title)+'</b>'
+ +'<div class="fyCallSub">'+(c.kind==="group"?fyCallParticipantCount()+" in call · ":"")+'<span id="fyCallTimer">'+fyCallTimerText()+'</span>'+(status?' · '+esc(status):"")+'</div></div></div>'
+ +(c.kind==="dm"&&c.state==="outgoing"?'<div class="fyCallRing">'+fyCallAvatarHtml(person,"big")+'</div>':"")
+ +'<div class="fyCallGrid'+(c.kind==="dm"&&c.media==="video"&&c.peers.size?" dmVideo":"")+'">'+tiles.join("")+'</div>'
+ +'<div class="fyCallBtns"><button class="fyCallBtn ctl" id="fyCallMuteBtn" title="Mute / unmute" onclick="fyToggleMute()">'+(c.muted?"🔇":"🎤")+'</button>'
+ +(c.media==="video"?'<button class="fyCallBtn ctl" id="fyCallCamBtn" title="Camera on / off" onclick="fyToggleCam()">'+(c.camOff?"🚫📹":"📹")+'</button>':"")
+ +'<button class="fyCallBtn decline" title="'+(c.kind==="group"?"Leave call":c.state==="outgoing"?"Cancel":"End call")+'" onclick="fyEndCall(true)">📞</button></div>'
+ +'<p class="fyCallSub" style="text-align:center">'+(c.kind==="group"?"Leave":c.state==="outgoing"?"Cancel":"End call")+'</p></div>';
+ el.classList.remove("hidden");fyAttachCallMedia();}
+function fyCallStartTimer(){if(!fyCall||fyCall.timerInt)return;if(!fyCall.startedAt)fyCall.startedAt=Date.now();
+ fyCall.timerInt=setInterval(()=>{const t=$("fyCallTimer");if(t)t.textContent=fyCallTimerText();},1000);}
+function fyNewPeer(peerId,name,avatar){peerId=String(peerId);let peer=fyCall.peers.get(peerId);if(peer)return peer;
+ const pc=new RTCPeerConnection({iceServers:FY_CALL_STUN});
+ peer={pc:pc,stream:null,name:name||"",avatar:avatar||"",iceQueue:[],remoteSet:false,discTimer:null};
+ fyCall.peers.set(peerId,peer);
+ if(fyCall.stream)fyCall.stream.getTracks().forEach(t=>pc.addTrack(t,fyCall.stream));
+ pc.ontrack=e=>{peer.stream=(e.streams&&e.streams[0])||peer.stream||new MediaStream([e.track]);if(e.streams&&e.streams[0])peer.stream=e.streams[0];
+  else if(peer.stream&&peer.stream.addTrack)try{peer.stream.addTrack(e.track);}catch(err){}
+  fyRenderCall();};
+ pc.onicecandidate=e=>{if(e.candidate&&fyCall)fyCallSend(fyCallBase({type:"ice",to:peerId,callId:fyCall.id,kind:fyCall.kind,ctx:fyCall.ctx||"",media:fyCall.media,
+  candidate:{candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex,usernameFragment:e.candidate.usernameFragment}}));};
+ pc.onconnectionstatechange=()=>{if(!fyCall||fyCall.peers.get(peerId)!==peer)return;const st=pc.connectionState;
+  if(st==="connected"){if(peer.discTimer){clearTimeout(peer.discTimer);peer.discTimer=null;}fyCall.state="connected";fyCallStartTimer();fyRenderCall();}
+  else if(st==="failed"){fyDropPeer(peerId);if(fyCall&&fyCall.kind==="dm")fyEndCall(false,"Call connection failed — network may block calls (no TURN relay).");else if(fyCall)fyRenderCall();}
+  else if(st==="disconnected"){if(peer.discTimer)clearTimeout(peer.discTimer);peer.discTimer=setTimeout(()=>{if(fyCall&&fyCall.peers.get(peerId)===peer&&pc.connectionState!=="connected"){
+   fyDropPeer(peerId);if(fyCall&&fyCall.kind==="dm")fyEndCall(false,"Call ended — connection lost");else if(fyCall)fyRenderCall();}},8000);}};
+ return peer;}
+function fyDropPeer(peerId){if(!fyCall)return;const peer=fyCall.peers.get(String(peerId));if(!peer)return;
+ if(peer.discTimer)clearTimeout(peer.discTimer);try{peer.pc.onconnectionstatechange=null;peer.pc.ontrack=null;peer.pc.onicecandidate=null;peer.pc.close();}catch(e){}
+ fyCall.peers.delete(String(peerId));}
+async function fyFlushIce(peer){const q=peer.iceQueue.splice(0);for(const cand of q){try{await peer.pc.addIceCandidate(cand);}catch(e){}}}
+async function fyMakeOffer(peerId){const peer=fyNewPeer(peerId);const offer=await peer.pc.createOffer();await peer.pc.setLocalDescription(offer);
+ fyCallSend(fyCallBase({type:"offer",to:String(peerId),callId:fyCall.id,kind:fyCall.kind,ctx:fyCall.ctx||"",groupName:fyCall.groupName||"",media:fyCall.media,
+  participants:fyCall.kind==="group"?[String(me.id)].concat(Array.from(fyCall.peers.keys())):undefined,sdp:{type:offer.type,sdp:offer.sdp}}));}
+function fyCallGuard(media){if(!me||pendingApproval()){toast("Log in first");return false;}
+ if(fyCall||fyIncoming){toast("📞 You are already on a call");return false;}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.RTCPeerConnection){toast("📞 Calls not supported on this browser");return false;}
+ return true;}
+async function fyGetCallMedia(media,group){return navigator.mediaDevices.getUserMedia(fyCallConstraints(media,group));}
+async function fyStartCall(otherId,media){media=media==="video"?"video":"voice";otherId=String(otherId);
+ if(otherId===String(me&&me.id)){toast("That is you 😄");return;}
+ if(typeof fyIsBlocked==="function"&&fyIsBlocked(otherId)){toast("🚫 You blocked this student — unblock to call.");return;}
+ if(!fyCallGuard(media))return;
+ const s=students.find(x=>String(x.id)===otherId);
+ fyCall={id:Date.now()+""+Math.random().toString(36).slice(2,8),kind:"dm",ctx:"dm:"+otherId,other:otherId,otherName:s?s.name:"FUTES student",otherAvatar:s?s.avatar_url||"":"",
+  media:media,caller:true,state:"outgoing",stream:null,peers:new Map(),muted:false,camOff:false,startedAt:0,timerInt:null,timeout:null,heartbeat:null,cancelled:false};
+ fyRenderCall();
+ try{const stream=await fyGetCallMedia(media,false);if(!fyCall||fyCall.cancelled){stream.getTracks().forEach(t=>t.stop());return;}
+  fyCall.stream=stream;fyNewPeer(otherId,fyCall.otherName,fyCall.otherAvatar);fyRenderCall();await fyMakeOffer(otherId);
+  fyCall.timeout=setTimeout(()=>{if(fyCall&&fyCall.kind==="dm"&&fyCall.state!=="connected")fyEndCall(true,"No answer — they may not have FUTES Yard open");},45000);
+ }catch(e){const wasCancelled=fyCall&&fyCall.cancelled;fyCleanupCall();if(!wasCancelled)toast(fyCallMediaErr(e,media));}}
+function fyGroupAnnounce(to){if(!fyCall||fyCall.kind!=="group")return;
+ fyCallSend(fyCallBase({type:"g-announce",to:to||"*",callId:fyCall.id,kind:"group",ctx:fyCall.ctx,groupName:fyCall.groupName,media:fyCall.media,
+  host:fyCall.host,hostName:fyCall.hostName,participants:[String(me.id)].concat(Array.from(fyCall.peers.keys()))}));}
+async function fyStartGroupCall(ctx,media){media=media==="video"?"video":"voice";
+ if(!fyCallCtxMember(ctx)){toast("👥 Group calls are for members only — join the group/class first.");return;}
+ const active=Object.values(fyGroupCalls).find(g=>g.ctx===ctx&&Date.now()-g.ts<30000);
+ if(active){fyJoinGroupCall(active);return;}
+ if(!fyCallGuard(media))return;
+ fyCall={id:Date.now()+""+Math.random().toString(36).slice(2,8),kind:"group",ctx:ctx,groupName:fyCallCtxName(ctx),media:media,caller:true,host:String(me.id),hostName:me.name,
+  state:"connecting",stream:null,peers:new Map(),muted:false,camOff:false,startedAt:0,joinedAt:Date.now(),timerInt:null,timeout:null,heartbeat:null,cancelled:false};
+ fyRenderCall();
+ try{const stream=await fyGetCallMedia(media,true);if(!fyCall||fyCall.cancelled){stream.getTracks().forEach(t=>t.stop());return;}
+  fyCall.stream=stream;fyCall.state="connected";fyCallStartTimer();fyRenderCall();fyGroupAnnounce();
+  fyCall.heartbeat=setInterval(()=>fyGroupAnnounce(),10000);toast((media==="video"?"📹":"📞")+" Group call started — members with FUTES Yard open can join.");
+ }catch(e){const wasCancelled=fyCall&&fyCall.cancelled;fyCleanupCall();if(!wasCancelled)toast(fyCallMediaErr(e,media));}}
+async function fyJoinGroupCall(entry){if(!entry)return;const media=entry.media==="video"?"video":"voice";
+ if(!fyCallCtxMember(entry.ctx)){toast("👥 Group calls are for members only.");return;}
+ if(entry.participants&&entry.participants.length>=fyCallCap(media)){toast("👥 This "+media+" call is full ("+fyCallCap(media)+" max) — try again when someone leaves.");return;}
+ fyIncoming=null;fyRingStop();
+ if(!fyCallGuard(media))return;
+ fyCall={id:entry.callId,kind:"group",ctx:entry.ctx,groupName:entry.groupName||fyCallCtxName(entry.ctx),media:media,caller:false,host:entry.host||"",hostName:entry.hostName||"",
+  state:"connecting",stream:null,peers:new Map(),muted:false,camOff:false,startedAt:0,joinedAt:Date.now(),timerInt:null,timeout:null,heartbeat:null,cancelled:false};
+ fyRenderCall();
+ try{const stream=await fyGetCallMedia(media,true);if(!fyCall||fyCall.cancelled){stream.getTracks().forEach(t=>t.stop());return;}
+  fyCall.stream=stream;fyRenderCall();
+  fyCallSend(fyCallBase({type:"g-join",to:"*",callId:fyCall.id,kind:"group",ctx:fyCall.ctx,groupName:fyCall.groupName,media:media,joinedAt:fyCall.joinedAt}));
+  fyCall.heartbeat=setInterval(()=>fyGroupAnnounce(),10000);
+  fyCall.timeout=setTimeout(()=>{if(fyCall&&fyCall.kind==="group"&&fyCall.peers.size===0)fyEndCall(true,"Could not connect — the group call may have ended.");},45000);
+ }catch(e){const wasCancelled=fyCall&&fyCall.cancelled;fyCleanupCall();if(!wasCancelled)toast(fyCallMediaErr(e,media));}}
+function fyJoinGroupCallById(callId){const entry=fyGroupCalls[callId];if(entry)fyJoinGroupCall(entry);else toast("That group call has ended.");}
+async function fyAcceptCall(){const p=fyIncoming;if(!p)return;
+ if(p.kind==="group"){const entry=fyGroupCalls[p.callId]||{callId:p.callId,ctx:p.ctx,groupName:p.groupName,media:p.media,host:p.host||p.from,hostName:p.hostName||p.name,participants:p.participants||[p.from]};
+  fyJoinGroupCall(entry);return;}
+ fyIncoming=null;fyRingStop();
+ if(typeof fyIsBlocked==="function"&&fyIsBlocked(p.from)){fyRenderCall();return;}
+ fyCall={id:p.callId,kind:"dm",ctx:"dm:"+p.from,other:String(p.from),otherName:p.name||"FUTES student",otherAvatar:p.avatar||"",media:p.media==="video"?"video":"voice",
+  caller:false,state:"connecting",stream:null,peers:new Map(),muted:false,camOff:false,startedAt:0,timerInt:null,timeout:null,heartbeat:null,cancelled:false};
+ fyRenderCall();
+ try{const stream=await fyGetCallMedia(fyCall.media,false);if(!fyCall||fyCall.cancelled){stream.getTracks().forEach(t=>t.stop());return;}
+  fyCall.stream=stream;const peer=fyNewPeer(p.from,p.name,p.avatar);
+  await peer.pc.setRemoteDescription(p.sdp);peer.remoteSet=true;await fyFlushIce(peer);
+  const ans=await peer.pc.createAnswer();await peer.pc.setLocalDescription(ans);
+  fyCallSend(fyCallBase({type:"answer",to:String(p.from),callId:fyCall.id,kind:"dm",ctx:fyCall.ctx,media:fyCall.media,sdp:{type:ans.type,sdp:ans.sdp}}));
+  fyRenderCall();
+ }catch(e){const wasCancelled=fyCall&&fyCall.cancelled;const media=fyCall?fyCall.media:p.media;
+  if(!wasCancelled)fyCallSend(fyCallBase({type:"decline",to:String(p.from),callId:p.callId,kind:"dm",media:media}));
+  fyCleanupCall();if(!wasCancelled)toast(fyCallMediaErr(e,media));}}
+function fyDeclineCall(){const p=fyIncoming;fyIncoming=null;fyRingStop();
+ if(p){if(p.kind==="group")fyGroupCallDeclined[p.callId]=Date.now();
+  else fyCallSend(fyCallBase({type:"decline",to:String(p.from),callId:p.callId,kind:"dm",media:p.media}));}
+ fyRenderCall();fyGroupCallBannerUpdate();}
+function fyCleanupCall(){fyRingStop();
+ if(fyCall){if(fyCall.timeout)clearTimeout(fyCall.timeout);if(fyCall.heartbeat)clearInterval(fyCall.heartbeat);if(fyCall.timerInt)clearInterval(fyCall.timerInt);
+  Array.from(fyCall.peers.keys()).forEach(id=>fyDropPeer(id));
+  if(fyCall.stream)try{fyCall.stream.getTracks().forEach(t=>t.stop());}catch(e){}
+  fyCall=null;}
+ fyIncoming=null;fyRenderCall();fyGroupCallBannerUpdate();}
+function fyEndCall(notify,msg){if(fyIncoming&&!fyCall){fyDeclineCall();if(msg)toast(msg);return;}
+ if(!fyCall){fyCleanupCall();if(msg)toast(msg);return;}
+ const c=fyCall;c.cancelled=true;
+ if(notify&&me){if(c.kind==="dm"){if(c.state!=="starting")fyCallSend(fyCallBase({type:"end",to:c.other,callId:c.id,kind:"dm",media:c.media}));}
+  else{fyCallSend(fyCallBase({type:"g-leave",to:"*",callId:c.id,kind:"group",ctx:c.ctx,media:c.media}));
+   if(c.peers.size===0)fyCallSend(fyCallBase({type:"g-ended",to:"*",callId:c.id,kind:"group",ctx:c.ctx,media:c.media}));}}
+ fyCleanupCall();if(msg)toast(msg);}
+function fyToggleMute(){if(!fyCall||!fyCall.stream)return;fyCall.muted=!fyCall.muted;
+ fyCall.stream.getAudioTracks().forEach(t=>t.enabled=!fyCall.muted);
+ const b=$("fyCallMuteBtn");if(b)b.textContent=fyCall.muted?"🔇":"🎤";toast(fyCall.muted?"🔇 Muted":"🎤 Unmuted");}
+function fyToggleCam(){if(!fyCall||!fyCall.stream)return;fyCall.camOff=!fyCall.camOff;
+ fyCall.stream.getVideoTracks().forEach(t=>t.enabled=!fyCall.camOff);
+ const b=$("fyCallCamBtn");if(b)b.textContent=fyCall.camOff?"🚫📹":"📹";toast(fyCall.camOff?"📹 Camera off":"📹 Camera on");}
+function fyGroupCallBannerUpdate(){const el=$("fyGroupCallBanner");if(!el)return;
+ const now=Date.now();Object.keys(fyGroupCalls).forEach(id=>{if(now-fyGroupCalls[id].ts>30000)delete fyGroupCalls[id];});
+ let entry=null;
+ if(!fyCall&&typeof curView!=="undefined"&&curView==="groups"&&typeof fyGroupRoomCtx!=="undefined"&&fyGroupRoomCtx)
+  entry=Object.values(fyGroupCalls).find(g=>g.ctx===fyGroupRoomCtx);
+ if(!entry){el.innerHTML="";el.classList.add("hidden");return;}
+ const n=entry.participants?entry.participants.length:1;const full=n>=fyCallCap(entry.media);
+ el.innerHTML='<span>'+(entry.media==="video"?"📹":"📞")+' <b>'+esc(entry.groupName||"Group")+'</b> '+entry.media+' call ongoing · '+n+' in call'+(full?" · full":"")+'</span>'
+ +'<button class="btn orange" '+(full?"disabled":"")+' onclick="fyJoinGroupCallById(\''+esc(entry.callId)+'\')">'+(full?"Full":"Join")+'</button>';
+ el.classList.remove("hidden");}
+async function fyOnCallSignal(p){if(!p||!me||!isApprovedMe())return;const from=String(p.from||"");if(!from||from===String(me.id))return;
+ const addressed=p.to==="*"||String(p.to)===String(me.id);if(!addressed)return;
+ const blocked=typeof fyIsBlocked==="function"&&fyIsBlocked(from);
+ if(p.type==="g-announce"){if(!p.ctx||!fyCallCtxMember(p.ctx))return;
+  const prev=fyGroupCalls[p.callId];
+  fyGroupCalls[p.callId]={callId:p.callId,ctx:p.ctx,groupName:p.groupName||fyCallCtxName(p.ctx),media:p.media==="video"?"video":"voice",
+   host:p.host||from,hostName:p.hostName||p.name||"",participants:Array.from(new Set((p.participants||[from]).map(String))),ts:Date.now()};
+  if(fyCall&&fyCall.kind==="group"&&fyCall.id===p.callId)return;
+  fyGroupCallBannerUpdate();
+  if(!prev&&!fyCall&&!fyIncoming&&!fyGroupCallDeclined[p.callId]&&!blocked){
+   fyIncoming={kind:"group",callId:p.callId,ctx:p.ctx,groupName:fyGroupCalls[p.callId].groupName,media:fyGroupCalls[p.callId].media,
+    from:from,name:p.name,avatar:p.avatar,host:fyGroupCalls[p.callId].host,hostName:fyGroupCalls[p.callId].hostName,participants:fyGroupCalls[p.callId].participants};
+   fyRingStart();fyRenderCall();
+   setTimeout(()=>{if(fyIncoming&&fyIncoming.callId===p.callId&&fyIncoming.kind==="group"){fyIncoming=null;fyRingStop();fyRenderCall();fyGroupCallBannerUpdate();}},45000);}
+  return;}
+ if(p.type==="g-query"){if(fyCall&&fyCall.kind==="group"&&fyCall.ctx===p.ctx&&fyCallCtxMember(p.ctx))fyGroupAnnounce(from);return;}
+ if(p.type==="g-ended"){delete fyGroupCalls[p.callId];if(fyIncoming&&fyIncoming.callId===p.callId){fyIncoming=null;fyRingStop();fyRenderCall();}fyGroupCallBannerUpdate();return;}
+ if(p.type==="g-leave"){const entry=fyGroupCalls[p.callId];if(entry)entry.participants=(entry.participants||[]).filter(x=>String(x)!==from);
+  if(fyCall&&fyCall.kind==="group"&&fyCall.id===p.callId){const peer=fyCall.peers.get(from);fyDropPeer(from);toast("👋 "+(peer&&peer.name?peer.name:p.name||"A member")+" left the call");fyRenderCall();fyGroupAnnounce();}
+  fyGroupCallBannerUpdate();return;}
+ if(p.type==="g-join"){if(!p.ctx||!fyCallCtxMember(p.ctx)||blocked)return;
+  const entry=fyGroupCalls[p.callId];if(entry&&entry.participants&&!entry.participants.map(String).includes(from))entry.participants.push(from);
+  if(fyCall&&fyCall.kind==="group"&&fyCall.id===p.callId){
+   if(fyCallParticipantCount()>=fyCallCap(fyCall.media)&&!fyCall.peers.has(from)){
+    fyCallSend(fyCallBase({type:"g-full",to:from,callId:p.callId,kind:"group",ctx:p.ctx,media:fyCall.media}));return;}
+   const iOffer=(fyCall.joinedAt||0)<(p.joinedAt||0)||((fyCall.joinedAt||0)===(p.joinedAt||0)&&String(me.id)<from);
+   if(iOffer&&!fyCall.peers.has(from)){fyNewPeer(from,p.name,p.avatar);try{await fyMakeOffer(from);}catch(e){}}
+   fyRenderCall();fyGroupAnnounce();}
+  fyGroupCallBannerUpdate();return;}
+ if(p.type==="g-full"){if(fyCall&&fyCall.kind==="group"&&fyCall.id===p.callId)
+   fyEndCall(false,"👥 This "+fyCall.media+" call is full ("+fyCallCap(fyCall.media)+" max) — try again when someone leaves.");return;}
+ if(p.type==="offer"){
+  if(p.kind==="group"){if(blocked||!p.ctx||!fyCallCtxMember(p.ctx))return;
+   if(!fyCall||fyCall.kind!=="group"||fyCall.id!==p.callId||fyCall.ctx!==p.ctx)return;
+   const peer=fyNewPeer(from,p.name,p.avatar);
+   try{await peer.pc.setRemoteDescription(p.sdp);peer.remoteSet=true;await fyFlushIce(peer);
+    const ans=await peer.pc.createAnswer();await peer.pc.setLocalDescription(ans);
+    fyCallSend(fyCallBase({type:"answer",to:from,callId:p.callId,kind:"group",ctx:p.ctx,media:fyCall.media,sdp:{type:ans.type,sdp:ans.sdp}}));
+    fyRenderCall();}catch(e){}
+   return;}
+  if(blocked)return;
+  if(fyCall||fyIncoming){fyCallSend(fyCallBase({type:"busy",to:from,callId:p.callId,kind:"dm",media:p.media}));return;}
+  fyIncoming=p;fyRingStart();fyRenderCall();
+  setTimeout(()=>{if(fyIncoming&&fyIncoming.callId===p.callId){fyIncoming=null;fyRingStop();fyRenderCall();toast("📞 Missed "+(p.media||"voice")+" call from "+(p.name||"a student"));}},45000);
+  return;}
+ if(p.type==="answer"&&!blocked&&fyCall&&p.callId===fyCall.id){const peer=fyCall.peers.get(from);if(peer&&!peer.remoteSet){
+  try{await peer.pc.setRemoteDescription(p.sdp);peer.remoteSet=true;await fyFlushIce(peer);}catch(e){}}return;}
+ if(p.type==="ice"&&!blocked&&fyCall&&p.callId===fyCall.id){const peer=fyCall.peers.get(from)||fyNewPeer(from,p.name,p.avatar);
+  if(peer.remoteSet){try{await peer.pc.addIceCandidate(p.candidate);}catch(e){}}else peer.iceQueue.push(p.candidate);return;}
+ if(p.type==="decline"&&fyCall&&fyCall.kind==="dm"&&p.callId===fyCall.id){fyEndCall(false,"Call declined");return;}
+ if(p.type==="busy"&&fyCall&&fyCall.kind==="dm"&&p.callId===fyCall.id){fyEndCall(false,"📞 Busy — they are on another call");return;}
+ if(p.type==="end"){if(fyIncoming&&fyIncoming.callId===p.callId){fyIncoming=null;fyRingStop();fyRenderCall();toast("📞 Call cancelled");return;}
+  if(fyCall&&fyCall.kind==="dm"&&p.callId===fyCall.id)fyEndCall(false,"Call ended");return;}}
+setInterval(()=>{const ctx=(typeof curView!=="undefined"&&curView==="groups"&&typeof fyGroupRoomCtx!=="undefined")?fyGroupRoomCtx:"";
+ if(ctx&&ctx!==fyCallLastQueryCtx&&fyCallCtxMember(ctx)){fyCallLastQueryCtx=ctx;fyCallChannel();
+  fyCallSend(fyCallBase({type:"g-query",to:"*",ctx:ctx}));}
+ if(!ctx)fyCallLastQueryCtx="";
+ fyGroupCallBannerUpdate();},3000);
 setInterval(()=>{if(me&&isApprovedMe()){loadStatuses();loadReactions();fyCallChannel();}},15000);
 setTimeout(()=>{if(me&&isApprovedMe()){loadStatuses();loadReactions();fyCallChannel();}},1500);
 
