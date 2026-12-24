@@ -403,6 +403,14 @@ img{decoding:async}
 .fyCoinLegendRow{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
 .fyCoinLegendRow .fyCoinPill{margin-left:0}
 .fyCoinNetCard{background:linear-gradient(135deg,#082f1d,#0b6b3a 58%,#b7791f);color:#fff;border:0}
+.fyBuyGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.fyBuyField label{display:block;font-weight:800;margin-bottom:2px}
+.fyBuyField input{text-align:center;font-weight:800;font-size:18px;margin:0}
+.fyBuyStepRow{display:flex;gap:6px;align-items:stretch}
+.fyBuyStepRow input{flex:1;min-width:0}
+.fyBuyStepBtn{flex:none;width:46px;padding:0;font-size:20px;line-height:1}
+.fyPackSel{border-color:var(--orange)!important;box-shadow:0 0 0 2px var(--orange) inset}
+@media(max-width:640px){.fyBuyGrid{grid-template-columns:1fr;gap:10px}}
 .fyCoinNetCard .muted{color:rgba(255,255,255,.86)}
 .fyCoinNetCard .fyCoinLegend summary{color:#ffe9a8}
 .fyWaRoomNameLine{display:flex;align-items:center;gap:2px;min-width:0}
@@ -475,7 +483,7 @@ body.fyChatsView #toast{bottom:calc(86px + env(safe-area-inset-bottom));z-index:
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-fullscreen-chats-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-custom-coin-amount-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -2144,7 +2152,7 @@ async function loadWalletBackend(force){
     /* If the account changed while loading, load the new account now. */
     if(me&&me.id&&String(me.id)!==uid&&isApprovedMe())loadWalletBackend(true);}
 }
-let buySel=null,receiptFile=null,receiptName="",receiptPreviewUrl="",purchaseBusy=false,purchaseStatusMsg="";
+let buySel=null,buyCoinsText="",buyNairaText="",buyCustomErr="",buyAttempt=null,fyBuyBoxSig="",receiptFile=null,receiptName="",receiptPreviewUrl="",purchaseBusy=false,purchaseStatusMsg="";
 let myPurchases=[],myPurchasesErr="",myPurchasesLoadedFor="",myPurchasesLoading=false,myPurchasesLastLoad=0;
 let remotePayAccount=null;
 function payAccount(){if(remotePayAccount)return remotePayAccount;try{return JSON.parse(localStorage.getItem("fy_pay_account")||"null");}catch(e){return null;}}
@@ -2159,7 +2167,86 @@ const clean=a.filter(x=>x&&!/^[a-z]{4}\d$/.test(String(x.id||""))&&!/^[A-Za-z]+ 
 if(clean.length!==a.length)localStorage.setItem("fy_cashouts",JSON.stringify(clean));
 return clean;}
 function saveCashouts(a){localStorage.setItem("fy_cashouts",JSON.stringify(a));}
-function buyPack(coins,naira){if(!me){show("auth");toast("Log in first to buy coins");return;}buySel={coins:coins,naira:naira};receiptFile=null;receiptName="";purchaseStatusMsg="";if(receiptPreviewUrl){try{URL.revokeObjectURL(receiptPreviewUrl);}catch(e){}receiptPreviewUrl="";}renderWallet();loadPayAccount();loadMyPurchases(true);const el=$("buyBox");if(el)el.scrollIntoView({behavior:"smooth"});}
+/* ===== Custom coin purchase amount: 1,000 coins = ₦100 exactly =====
+   Coins must be a multiple of 1,000 (live DB policy: coins % 1000 = 0
+   and amount_naira = coins / 10), so no SQL change is needed. Typing
+   either box syncs the other live; an invalid amount never silently
+   changes what the student typed — it shows a specific error and the
+   pay/receipt box stays hidden until the amount is buyable. */
+const FY_BUY_MIN_COINS=1000,FY_BUY_MAX_COINS=1000000,FY_BUY_STEP_COINS=1000;
+function fyBuyParse(text){const raw=String(text==null?"":text).trim();
+if(!raw)return{empty:true,ok:false,value:null};
+const cleaned=raw.replace(/[₦,\s]/g,"");
+if(!/^\d+$/.test(cleaned))return{empty:false,ok:false,value:null};
+return{empty:false,ok:true,value:parseInt(cleaned,10)};}
+function fyBuyValidateCoins(coins){const c=Number(coins);
+if(!isFinite(c)||c<FY_BUY_MIN_COINS)return{ok:false,error:"Minimum purchase is 1,000 coins (₦100) — enter 1,000 coins or more."};
+if(c>FY_BUY_MAX_COINS)return{ok:false,error:"Maximum purchase is 1,000,000 coins (₦100,000) at once — enter 1,000,000 coins or less."};
+if(c%FY_BUY_STEP_COINS!==0){const lo=Math.floor(c/FY_BUY_STEP_COINS)*FY_BUY_STEP_COINS,hi=lo+FY_BUY_STEP_COINS;
+return{ok:false,error:"Coins are sold in 1,000 steps — try "+fmtCoins(lo)+" coins (₦"+fmtCoins(lo/10)+") or "+fmtCoins(hi)+" coins (₦"+fmtCoins(hi/10)+"). Example: 5,000 coins = ₦500."};}
+return{ok:true,coins:c,naira:c/10};}
+function fyBuyValidateNaira(naira){const n=Number(naira);
+if(!isFinite(n)||n<100)return{ok:false,error:"Minimum purchase is ₦100 (1,000 coins) — enter ₦100 or more."};
+if(n>FY_BUY_MAX_COINS/10)return{ok:false,error:"Maximum purchase is ₦100,000 (1,000,000 coins) at once — enter ₦100,000 or less."};
+if(n%100!==0){const lo=Math.floor(n/100)*100,hi=lo+100;
+return{ok:false,error:"Price moves in ₦100 steps (1,000 coins = ₦100) — try ₦"+fmtCoins(lo)+" ("+fmtCoins(lo*10)+" coins) or ₦"+fmtCoins(hi)+" ("+fmtCoins(hi*10)+" coins). Example: ₦500 = 5,000 coins."};}
+return{ok:true,coins:n*10,naira:n};}
+function fyBuySummaryText(){
+if(buySel)return "You pay ₦"+fmtCoins(buySel.naira)+" → you receive "+fmtCoins(buySel.coins)+" tradable coins after owner approval.";
+if(buyAttempt)return "⚠️ ₦"+fmtCoins(buyAttempt.naira)+" → "+fmtCoins(buyAttempt.coins)+" coins can't be bought yet — adjust the amount using the note below.";
+return "Example: You pay ₦500 → you receive 5,000 tradable coins after owner approval.";}
+function fyBuyHelpText(){
+if(buyCustomErr)return buyCustomErr+(receiptFile?" Your uploaded receipt is kept — fix the amount to continue.":"");
+return "Rate: 1,000 coins = ₦100. Enter coins in 1,000 steps — 5,000 coins = ₦500. Minimum ₦100, maximum ₦100,000 (1,000,000 coins). Bought coins are tradable; bonus coins stay separate (giftable, never cashable).";}
+function fyBuyPaint(source){
+const ci=$("buyCoinsInput"),ni=$("buyNairaInput");
+if(ci&&source!=="coins"&&ci.value!==buyCoinsText)ci.value=buyCoinsText;
+if(ni&&source!=="naira"&&ni.value!==buyNairaText)ni.value=buyNairaText;
+const sum=$("fyBuySummary");if(sum)sum.textContent=fyBuySummaryText();
+const help=$("fyBuyHelp");if(help){help.textContent=fyBuyHelpText();help.style.color=buyCustomErr?"var(--orange)":"";help.style.fontWeight=buyCustomErr?"700":"";}
+document.querySelectorAll("[data-buy-pack]").forEach(card=>{const sel=!!buySel&&Number(card.getAttribute("data-buy-pack"))===buySel.coins;card.classList.toggle("fyPackSel",sel);const b=card.querySelector("button");if(b)b.textContent=sel?"Selected ✓":"Buy coins";});
+const wrap=$("buyBoxWrap");
+if(wrap){const sig=(buySel?buySel.coins+"/"+buySel.naira:"none")+"|"+receiptName+"|"+(receiptPreviewUrl?"p":"")+"|"+(purchaseBusy?"busy":"")+"|"+(payAccount()?"acct":"noacct")+"|"+(me?"in":"out");
+if(sig!==fyBuyBoxSig){fyBuyBoxSig=sig;wrap.innerHTML=buyBoxHtml();}}}
+function fyBuyApply(coins,naira,err){buyAttempt=(coins==null?null:{coins:coins,naira:naira});
+if(err){buySel=null;buyCustomErr=err;}
+else{buySel={coins:coins,naira:naira};buyCustomErr="";if(me&&!payAccount())loadPayAccount();}}
+function fyBuyInput(source,el){if(purchaseBusy)return;
+const text=el?el.value:"";
+if(source==="coins")buyCoinsText=text;else buyNairaText=text;
+const parsed=fyBuyParse(text);
+if(parsed.empty){if(source==="coins")buyNairaText="";else buyCoinsText="";buySel=null;buyCustomErr="";buyAttempt=null;fyBuyPaint(source);return;}
+if(!parsed.ok){buySel=null;buyAttempt=null;buyCustomErr="Whole numbers only — remove decimals or letters. Example: 5,000 coins = ₦500.";fyBuyPaint(source);return;}
+if(source==="coins"){const coins=parsed.value,naira=coins/10;
+buyNairaText=Number.isInteger(naira)?fmtCoins(naira):String(naira);
+const v=fyBuyValidateCoins(coins);fyBuyApply(coins,naira,v.ok?"":v.error);}
+else{const naira=parsed.value,coins=naira*10;
+buyCoinsText=fmtCoins(coins);
+const v=fyBuyValidateNaira(naira);fyBuyApply(coins,naira,v.ok?"":v.error);}
+fyBuyPaint(source);}
+function fyBuyStep(dir){if(purchaseBusy)return;
+const parsed=fyBuyParse(buyCoinsText);const cur=parsed.ok?parsed.value:0;
+let next=dir>0?(Math.floor(cur/FY_BUY_STEP_COINS)+1)*FY_BUY_STEP_COINS:(Math.ceil(cur/FY_BUY_STEP_COINS)-1)*FY_BUY_STEP_COINS;
+next=Math.max(FY_BUY_MIN_COINS,Math.min(FY_BUY_MAX_COINS,next));
+buyCoinsText=fmtCoins(next);buyNairaText=fmtCoins(next/10);fyBuyApply(next,next/10,"");fyBuyPaint("step");}
+function fyBuyEnter(ev,source){if(ev.key!=="Enter"&&ev.keyCode!==13)return;ev.preventDefault();
+if(source==="coins"){const n=$("buyNairaInput");if(n){n.focus();if(n.select)n.select();}}
+else if(ev.target&&ev.target.blur)ev.target.blur();}
+function fyBuyCustomHtml(){fyBuyBoxSig="";
+return '<div class="card" id="buyCustomCard"><h3>✏️ Choose your amount</h3><div class="fyBuyGrid">'
++'<div class="fyBuyField"><label for="buyCoinsInput">Coins to buy</label><div class="fyBuyStepRow">'
++'<button type="button" class="btn ghost fyBuyStepBtn" aria-label="Decrease by 1,000 coins" onclick="fyBuyStep(-1)">−</button>'
++'<input id="buyCoinsInput" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 5,000" value="'+esc(buyCoinsText)+'" aria-describedby="fyBuyHelp fyBuySummary" oninput="fyBuyInput(\'coins\',this)" onkeydown="fyBuyEnter(event,\'coins\')">'
++'<button type="button" class="btn ghost fyBuyStepBtn" aria-label="Increase by 1,000 coins" onclick="fyBuyStep(1)">+</button></div></div>'
++'<div class="fyBuyField"><label for="buyNairaInput">Price ₦</label>'
++'<input id="buyNairaInput" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 500" value="'+esc(buyNairaText)+'" aria-describedby="fyBuyHelp fyBuySummary" oninput="fyBuyInput(\'naira\',this)" onkeydown="fyBuyEnter(event,\'naira\')"></div></div>'
++'<p id="fyBuySummary" style="font-weight:800;margin:12px 0 4px" aria-live="polite">'+esc(fyBuySummaryText())+'</p>'
++'<p class="muted" id="fyBuyHelp" style="margin:4px 0 0'+(buyCustomErr?";color:var(--orange);font-weight:700":"")+'" aria-live="polite">'+esc(fyBuyHelpText())+'</p></div>';}
+function fyCancelBuy(){buySel=null;buyCoinsText="";buyNairaText="";buyCustomErr="";buyAttempt=null;receiptFile=null;receiptName="";purchaseStatusMsg="";
+if(receiptPreviewUrl){try{URL.revokeObjectURL(receiptPreviewUrl);}catch(e){}receiptPreviewUrl="";}renderWallet();}
+function buyPack(coins,naira){if(!me){show("auth");toast("Log in first to buy coins");return;}
+buyCoinsText=fmtCoins(coins);buyNairaText=fmtCoins(naira);fyBuyApply(coins,naira,"");purchaseStatusMsg="";
+renderWallet();loadPayAccount();loadMyPurchases(true);const el=$("buyBox");if(el)el.scrollIntoView({behavior:"smooth"});}
 function copyAcct(){const a=payAccount();if(a&&navigator.clipboard)navigator.clipboard.writeText(a.number).then(()=>toast("Account number copied"));}
 /* ===== Coin purchase receipts: private storage upload + owner approval =====
    The receipt IMAGE goes to the private `coin-receipts` bucket under
@@ -2204,7 +2291,7 @@ finally{myPurchasesLoading=false;if(curView==="wallet")renderWallet();}
 return myPurchases;}
 function fySetPurchaseStatus(msg,isErr){purchaseStatusMsg=msg||"";
 const el=$("purchaseStatus");if(el){el.textContent=purchaseStatusMsg;el.style.color=isErr?"#c2410c":"";}
-const b=$("submitPurchaseBtn");if(b){b.disabled=!!purchaseBusy||!payAccount();b.textContent=purchaseBusy?"Sending receipt…":"Send receipt — Waiting approval";}}
+const b=$("submitPurchaseBtn");if(b){b.disabled=!!purchaseBusy||!payAccount()||!buySel;b.textContent=purchaseBusy?"Sending receipt…":"Send receipt — Waiting approval";}}
 function previewReceipt(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;
 const v=fyReceiptValidate(f);
 if(!v.ok){receiptFile=null;receiptName="";fySetPurchaseStatus("⚠️ "+v.error,true);toast("⚠️ "+v.error);ev.target.value="";return;}
@@ -2219,16 +2306,24 @@ return /bucket not found|receipt_path|column .* does not exist|row-level securit
 async function submitPurchase(){if(purchaseBusy)return;
 if(!me){show("auth");return;}
 if(pendingApproval()){show("waiting");toast("Wait for student approval first, then buy coins");return;}
-if(!buySel){toast("Choose a coin pack first");return;}
+/* Re-sync from the visible inputs, then validate exactly like the DB
+   policy (multiple of 1,000, amount = coins/10) before any upload. */
+const _ci=$("buyCoinsInput"),_ni=$("buyNairaInput");
+if(_ci&&_ci.value!==buyCoinsText)fyBuyInput("coins",_ci);
+else if(_ni&&_ni.value!==buyNairaText)fyBuyInput("naira",_ni);
+if(!buySel){const msg=buyCustomErr||"Enter how many coins you want to buy first — e.g. 5,000 coins = ₦500.";fySetPurchaseStatus("⚠️ "+msg,true);toast("⚠️ "+msg);if(_ci)_ci.focus();return;}
+const _v=fyBuyValidateCoins(buySel.coins);
+if(!_v.ok||_v.naira!==Number(buySel.naira)){toast("⚠️ "+(_v.error||"That amount can't be bought — use 1,000-coin steps (5,000 coins = ₦500)."));return;}
+const sel={coins:_v.coins,naira:_v.naira};
 if(!payAccount()){toast("Payment account coming soon");return;}
 const v=fyReceiptValidate(receiptFile);
 if(!v.ok){fySetPurchaseStatus("⚠️ "+v.error,true);toast("⚠️ "+v.error);return;}
 if(!sb){fySetPurchaseStatus("⚠️ No connection — your receipt is still here. Check data and tap Send again.",true);return;}
 /* Duplicate guard: same pack already waiting. */
 await loadMyPurchases(true);
-const dup=myPurchases.find(c=>c.status==="pending"&&Number(c.coins)===Number(buySel.coins));
-if(dup&&!confirm("You already have a "+fmtCoins(buySel.coins)+" coins purchase waiting for owner approval ("+fyPurchaseWhen(dup)+").\n\nSend another receipt for the same pack anyway? Only do this if you paid again.")){
-fySetPurchaseStatus("⏳ Your earlier "+fmtCoins(buySel.coins)+" coins request is already waiting for owner approval — no need to send it twice.",false);return;}
+const dup=myPurchases.find(c=>c.status==="pending"&&Number(c.coins)===Number(sel.coins));
+if(dup&&!confirm("You already have a "+fmtCoins(sel.coins)+" coins (₦"+fmtCoins(sel.naira)+") purchase waiting for owner approval ("+fyPurchaseWhen(dup)+").\n\nSend another receipt for the same amount anyway? Only do this if you paid again.")){
+fySetPurchaseStatus("⏳ Your earlier "+fmtCoins(sel.coins)+" coins (₦"+fmtCoins(sel.naira)+") request is already waiting for owner approval — no need to send it twice.",false);return;}
 purchaseBusy=true;fySetPurchaseStatus("⬆️ Uploading your receipt securely…",false);
 const path=fyReceiptPath(me.id,receiptFile);
 let uploaded=false;
@@ -2237,14 +2332,14 @@ const up=await sb.storage.from("coin-receipts").upload(path,receiptFile,{content
 if(up.error)throw up.error;
 uploaded=true;
 fySetPurchaseStatus("🧾 Receipt uploaded — sending it to the owner for approval…",false);
-const ins=await sb.from("coin_purchases").insert({user_id:me.id,coins:buySel.coins,amount_naira:buySel.naira,receipt_name:receiptName,receipt_path:path,status:"pending"}).select("id,coins,amount_naira,receipt_name,receipt_path,status,created_at").single();
+const ins=await sb.from("coin_purchases").insert({user_id:me.id,coins:sel.coins,amount_naira:sel.naira,receipt_name:receiptName,receipt_path:path,status:"pending"}).select("id,coins,amount_naira,receipt_name,receipt_path,status,created_at").single();
 if(ins.error)throw ins.error;
 const row=ins.data;
 myPurchases=[row].concat(myPurchases.filter(c=>String(c.id)!==String(row.id)));
 myPurchasesErr="";myPurchasesLoadedFor=String(me.id);myPurchasesLastLoad=Date.now();
 try{const all=coinPurchases();all.unshift({id:"p"+Date.now(),dbId:row.id,who:me.name,coins:row.coins,naira:Number(row.amount_naira),receiptName:receiptName,receiptPath:path,status:"pending",when:new Date().toLocaleString()});savePurchases(all);}catch(e){}
 addTx("Buy "+fmtCoins(row.coins)+" coins (₦"+fmtCoins(row.amount_naira)+") — Waiting for owner approval",0);
-buySel=null;receiptFile=null;receiptName="";purchaseStatusMsg="";
+buySel=null;buyCoinsText="";buyNairaText="";buyCustomErr="";buyAttempt=null;receiptFile=null;receiptName="";purchaseStatusMsg="";
 if(receiptPreviewUrl){try{URL.revokeObjectURL(receiptPreviewUrl);}catch(e){}receiptPreviewUrl="";}
 toast("🧾 Receipt sent to owner — Waiting for owner approval. Coins drop after approval.");
 }catch(e){
@@ -2258,15 +2353,16 @@ const msg=setup
 fySetPurchaseStatus(msg,true);toast(msg);
 }finally{purchaseBusy=false;fySetPurchaseStatus(purchaseStatusMsg,!!purchaseStatusMsg&&purchaseStatusMsg.indexOf("⚠️")===0);renderWallet();}}
 function buyBoxHtml(){if(!buySel)return "";
+if(!me)return '<div class="card" id="buyBox"><h3>Buy 🪙 '+fmtCoins(buySel.coins)+' coins — ₦'+fmtCoins(buySel.naira)+'</h3><p class="muted">Log in first to see the payment account and send your receipt.</p><button class="btn orange" onclick="show(\'auth\')">Log in</button></div>';
 const a=payAccount();
 const acct=a?'<div class="card" style="background:var(--surface2,#f3f7f4)"><h3>🏦 Pay to this account</h3><p>Bank: <b>'+esc(a.bank||"OPay")+'</b><br>Account number: <b style="font-size:20px">'+esc(a.number)+'</b> <button class="btn ghost" onclick="copyAcct()">Copy</button><br>Account name: <b>'+esc(a.name)+'</b></p><p class="muted">Transfer exactly <b>₦'+fmtCoins(buySel.naira)+'</b>, then upload your payment receipt below. The receipt goes privately to the owner, who verifies the OPay alert before approving — screenshot alone is not approval. Coins drop after approval.</p></div>'
 :'<div class="card"><h3>🏦 Payment account coming soon</h3><p class="muted">The payment account is not set yet. Please check back shortly.</p></div>';
 return '<div class="card" id="buyBox"><h3>Buy 🪙 '+fmtCoins(buySel.coins)+' coins — ₦'+fmtCoins(buySel.naira)+'</h3>'+acct+
-'<label class="muted">Upload payment receipt (JPG/PNG/WebP/GIF/HEIC, max 8MB)</label><input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" onchange="previewReceipt(event)" onkeydown="if(event.keyCode===13){event.preventDefault();submitPurchase()}">'+
+'<label class="muted">Upload payment receipt (JPG/PNG/WebP/GIF/HEIC, max 8MB)</label><input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" onchange="previewReceipt(event)" onkeydown="if(event.keyCode===13){event.preventDefault()}">'+
 '<p class="muted" id="receiptName">'+(receiptName?'Receipt: '+esc(receiptName):"")+'</p><img id="receiptPreview" class="'+(receiptPreviewUrl?"":"hidden")+'" '+(receiptPreviewUrl?'src="'+esc(receiptPreviewUrl)+'" ':"")+'style="max-width:220px;border-radius:12px;display:block;margin:8px 0" alt="Payment receipt preview">'+
 '<p class="muted" id="purchaseStatus" aria-live="polite">'+esc(purchaseStatusMsg||"")+'</p>'+
-'<button class="btn orange" id="submitPurchaseBtn" '+((a&&!purchaseBusy)?"":"disabled style=\"opacity:.5\"")+' onclick="submitPurchase()">'+(purchaseBusy?"Sending receipt…":"Send receipt — Waiting approval")+'</button> '+
-'<button class="btn ghost" onclick="buySel=null;receiptFile=null;receiptName=\'\';purchaseStatusMsg=\'\';renderWallet()">Cancel</button></div>';}
+'<button class="btn orange" id="submitPurchaseBtn" '+((a&&buySel&&!purchaseBusy)?"":"disabled style=\"opacity:.5\"")+' onclick="submitPurchase()">'+(purchaseBusy?"Sending receipt…":"Send receipt — Waiting approval")+'</button> '+
+'<button class="btn ghost" onclick="fyCancelBuy()">Cancel</button></div>';}
 /* ---- Owner side: pending purchases, signed receipt URLs, count badge ---- */
 function fyAdminPurchaseRowHtml(c,buyer,url,busy){
 const name=buyer?fyDisplayName(buyer):"Student";
@@ -2413,7 +2509,7 @@ $("view-wallet").innerHTML='<h2>🪙 Yard Coins wallet</h2><p class="muted">🪙
 +'<div class="card fyCoinNetCard"><p style="margin:0;opacity:.92">✨ Your public net worth — this is the display students see beside your name</p><div class="fyCoinProfileLine">'+fyCoinBadgeHtml(me?me.id:"","big")+'<b style="font-size:22px">🪙 '+fmtCoins(fyNetTotal)+' coins</b></div><p class="muted" style="margin:6px 0 0">Tradable '+fmtCoins(wallet.balance)+' + bonus (giftable, never cashable) '+fmtCoins(wallet.bonus||0)+' = net worth '+fmtCoins(fyNetTotal)+'.</p>'+fyCoinLegendHtml(false)+'</div>'+
 '<div class="grid"><div class="card" style="background:linear-gradient(135deg,var(--green2),var(--green));color:#fff"><p style="margin:0;opacity:.9">🪙 Tradable coins</p><h2 style="margin:4px 0;font-size:30px">'+fmtCoins(wallet.balance)+' coins</h2><p style="margin:0;opacity:.9">Gift / cash-out allowed · Cash-out value: ₦'+fmtCoins(Math.floor(wallet.balance/1000*80))+' · 1,000 coins = ₦80</p></div>'+
 '<div class="card"><p style="margin:0" class="muted">🎁 Bonus coins</p><h2 style="margin:4px 0;font-size:30px">'+fmtCoins(wallet.bonus||0)+' coins</h2><p style="margin:0" class="muted">🎁 Giftable to anybody + giftable onward · 🚫 Never cashable to real money</p></div></div>'+
-'<h2>Buy coins</h2><p class="muted">Bought coins are tradable — gift them or cash them out.</p>'+'<div class="grid">'+packs.map(pk=>'<div class="card"><h3>🪙 '+fmtCoins(pk[0])+' coins</h3><p class="muted">₦'+fmtCoins(pk[1])+'</p><button class="btn orange" onclick="buyPack('+pk[0]+','+pk[1]+')">Buy coins</button></div>').join("")+'</div>'+buyBoxHtml()+
+'<h2>Buy coins</h2><p class="muted">Type your own amount, or tap a quick pack. Bought coins are tradable — gift them or cash them out.</p>'+fyBuyCustomHtml()+'<div class="grid">'+packs.map(pk=>{const sel=!!buySel&&buySel.coins===pk[0];return '<div class="card'+(sel?" fyPackSel":"")+'" data-buy-pack="'+pk[0]+'"><h3>🪙 '+fmtCoins(pk[0])+' coins</h3><p class="muted">₦'+fmtCoins(pk[1])+'</p><button class="btn orange" onclick="buyPack('+pk[0]+','+pk[1]+')">'+(sel?"Selected ✓":"Buy coins")+'</button></div>';}).join("")+'</div><div id="buyBoxWrap">'+buyBoxHtml()+'</div>'+
 fyMyPurchasesHtml()+'<div class="card"><h3>💸 Cash out</h3><p class="muted">Rate: <b>1,000 tradable coins = ₦80</b> on cash-out. Minimum 1,000, maximum your tradable balance (🪙 '+fmtCoins(wallet.balance)+'). 🎁 Bonus coins can never be cashed out — even bonus you received as a gift. Cash-out is tradable coins only. Requests are reviewed by admin before payment.</p>'+
 '<input id="coCoins" type="number" min="1000" max="'+wallet.balance+'" step="1000" placeholder="Tradable coins to cash out (max '+fmtCoins(wallet.balance)+')" oninput="cashoutPreview()" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><p class="muted" id="coPayout"></p>'+
 '<input id="coBank" placeholder="Bank name" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><input id="coAcctNum" inputmode="numeric" placeholder="Account number" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}"><input id="coAcctName" placeholder="Account name" onkeydown="if(event.keyCode===13){event.preventDefault();requestCashout()}">'+
