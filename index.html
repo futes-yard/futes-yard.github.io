@@ -388,7 +388,7 @@ img{decoding:async}
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-resend-admin-gate-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-unique-nickname-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -1388,17 +1388,94 @@ fyRenderRoomMessages(deptCtx());}
 function sendDept(){sendChat(deptCtx());}
 let curDmId="";function openProfile(id){let s=fyIsOwn(id)?fyOwnStudent():students.find(x=>String(x.id)===String(id));if(!s){const last=[...(dmMsgs[id]||[])].reverse().find(m=>String(m.sender_id)===String(id));s={id:id,name:(last&&last.from&&last.from!=="Student")?last.from:"FUTES student",avatar_url:"",dept:"",fac:"",level:"",badge:"",posts:[]};students.push(s);fetchMissingStudents([id]).then(()=>{const real=students.find(x=>String(x.id)===String(id));if(real&&(real.dept||real.level||real.avatar_url)&&curDmId===id&&curView==="profile"&&!document.activeElement?.value)openProfile(id);});}curDmId=id;const own=fyIsOwn(s);show("profile");
 $("view-profile").innerHTML='<button class="btn ghost" onclick="fyProfileBack()">← Back</button><div class="card"><div class="row">'+(own?'<span onclick="fyPickAvatar()" title="Change profile picture" style="cursor:pointer;display:inline-flex">'+fyAvatarHtml(me,"width:64px;height:64px;font-size:26px","tap")+'</span>':fyAvatarHtml(s,"width:64px;height:64px;font-size:26px"))+'<div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+locBadge(s)+(locFresh(s)?' <span class="muted">updated '+esc(locAgo(s.location_updated_at))+'</span>':'')+(own?'<div class="filterBtns" style="margin-top:8px"><button class="btn orange" onclick="fyOpenEditProfile(\'name\')">✏️ Edit display name</button><button class="btn orange" onclick="fyPickAvatar()">📷 Change profile picture</button><button class="btn ghost" onclick="show(\'positions\')">🎖️ '+(s.badge?'My post':'Claim my post')+'</button></div>':'')+'</div></div>'
-+(own?('<div class="card" id="fyEditPictureCard"><h3 style="margin-top:0">📷 Profile picture</h3><p class="muted">Tap your picture above, or choose a photo and fix it — drag to move, zoom, rotate, then save.</p><input id="fyAvatarFile" type="file" accept="image/*" hidden onchange="fyAvatarChosen(this)" onkeydown="if(event.keyCode===13){event.preventDefault();fyPickAvatar()}"><div class="filterBtns"><button class="btn orange" onclick="fyPickAvatar()">'+(me.avatar_url?"Change profile picture":"Add profile picture")+'</button>'+(me.avatar_url?'<button class="btn ghost" onclick="fyRemoveAvatar()">Remove picture</button>':'')+'</div></div><div class="card" id="fyEditNameCard"><h3 style="margin-top:0">✏️ Edit display name</h3><p class="muted">This is the name students see everywhere. ID card name: <b>'+esc(me.id_card_name||s.id_card_name||s.name)+'</b> (only you and the admin see this; it cannot be changed).</p><div class="sendrow"><input id="displayNameInput" maxlength="60" placeholder="Display name (2–60 characters)" value="'+esc(me.display_name||"")+'" onkeydown="if(event.keyCode===13){event.preventDefault();saveDisplayName()}"><button class="btn orange" onclick="saveDisplayName()">Save</button></div><p class="muted">Leave empty and Save to go back to your ID-card name.</p></div>'+locPickerHtml("Profile")):"")+'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
++(own?('<div class="card" id="fyEditPictureCard"><h3 style="margin-top:0">📷 Profile picture</h3><p class="muted">Tap your picture above, or choose a photo and fix it — drag to move, zoom, rotate, then save.</p><input id="fyAvatarFile" type="file" accept="image/*" hidden onchange="fyAvatarChosen(this)" onkeydown="if(event.keyCode===13){event.preventDefault();fyPickAvatar()}"><div class="filterBtns"><button class="btn orange" onclick="fyPickAvatar()">'+(me.avatar_url?"Change profile picture":"Add profile picture")+'</button>'+(me.avatar_url?'<button class="btn ghost" onclick="fyRemoveAvatar()">Remove picture</button>':'')+'</div></div><div class="card" id="fyEditNameCard"><h3 style="margin-top:0">✏️ Edit display name</h3><p class="muted">This is the name students see everywhere. ID card name: <b>'+esc(me.id_card_name||s.id_card_name||s.name)+'</b> (only you and the admin see this; it cannot be changed).</p><div class="sendrow"><input id="displayNameInput" maxlength="60" placeholder="Nickname — unique, e.g. Biggie" value="'+esc(me.display_name||"")+'" oninput="fyNickCheckUI(\'displayNameInput\',\'fyNickMsg\')" onkeydown="if(event.keyCode===13){event.preventDefault();saveDisplayName()}"><button class="btn orange" onclick="saveDisplayName()">Save</button></div><div id="fyNickMsg" style="margin-top:6px"></div><p class="muted">Your nickname is unique — one Biggie only; the next student gets Biggie1. Leave empty and Save to go back to your ID-card name.</p></div>'+locPickerHtml("Profile")):"")+'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
 '<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" max="'+wallet.balance+'" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Tradable coins to gift '+esc(s.name.split(" ")[0])+' (max '+fmtCoins(wallet.balance)+')"><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">Tradable: 🪙 '+fmtCoins(wallet.balance)+' coins · 🎁 Bonus: '+fmtCoins(wallet.bonus||0)+' (locked — bonus coins can\'t be gifted or cashed out)</p>'+(!own?'<div class="filterBtns"><button class="btn orange" onclick="openProfileMessage(\''+s.id+'\')">💬 Message</button><button class="btn orange" onclick="fyStartCall(\''+s.id+'\')">📞 Voice call</button><button class="btn ghost" onclick="fyChatOptions(\'dm:'+s.id+'\',\''+esc(s.name).replace(/'/g,"")+'\')">⋮ Chat options</button></div>':'')+'<h3>Message</h3><div class="chat wa" id="dmChat"></div>'+chatComposerHtml("dm:"+s.id,"Message "+s.name.split(" ")[0]+"…","")+'</div>';
 renderDM(id);loadDM(id);markDmRead(id);}
-async function saveDisplayName(){if(!me||!me.id){show("auth");return;}const el=$("displayNameInput");const v=(el?el.value:"").trim().replace(/\s+/g," ");
-if(v&&(v.length<2||v.length>60)){toast("Display name must be 2–60 characters");return;}
+
+/* ===== Unique nickname (display_name): one Biggie, next Biggie1, Biggie2... =====
+   Real ID-card name is untouched and may repeat. Comparison trims, collapses
+   spaces and ignores case; chosen casing is preserved. Database unique index
+   + nickname_status RPC live in unique-nickname.sql; before that SQL runs,
+   the check falls back to reading public display names (approved students). */
+function fyNickClean(v){return String(v||"").trim().replace(/\s+/g," ");}
+function fyNickNorm(v){return fyNickClean(v).toLowerCase();}
+function fyNickSuggestions(base,takenNorms){
+  const out=[];let n=1;
+  while(out.length<3&&n<200){const suf=String(n++);const cand=base.slice(0,60-suf.length)+suf;
+    if(!takenNorms.has(fyNickNorm(cand)))out.push(cand);}
+  return out;
+}
+async function fyNickStatus(name){
+  const clean=fyNickClean(name);
+  if(!clean)return{available:true,suggestions:[]};
+  if(me&&me.display_name&&fyNickNorm(me.display_name)===fyNickNorm(clean))
+    return{available:true,self:true,suggestions:[]};
+  if(sb){
+    try{const{data,error}=await sb.rpc("nickname_status",{p_name:clean});
+      if(!error&&data&&typeof data.available==="boolean")
+        return{available:data.available,suggestions:Array.isArray(data.suggestions)?data.suggestions:[]};
+    }catch(e){}
+    try{const{data,error}=await sb.from("profiles").select("id,display_name").not("display_name","is",null);
+      if(!error&&Array.isArray(data)){
+        const taken=new Set(data.filter(x=>!me||String(x.id)!==String(me.id)).map(x=>fyNickNorm(x.display_name)).filter(Boolean));
+        const isTaken=taken.has(fyNickNorm(clean));
+        return{available:!isTaken,suggestions:isTaken?fyNickSuggestions(clean,taken):[]};
+      }
+    }catch(e){}
+  }
+  return{available:null,suggestions:[]}; /* unknown (e.g. signup before SQL) — DB index is final guard */
+}
+let fyNickTimers={},fyNickTokens={};
+function fyNickMsgHtml(clean,st){
+  if(st.self)return '<span style="color:#2e9e5b">✅ That\'s your current nickname.</span>';
+  if(st.available===true)return '<span style="color:#2e9e5b">✅ <b>'+esc(clean)+'</b> is available — only you will have it.</span>';
+  if(st.available===false){
+    const chips=(st.suggestions||[]).map(x=>'<button type="button" class="btn ghost" style="padding:4px 10px;margin:2px" data-nick="'+esc(x)+'">'+esc(x)+'</button>').join("");
+    return '<span style="color:#d64545">❌ <b>'+esc(clean)+'</b> is taken — no two students share a nickname.</span>'+(chips?'<div style="margin-top:4px">Try: '+chips+'</div>':"");
+  }
+  return '<span class="muted">Nickname is unique — if taken, you\'ll be offered '+esc(clean)+'1, '+esc(clean)+'2…</span>';
+}
+function fyNickCheckUI(inputId,msgId){
+  const inp=$(inputId),msg=$(msgId);if(!inp||!msg)return;
+  clearTimeout(fyNickTimers[inputId]);
+  const clean=fyNickClean(inp.value);
+  if(!clean){msg.innerHTML="";return;}
+  if(clean.length<2){msg.innerHTML='<span class="muted">Nickname must be 2–60 characters.</span>';return;}
+  msg.innerHTML='<span class="muted">Checking…</span>';
+  const tok=(fyNickTokens[inputId]=(fyNickTokens[inputId]||0)+1);
+  fyNickTimers[inputId]=setTimeout(async()=>{
+    const st=await fyNickStatus(clean);
+    if(fyNickTokens[inputId]!==tok)return;
+    const m2=$(msgId),i2=$(inputId);if(!m2||!i2||fyNickClean(i2.value)!==clean)return;
+    m2.innerHTML=fyNickMsgHtml(clean,st);
+    m2.querySelectorAll("[data-nick]").forEach(b=>b.onclick=()=>{i2.value=b.getAttribute("data-nick");fyNickCheckUI(inputId,msgId);i2.focus();});
+  },350);
+}
+function fyNickShowTaken(inputId,msgId,clean,suggestions){
+  const msg=$(msgId);if(!msg)return;
+  msg.innerHTML=fyNickMsgHtml(clean,{available:false,suggestions:suggestions||[]});
+  msg.querySelectorAll("[data-nick]").forEach(b=>b.onclick=()=>{const i2=$(inputId);if(i2){i2.value=b.getAttribute("data-nick");fyNickCheckUI(inputId,msgId);i2.focus();}});
+}
+function fyNickIsUniqueErr(error){return!!error&&(/23505/.test(String(error.code||""))||/duplicate key|unique|display_name_unique|nickname/i.test(String(error.message||"")));}
+async function saveDisplayName(){if(!me||!me.id){show("auth");return;}const el=$("displayNameInput");const v=fyNickClean(el?el.value:"");
+if(v&&(v.length<2||v.length>60)){toast("Nickname must be 2–60 characters");return;}
+if(v&&fyNickNorm(v)!==fyNickNorm(me.display_name||"")){
+  const st=await fyNickStatus(v);
+  if(st.available===false){fyNickShowTaken("displayNameInput","fyNickMsg",v,st.suggestions);
+    toast("❌ "+v+" is taken"+(st.suggestions&&st.suggestions[0]?" — try "+st.suggestions[0]:""));return;}
+}
 const prevDisplay=me.display_name||"",prevName=me.name;
 me.display_name=v;me.name=fyDisplayName(me);
 localStorage.setItem("fy_me",JSON.stringify(me));syncMeStudent();renderNav(curView);renderDataViews();openProfile(me.id);
 if(sb){const{error}=await sb.from("profiles").update({display_name:v||null}).eq("id",me.id);
-if(error){me.display_name=prevDisplay;me.name=prevName;localStorage.setItem("fy_me",JSON.stringify(me));syncMeStudent();renderNav(curView);renderDataViews();openProfile(me.id);toast("Could not save display name — "+error.message);return;}}
-toast(v?"✅ Display name saved: "+v:"✅ Display name cleared — showing your ID-card name");}
+if(error){me.display_name=prevDisplay;me.name=prevName;localStorage.setItem("fy_me",JSON.stringify(me));syncMeStudent();renderNav(curView);renderDataViews();openProfile(me.id);
+  const inp=$("displayNameInput");if(inp)inp.value=v;
+  if(fyNickIsUniqueErr(error)){const st2=await fyNickStatus(v);
+    fyNickShowTaken("displayNameInput","fyNickMsg",v,st2.suggestions&&st2.suggestions.length?st2.suggestions:fyNickSuggestions(v,new Set([fyNickNorm(v)])));
+    toast("❌ "+v+" was just taken — pick a suggestion below");}
+  else toast("Could not save display name — "+error.message);
+  return;}}
+toast(v?"✅ Nickname saved: "+v+" — only you have it":"✅ Nickname cleared — showing your ID-card name");}
 /* ===== Profile picture: choose, crop/fix (drag, zoom, rotate), save ===== */
 let fyCrop=null;
 function fyCropFit(imgW,imgH,box,zoom,rot){const r=((rot||0)%360+360)%360;const rw=r%180?imgH:imgW,rh=r%180?imgW:imgH;const base=Math.max(box/Math.max(1,rw),box/Math.max(1,rh));const scale=base*Math.max(1,zoom||1);return{rw:rw,rh:rh,base:base,scale:scale,maxX:Math.max(0,(rw*scale-box)/2),maxY:Math.max(0,(rh*scale-box)/2)};}
@@ -1840,7 +1917,7 @@ $("view-wallet").innerHTML='<h2>🪙 Yard Coins wallet</h2><p class="muted">Only
 '<button class="btn" onclick="requestCashout()">Request cash-out</button><p class="muted">Requests reviewed by admin. Coins are held while your request is reviewed.</p></div>'+
 '<div class="card"><h3>Transaction history</h3>'+(wallet.tx.length?wallet.tx.map(t=>'<div class="row" style="margin:8px 0"><div class="grow"><b>'+esc(t.label)+'</b> <span class="badge'+(t.kind==="bonus"?" orange":"")+'">'+(t.kind==="bonus"?"🎁 Bonus (locked)":"🪙 Tradable")+'</span><br><span class="muted">'+esc(t.when)+'</span></div><b style="color:'+(t.amount>=0?"var(--green)":"#c2410c")+'">'+(t.amount>=0?"+":"−")+" "+fmtCoins(Math.abs(t.amount))+' 🪙</b></div>').join(""):'<p class="muted">No transactions yet.</p>')+'</div>';}
 function renderAuth(){$("view-auth").innerHTML='<h2>Join FUTES Yard</h2><p class="muted">FUTES-IYIN students only. Use your name exactly as it is on your school ID card and your matric number — upload your school ID card (FUTES logo + your full name) and you are approved automatically when it reads clearly. One person, one account. No lecturers, no staff.</p>'+
-'<div class="card"><h3>Create account</h3><input id="aName" placeholder="Full name exactly as on ID card" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aMatric" placeholder="Matric number" autocomplete="off" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aEmail" type="email" placeholder="Email" value="'+esc(fyPendingSignupEmail())+'" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aPass" type="password" placeholder="Password" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+
+'<div class="card"><h3>Create account</h3><input id="aName" placeholder="Full name exactly as on ID card" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aNick" maxlength="60" placeholder="Nickname (optional, unique — e.g. Biggie)" oninput="fyNickCheckUI(\'aNick\',\'aNickMsg\')" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><div id="aNickMsg" style="margin:2px 0 6px"></div><input id="aMatric" placeholder="Matric number" autocomplete="off" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aEmail" type="email" placeholder="Email" value="'+esc(fyPendingSignupEmail())+'" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><input id="aPass" type="password" placeholder="Password" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+
 '<label class="muted">Faculty</label><select id="aFac" onchange="fillDepts()" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+Object.keys(FACULTIES).map(f=>'<option>'+esc(f)+'</option>').join("")+'</select>'+
 '<label class="muted">Department</label><select id="aDept" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"></select>'+
 '<div class="sendrow"><select id="aLevel" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+[100,200,300,400,500].map(l=>'<option>'+l+'</option>').join("")+'</select><select id="aYears" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}">'+[3,4,5,6].map(y=>'<option value="'+y+'"'+(y===5?" selected":"")+'>'+y+'-year course</option>').join("")+'</select><select id="aEntry" onkeydown="if(event.keyCode===13){event.preventDefault();signup()}"><option>UTME</option><option>Direct Entry</option></select></div>'+
@@ -1863,13 +1940,25 @@ if(!name||!matric||!email||!pass){toast("Fill name, matric number, email and pas
 if(matric.length<3){toast("Enter your correct matric number");return;}
 if(name.split(/\s+/).filter(Boolean).length<2){toast("Enter your full name exactly as on your ID card");return;}
 if(!idCardBlob){toast("Upload a photo of your school ID card first");return;}
-pending={name,matric_number:matric,email,faculty:$("aFac").value,department:$("aDept").value,level:+$("aLevel").value,course_years:+$("aYears").value,entry_type:$("aEntry").value,graduation_year:gradYear(+$("aLevel").value,+$("aYears").value),approved:false};
+const nick=fyNickClean(($("aNick")&&$("aNick").value)||"");
+if(nick&&(nick.length<2||nick.length>60)){toast("Nickname must be 2–60 characters");return;}
+if(nick){const nst=await fyNickStatus(nick);
+  if(nst.available===false){fyNickShowTaken("aNick","aNickMsg",nick,nst.suggestions);
+    toast("❌ "+nick+" is taken"+(nst.suggestions&&nst.suggestions[0]?" — try "+nst.suggestions[0]:""));return;}}
+pending={name,display_name:nick,matric_number:matric,email,faculty:$("aFac").value,department:$("aDept").value,level:+$("aLevel").value,course_years:+$("aYears").value,entry_type:$("aEntry").value,graduation_year:gradYear(+$("aLevel").value,+$("aYears").value),approved:false};
 if(sb){const {data,error}=await sb.auth.signUp({email,password:pass});if(error){toast(error.message);return;}pending.id=data.user&&data.user.id;}
 try{localStorage.setItem("fy_pending_signup_email",email);}catch(e){}fyStartResendCooldown();$("verifyBox").classList.remove("hidden");fyUpdateResendBtn();toast("Code sent to your email");}
 async function verifyCode(){if(!pending){toast("Create account first, then enter the code");return;}const code=$("aCode").value.trim();if(!/^\d{6}$/.test(code)){toast("Enter the 6-digit code");return;}
 if(sb){const {data,error}=await sb.auth.verifyOtp({email:pending.email,token:code,type:"signup"});if(error){toast(error.message);return;}
-pending.id=data.user.id;let ins=await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,matric_number:pending.matric_number,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year,approved:false});
-if(ins.error&&/matric_number|approved|column/i.test(ins.error.message))ins=await sb.from("profiles").insert({id:pending.id,id_card_name:pending.name,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year});
+pending.id=data.user.id;const profRow={id:pending.id,id_card_name:pending.name,matric_number:pending.matric_number,email:pending.email,faculty:pending.faculty,department:pending.department,level:pending.level,course_years:pending.course_years,entry_type:pending.entry_type,graduation_year:pending.graduation_year,approved:false};
+if(pending.display_name)profRow.display_name=pending.display_name;
+let ins=await sb.from("profiles").insert(profRow);
+if(ins.error&&pending.display_name&&(fyNickIsUniqueErr(ins.error)||/display_name|column/i.test(ins.error.message))){
+  const takenNick=pending.display_name;delete profRow.display_name;pending.display_name="";
+  ins=await sb.from("profiles").insert(profRow);
+  if(!ins.error){const st3=await fyNickStatus(takenNick);
+    toast("❌ Nickname "+takenNick+" was taken — account created, pick "+((st3.suggestions&&st3.suggestions[0])||takenNick+"1")+" in Edit profile");}}
+if(ins.error&&/matric_number|approved|column/i.test(ins.error.message)){delete profRow.matric_number;delete profRow.approved;ins=await sb.from("profiles").insert(profRow);}
 if(ins.error){toast(/duplicate|unique/i.test(ins.error.message)?"That matric number or email is already registered. Log in, or check your matric number.":ins.error.message);return;}}
 try{localStorage.removeItem("fy_pending_signup_email");localStorage.removeItem("fy_signup_resend_until");}catch(e){}if(!me||String(me.id)!==String(pending.id))fyClearIdentityState();fySessionUid=String(pending.id);me=pending;me.badge="";me.badge_label="";me.badge_scope="";me.approved=false;me.id_verified=false;localStorage.setItem("fy_me",JSON.stringify(me));renderAll();show("waiting");toast("Checking your ID card…");const idOk=await uploadAndCheckId();if(idOk){toast("✅ ID verified — welcome to FUTES Yard 🎓");renderAll();show("home");loadRealData();}else{toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");}}
 async function login(){if(!fyGuardBusy("login"))return;try{await fyLoginInner();}finally{fyDoneBusy("login");}}async function fyLoginInner(){const email=$("lEmail").value.trim(),pass=$("lPass").value;
