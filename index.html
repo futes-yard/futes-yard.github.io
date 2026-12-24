@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="icon-192.png"><title>FUTES Yard — Students Only | FUTES-IYIN</title>
+<link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b6b3a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="FUTES Yard"><title>FUTES Yard — Students Only | FUTES-IYIN</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="description" content="FUTES Yard: the students-only campus community of FUTES-IYIN.">
 <style>
 :root{--green:#0b6b3a;--green2:#084d29;--orange:#f07818;--bg:#f4f7f2;--card:#fff;--ink:#14231a;--mut:#5c6f63;--line:#dfe8dd}
@@ -437,7 +437,7 @@ img{decoding:async}
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-coin-pill-header-fix-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-push-badge-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -1020,6 +1020,7 @@ items='<button class="'+(active==="wallet"?"on":"")+'" onclick="event.stopPropag
 +'<button class="'+(active==="checkin"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'checkin\')">📍 Check-in</button>'
 +'<button onclick="event.stopPropagation();fyMenuEdit()">⚙️ Edit profile</button>'
 +(fyIsAdminUser()?'<button class="'+(active==="admin"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'admin\')">🛡️ Admin</button>':"")
++fyPushMenuItemHtml()
 +'<div class="fyMenuSep"></div><button onclick="event.stopPropagation();fyMenuLogout()">🚪 Log out</button>';
 }
 return '<span class="fyTopMenuWrap"><button id="fyDotsBtn" class="fyDotsBtn" aria-label="More options" aria-haspopup="true" aria-expanded="false" title="Wallet, check-in, edit profile, log out" onclick="fyToggleTopMenu(event)">⋮</button><span id="fyTopMenu" class="fyTopMenu" role="menu">'+items+'</span></span>';
@@ -1110,7 +1111,7 @@ el.innerHTML=h;}
 function renderNav(active){
 if(pendingApproval()){
 $("nav").innerHTML='<button class="on" onclick="show(\'waiting\')">⏳ Waiting for approval</button>';
-$("who").innerHTML=fyDarkBtnHtml()+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+'<span class="badge orange">'+esc(me.name||"Student")+'</span>'+fyHeaderCoinHtml()+fyTopMenuHtml(active);fyRestoreTopMenu();
+$("who").innerHTML=fyDarkBtnHtml()+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+'<span class="badge orange">'+esc(me.name||"Student")+'</span>'+fyHeaderCoinHtml()+fyTopMenuHtml(active);fyRestoreTopMenu();fySyncAppBadge(0);
 return;}
 const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["positions","🎖️ Positions"],["chats","💬 Chats"],["status","📸 Status"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"]];
 const _dmUnread=(me&&!pendingApproval())?dmUnread():0;
@@ -1120,6 +1121,7 @@ const _arenaUnread=(me&&!pendingApproval())?fyArenaUnread:0;
 $("nav").innerHTML=items.map(i=>{const _b=i[0]==="chats"?_dmUnread:i[0]==="groups"?_groupUnread:i[0]==="anon"?_anonUnread:i[0]==="arena"?_arenaUnread:0;return '<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+(_b?'<span class="navBadge">'+_b+'</span>':'')+"</button>";}).join("");
 $("who").innerHTML=fyBellHtml()+fyDarkBtnHtml()+(me?'<span onclick="event.stopPropagation();openProfile(\''+me.id+'\')" title="My profile — tap to edit display name and picture" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">'+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+"<span class=\"badge orange\">"+esc(me.name)+" · "+esc(me.level)+"L</span></span>"+fyHeaderCoinHtml():"")+fyTopMenuHtml(active);fyRestoreTopMenu();
 if(me&&me.id&&typeof loadWalletBackend==="function"){try{loadWalletBackend();}catch(e){}}
+fySyncAppBadge(_dmUnread+_groupUnread);
 }
 
 function postCard(p){return '<div class="card"><div class="row">'+fyAvatarHtml(p)+'<div class="grow"><b>'+esc(p.name)+'</b>'+(p.badge?' <span class="badge orange">'+esc(badgeLabel(p.badge,p.badge_label))+'</span>':'')+locBadge(p)+fyCoinBadgeHtml(p.author_id)+'  <span class="muted">'+esc(p.dept)+(p.level?' · '+esc(p.level)+'L':'')+' · '+esc(p.when)+'</span></div></div><p>'+esc(p.body)+'</p></div>';}
@@ -1136,7 +1138,7 @@ if(!live.length)return '<div class="card fyHomeArena" data-home-arena="empty" on
 return live.slice(0,3).map(fyHomeArenaCardHtml).join("")
 +(live.length>3?'<div class="card" style="text-align:center"><button class="btn orange" onclick="fyOpenArena()">View all '+live.length+' live debates →</button></div>':"");}
 function renderHome(){
-$("view-home").innerHTML='<div class="card"><div class="sendrow"><input id="searchBox" placeholder="🔎 Search students or departments…  ( / )" oninput="searchAll(this.value)" onkeydown="if(event.keyCode===13){event.preventDefault();searchAll(this.value)}"><button class="btn ghost bell" onclick="openAnnouncements()" title="Announcements">🔔'+(fyAnnUnread()?'<b>'+fyAnnUnread()+'</b>':'')+'</button><button class="btn ghost" onclick="toggleDark()" title="Dark / light mode (d)">'+(document.body.classList.contains("dark")?"☀️":"🌙")+'</button></div><div id="searchResults"></div></div>'+locPickerHtml("Home")+studentsAroundHtml()+
+$("view-home").innerHTML=fyPushPromptHtml()+'<div class="card"><div class="sendrow"><input id="searchBox" placeholder="🔎 Search students or departments…  ( / )" oninput="searchAll(this.value)" onkeydown="if(event.keyCode===13){event.preventDefault();searchAll(this.value)}"><button class="btn ghost bell" onclick="openAnnouncements()" title="Announcements">🔔'+(fyAnnUnread()?'<b>'+fyAnnUnread()+'</b>':'')+'</button><button class="btn ghost" onclick="toggleDark()" title="Dark / light mode (d)">'+(document.body.classList.contains("dark")?"☀️":"🌙")+'</button></div><div id="searchResults"></div></div>'+locPickerHtml("Home")+studentsAroundHtml()+
 fyHomeArenaHtml()+
 '<h2>Whole-school feed</h2><p class="muted">General messages every FUTES-IYIN student sees.</p>'+
 '<div class="card"><div class="sendrow"><input id="feedInput" placeholder="Drop a message for the whole school…" onkeydown="if(event.keyCode===13)postFeed()"><button class="btn orange" onclick="postFeed()">Post</button></div></div>'+
@@ -1510,10 +1512,10 @@ if(msg.media_type){row.media_url=msg.media_url||null;row.media_type=msg.media_ty
 if(msg.reply_to_id&&/^[0-9a-f-]{36}$/i.test(String(msg.reply_to_id)))row.reply_to_id=msg.reply_to_id;
 msg.pending=true;msg.failed=false;persistFailedMsg(ctx,msg);if(t)t.render();
 try{const{data,error}=await sb.from("messages").insert(row).select("id,created_at").single();
-if(!error&&data){const oldId=msg.id;msg.id=data.id;msg.at=data.created_at;msg.pending=false;msg.failed=false;removeFailedMsg(oldId);t.render();fyRenderInboxForCtx(ctx);renderNav(curView);return true;}
+if(!error&&data){const oldId=msg.id;msg.id=data.id;msg.at=data.created_at;msg.pending=false;msg.failed=false;removeFailedMsg(oldId);t.render();fyRenderInboxForCtx(ctx);renderNav(curView);fyNotifyPush(data.id);return true;}
 if(error&&/media_|reply_to|expires|forwarded|column/i.test(error.message||"")){
 const{data:d2,error:e2}=await sb.from("messages").insert({kind:t.kind,thread_key:t.thread,sender_id:String(fyUid()),body:msg.body||(msg.media_type==="sticker"?"":msg.media_type)}).select("id,created_at").single();
-if(!e2&&d2){const oldId2=msg.id;msg.id=d2.id;msg.at=d2.created_at;msg.pending=false;msg.failed=false;removeFailedMsg(oldId2);t.render();fyRenderInboxForCtx(ctx);renderNav(curView);toast("Sent as text only — media needs the database update.");return true;}}
+if(!e2&&d2){const oldId2=msg.id;msg.id=d2.id;msg.at=d2.created_at;msg.pending=false;msg.failed=false;removeFailedMsg(oldId2);t.render();fyRenderInboxForCtx(ctx);renderNav(curView);fyNotifyPush(d2.id);toast("Sent as text only — media needs the database update.");return true;}}
 markMsgFailed(ctx,t,msg);return false;}catch(e){markMsgFailed(ctx,t,msg);return false;}}
 async function retryMsg(ctx,id){const msg=findMsg(ctx,id);if(!msg)return;const t=chatTarget(ctx);if(!t){markMsgFailed(ctx,null,msg);return;}msg.failed=false;msg.pending=true;t.render();await insertChatBackend(t,msg,ctx);}
 function pushChatMsg(ctx,msg){if(!me||!me.id||String(msg.sender_id)!==String(me.id)){toast("⚠️ Account changed — please log in again");syncAuthIdentity().then(()=>{renderAll();});return false;}msg.from=me.name;if(ctx.startsWith("dept:")&&ctx.slice(5)===myClassKey())fyMarkDeptParticipated(ctx.slice(5));const t=chatTarget(ctx);if(!t)return false;
@@ -1596,7 +1598,7 @@ fyRenderRoomMessages(deptCtx());}
 function sendDept(){sendChat(deptCtx());}
 let curDmId="";function openProfile(id){let s=fyIsOwn(id)?fyOwnStudent():students.find(x=>String(x.id)===String(id));if(!s){const last=[...(dmMsgs[id]||[])].reverse().find(m=>String(m.sender_id)===String(id));s={id:id,name:(last&&last.from&&last.from!=="Student")?last.from:"FUTES student",avatar_url:"",dept:"",fac:"",level:"",badge:"",posts:[]};students.push(s);fetchMissingStudents([id]).then(()=>{const real=students.find(x=>String(x.id)===String(id));if(real&&(real.dept||real.level||real.avatar_url)&&curDmId===id&&curView==="profile"&&!document.activeElement?.value)openProfile(id);});}curDmId=id;const own=fyIsOwn(s);show("profile");
 $("view-profile").innerHTML='<button class="btn ghost" onclick="fyProfileBack()">← Back</button><div class="card"><div class="row">'+(own?'<span onclick="fyPickAvatar()" title="Change profile picture" style="cursor:pointer;display:inline-flex">'+fyAvatarHtml(me,"width:64px;height:64px;font-size:26px","tap")+'</span>':fyAvatarHtml(s,"width:64px;height:64px;font-size:26px"))+'<div><h2 style="margin:0">'+esc(s.name)+'</h2><p class="muted">'+esc(s.dept)+' · '+esc(s.fac)+' · '+s.level+'L</p>'+(s.badge?'<span class="badge orange">'+esc(badgeLabel(s.badge,s.badge_label))+'</span>':'')+locBadge(s)+(locFresh(s)?' <span class="muted">updated '+esc(locAgo(s.location_updated_at))+'</span>':'')+'<div class="fyCoinProfileLine">'+fyCoinBadgeHtml(s.id,"big")+'</div>'+fyCoinLegendHtml(true)+(own?'<div class="filterBtns" style="margin-top:8px"><button class="btn orange" onclick="fyOpenEditProfile(\'name\')">✏️ Edit display name</button><button class="btn orange" onclick="fyPickAvatar()">📷 Change profile picture</button><button class="btn ghost" onclick="show(\'positions\')">🎖️ '+(s.badge?'My post':'Claim my post')+'</button></div>':'')+'</div></div>'
-+(own?('<div class="card" id="fyEditPictureCard"><h3 style="margin-top:0">📷 Profile picture</h3><p class="muted">Tap your picture above, or choose a photo and fix it — drag to move, zoom, rotate, then save.</p><input id="fyAvatarFile" type="file" accept="image/*" hidden onchange="fyAvatarChosen(this)" onkeydown="if(event.keyCode===13){event.preventDefault();fyPickAvatar()}"><div class="filterBtns"><button class="btn orange" onclick="fyPickAvatar()">'+(me.avatar_url?"Change profile picture":"Add profile picture")+'</button>'+(me.avatar_url?'<button class="btn ghost" onclick="fyRemoveAvatar()">Remove picture</button>':'')+'</div></div><div class="card" id="fyEditNameCard"><h3 style="margin-top:0">✏️ Edit display name</h3><p class="muted">This is the name students see everywhere. ID card name: <b>'+esc(me.id_card_name||s.id_card_name||s.name)+'</b> (only you and the admin see this; it cannot be changed).</p><div class="sendrow"><input id="displayNameInput" maxlength="60" placeholder="Nickname — unique, e.g. Biggie" value="'+esc(me.display_name||"")+'" oninput="fyNickCheckUI(\'displayNameInput\',\'fyNickMsg\')" onkeydown="if(event.keyCode===13){event.preventDefault();saveDisplayName()}"><button class="btn orange" onclick="saveDisplayName()">Save</button></div><div id="fyNickMsg" style="margin-top:6px"></div><p class="muted">Your nickname is unique — one Biggie only; the next student gets Biggie1. Leave empty and Save to go back to your ID-card name.</p></div>'+locPickerHtml("Profile")):"")+'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
++(own?('<div class="card" id="fyEditPictureCard"><h3 style="margin-top:0">📷 Profile picture</h3><p class="muted">Tap your picture above, or choose a photo and fix it — drag to move, zoom, rotate, then save.</p><input id="fyAvatarFile" type="file" accept="image/*" hidden onchange="fyAvatarChosen(this)" onkeydown="if(event.keyCode===13){event.preventDefault();fyPickAvatar()}"><div class="filterBtns"><button class="btn orange" onclick="fyPickAvatar()">'+(me.avatar_url?"Change profile picture":"Add profile picture")+'</button>'+(me.avatar_url?'<button class="btn ghost" onclick="fyRemoveAvatar()">Remove picture</button>':'')+'</div></div><div class="card" id="fyEditNameCard"><h3 style="margin-top:0">✏️ Edit display name</h3><p class="muted">This is the name students see everywhere. ID card name: <b>'+esc(me.id_card_name||s.id_card_name||s.name)+'</b> (only you and the admin see this; it cannot be changed).</p><div class="sendrow"><input id="displayNameInput" maxlength="60" placeholder="Nickname — unique, e.g. Biggie" value="'+esc(me.display_name||"")+'" oninput="fyNickCheckUI(\'displayNameInput\',\'fyNickMsg\')" onkeydown="if(event.keyCode===13){event.preventDefault();saveDisplayName()}"><button class="btn orange" onclick="saveDisplayName()">Save</button></div><div id="fyNickMsg" style="margin-top:6px"></div><p class="muted">Your nickname is unique — one Biggie only; the next student gets Biggie1. Leave empty and Save to go back to your ID-card name.</p></div>'+locPickerHtml("Profile")+fyPushCardHtml()):"")+'<h3 style="margin-top:14px">Posts</h3>'+((s.posts&&s.posts.length)?s.posts.map(p=>'<p>• '+esc(p)+'</p>').join(""):'<p class="muted">No posts yet.</p>')+
 (own?'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><p class="muted">Open another student\'s profile to gift them coins. 🎁 Bonus can be gifted and gifted onward, but never cashed out. 🪙 Tradable can be gifted and cashed out.</p>':'<h3 style="margin-top:14px">🪙 Gift Yard Coins</h3><div class="sendrow"><input id="giftAmt" type="number" min="1" max="'+(wallet.balance+(wallet.bonus||0))+'" oninput="fyGiftPreview()" onkeydown="if(event.keyCode===13){event.preventDefault();giftCoins(\''+s.id+'\')}" placeholder="Coins to gift '+esc(s.name.split(" ")[0])+' (max '+fmtCoins(wallet.balance+(wallet.bonus||0))+')"><select id="giftSource" onchange="fyGiftPreview()" aria-label="Gift source" style="max-width:230px"><option value="bonus_first" selected>🎁 Bonus first, then tradable</option><option value="bonus">🎁 Bonus only</option><option value="tradable">🪙 Tradable only</option></select><button class="btn orange" onclick="giftCoins(\''+s.id+'\')">Gift coins</button></div><p class="muted">You have 🪙 '+fmtCoins(wallet.balance)+' tradable (gift + cash-out) · 🎁 '+fmtCoins(wallet.bonus||0)+' bonus (gift + gift onward, never cash-out). Bonus first keeps your cashable tradable coins safe.</p><p id="giftSplitPreview" class="muted" aria-live="polite"></p>')+(!own?'<div class="filterBtns"><button class="btn orange" onclick="openProfileMessage(\''+s.id+'\')">💬 Message</button><button class="btn orange" onclick="fyStartCall(\''+s.id+'\',\'voice\')">📞 Voice call</button><button class="btn orange" onclick="fyStartCall(\''+s.id+'\',\'video\')">📹 Video call</button><button class="btn ghost" onclick="fyChatOptions(\'dm:'+s.id+'\',\''+esc(s.name).replace(/'/g,"")+'\')">⋮ Chat options</button></div>':'')+'<h3>Message</h3><div class="chat wa" id="dmChat"></div>'+chatComposerHtml("dm:"+s.id,"Message "+s.name.split(" ")[0]+"…","")+'</div>';
 renderDM(id);loadDM(id);markDmRead(id);}
 
@@ -2278,7 +2280,7 @@ if(!prof||prof.approved!==true){await ensureMyProfile();const again=await sb.fro
 await checkAmIAdmin();if(me.is_admin)me.approved=true;fyClearChatState();}
 else{toast("Backend not connected — please try again shortly.");return;}
 localStorage.setItem("fy_me",JSON.stringify(me));restoreFailedMsgs();if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];fyClearDebateState();toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");return;}toast("Welcome back");renderAll();show("home");loadWalletBackend(true);loadRealData();}
-async function logout(){try{if(sb){const{error}=await sb.auth.signOut();if(error)toast("Sign-out warning: "+error.message);}}catch(e){toast("Sign-out warning: "+fyErrText(e));}if(typeof fyOwner!=="undefined"){fyOwner=false;fyAdminVerified=false;}fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
+async function logout(){try{await fyPushDetachForLogout();}catch(e){}try{if(sb){const{error}=await sb.auth.signOut();if(error)toast("Sign-out warning: "+error.message);}}catch(e){toast("Sign-out warning: "+fyErrText(e));}if(typeof fyOwner!=="undefined"){fyOwner=false;fyAdminVerified=false;}fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
 function fyRenderLegacyAdmin(){if(!fyIsAdminUser()){$("view-admin").innerHTML='<div class="card">Admin only.</div>';return;}
 $("view-admin").innerHTML='<h2>🛡️ Admin</h2><div class="card"><h3>Private check-ins</h3><p class="muted">Loaded from backend; only this account can read them.</p><div id="adminCheckins">—</div></div>'+
 '<div class="card"><h3>Reports</h3><div id="adminReports">—</div></div>'+
@@ -2293,20 +2295,149 @@ $("searchResults").innerHTML=res.join("")||'<div class="card muted">Nothing foun
 document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;
 if(e.key==="/"){e.preventDefault();const s=$("searchBox");if(s)s.focus();}
 if(e.key==="d")toggleDark();if(e.key==="h")show("home");if(e.key==="f")show("faculties");});
-// PWA feel: inline manifest + theme
-(function(){const m={name:"FUTES Yard",short_name:"FUTES Yard",display:"standalone",background_color:"#084d29",theme_color:"#0b6b3a",start_url:".",icons:[]};
-const l=document.createElement("link");l.rel="manifest";l.href="data:application/manifest+json,"+encodeURIComponent(JSON.stringify(m));document.head.appendChild(l);
-const t=document.createElement("meta");t.name="theme-color";t.content="#0b6b3a";document.head.appendChild(t);})();
+/* ===== Phone notifications: Web Push + home-screen app badge =====
+   Permission is requested ONLY when the student taps Enable. The service
+   worker (sw.js) never caches pages, so updates stay invisible as before.
+   Muted chats: mute is a local browser preference, so the server cannot
+   skip muted chats for push; blocks are server-side and are respected. */
+let fyPushSubEndpoint=null,fyPushBusy=false,fyPushReg=null,fyLastBadge=-1;
+function fyPushSupported(){return "serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;}
+function fyIsIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
+function fyIsStandalone(){try{return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}catch(e){return false;}}
+function fyPushPermission(){try{return ("Notification" in window)?Notification.permission:"unsupported";}catch(e){return "unsupported";}}
+function fyPushState(){ /* unsupported|ios-install|blocked|enabled|off */
+ if(!fyPushSupported())return fyIsIOS()&&!fyIsStandalone()?"ios-install":"unsupported";
+ const perm=fyPushPermission();
+ if(perm==="denied")return "blocked";
+ if(perm==="granted"&&fyPushSubEndpoint)return "enabled";
+ return "off";}
+function fyPushStatusLine(){const st=fyPushState();
+ if(st==="enabled")return "✅ On — new messages can alert this phone, and the home-screen icon shows the unread count.";
+ if(st==="blocked")return "🚫 Blocked in browser settings. Tap the 🔒/site-settings icon by the address bar → Notifications → Allow, then come back and tap Enable.";
+ if(st==="ios-install")return "🍎 iPhone: first tap Share → Add to Home Screen, open FUTES Yard from the home-screen icon, then enable notifications there.";
+ if(st==="unsupported")return "This browser cannot do phone notifications. Try Chrome on Android, or Add to Home Screen on iPhone (iOS 16.4+).";
+ return "Get alerted for new DMs and group messages even when FUTES Yard is closed, with the unread number on the home-screen icon.";}
+function fyPushInnerHtml(){const st=fyPushState();const busy=fyPushBusy;
+ let btn="";
+ if(st==="off"||st==="blocked")btn='<button class="btn orange" '+(busy?"disabled":"")+' onclick="fyEnablePush()">'+(busy?"Turning on…":"🔔 Enable phone notifications")+'</button>';
+ else if(st==="enabled")btn='<button class="btn ghost" '+(busy?"disabled":"")+' onclick="fyDisablePush()">'+(busy?"Turning off…":"Turn off notifications")+'</button>';
+ return '<p class="muted" style="margin:4px 0 8px">'+fyPushStatusLine()+'</p>'+btn;}
+function fyPushCardHtml(){if(!me||pendingApproval())return "";
+ return '<div class="card"><h3 style="margin-top:0">🔔 Phone notifications</h3><div data-fy-push-ui>'+fyPushInnerHtml()+'</div></div>';}
+function fyPushPromptHtml(){if(!me||pendingApproval())return "";
+ const st=fyPushState();if(st==="enabled"||st==="unsupported"||st==="blocked")return "";
+ try{if(localStorage.getItem(fyScopedKey("fy_push_prompt_dismissed"))==="1")return "";}catch(e){}
+ return '<div class="card" style="border:2px solid var(--orange)"><h3 style="margin-top:0">🔔 Never miss a message</h3><div data-fy-push-ui>'+fyPushInnerHtml()+'</div>'
+ +'<button class="btn ghost" style="margin-top:8px" onclick="fyDismissPushPrompt()">Not now</button></div>';}
+function fyDismissPushPrompt(){try{localStorage.setItem(fyScopedKey("fy_push_prompt_dismissed"),"1");}catch(e){}
+ document.querySelectorAll("[data-fy-push-ui]").forEach(el=>{const card=el.closest(".card");if(card&&card.querySelector("button[onclick*=fyDismissPushPrompt]"))card.remove();});}
+function fyPushMenuItemHtml(){const st=fyPushState();
+ const sub=st==="enabled"?"On — tap to turn off":st==="blocked"?"Blocked in browser settings":st==="ios-install"?"Add to Home Screen first":st==="unsupported"?"Not supported on this browser":"Off — tap to turn on";
+ return '<button onclick="event.stopPropagation();fyPushMenuAction()"><span class="grow">🔔 Phone notifications<span class="fyMenuSub">'+sub+'</span></span></button>';}
+function fyPaintPushUi(){document.querySelectorAll("[data-fy-push-ui]").forEach(el=>{el.innerHTML=fyPushInnerHtml();});
+ try{renderNav(curView);}catch(e){}}
+async function fyPushMenuAction(){fyCloseTopMenu();const st=fyPushState();
+ if(st==="enabled"){fyDisablePush();return;}
+ if(st==="ios-install"){toast("🍎 Tap Share → Add to Home Screen, open FUTES Yard from the icon, then enable notifications.");return;}
+ if(st==="unsupported"){toast("This browser cannot do phone notifications — try Chrome, or Add to Home Screen on iPhone.");return;}
+ if(st==="blocked"){toast("🚫 Notifications blocked: address-bar 🔒 → Site settings → Notifications → Allow, then tap Enable again.");return;}
+ fyEnablePush();}
+function fyPushFnUrl(){return (cfg.supabaseUrl||"").replace(/\/+$/,"")+"/functions/v1/push-notify";}
+async function fyPushHeaders(){let token=cfg.supabaseAnonKey||"";
+ try{if(sb){const{data}=await sb.auth.getSession();if(data&&data.session&&data.session.access_token)token=data.session.access_token;}}catch(e){}
+ return {"Content-Type":"application/json","apikey":cfg.supabaseAnonKey||"","Authorization":"Bearer "+token};}
+async function fyPushCall(payload,opts){opts=opts||{};
+ const r=await fetch(fyPushFnUrl(),{method:"POST",headers:await fyPushHeaders(),body:JSON.stringify(payload),keepalive:!!opts.keepalive});
+ let data=null;try{data=await r.json();}catch(e){}
+ if(!r.ok)throw new Error((data&&data.error)||("Notification service error ("+r.status+")"));
+ return data;}
+function fyUrlB64ToUint8(b64){const pad="=".repeat((4-b64.length%4)%4);
+ const raw=atob((b64+pad).replace(/-/g,"+").replace(/_/g,"/"));
+ const out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out;}
+async function fyRegisterSW(){if(fyPushReg)return fyPushReg;
+ if(!("serviceWorker" in navigator))return null;
+ if(location.protocol!=="https:"&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1")return null;
+ try{fyPushReg=await navigator.serviceWorker.register("sw.js",{scope:"./"});
+  navigator.serviceWorker.addEventListener("message",fySwMessage);
+  return fyPushReg;}catch(e){return null;}}
+function fySwMessage(ev){const d=ev.data||{};
+ if(d.type==="fy-navigate"&&(d.view==="chats"||d.view==="groups")){show(d.view);try{loadAllChatMessages();}catch(e){}}
+ else if(d.type==="fy-push-subscription-change"){fyPushSubEndpoint=d.subscription?d.subscription.endpoint:null;
+  if(d.subscription&&me&&isApprovedMe())fyPushCall({action:"subscribe",subscription:d.subscription,user_agent:navigator.userAgent}).catch(()=>{});
+  fyPaintPushUi();}}
+async function fyPushInit(){const reg=await fyRegisterSW();if(!reg)return;
+ try{const sub=await reg.pushManager.getSubscription();
+  fyPushSubEndpoint=sub?sub.endpoint:null;
+  /* Signed-in student + existing device subscription: (re)attach it to
+     THIS account so a shared phone never alerts the previous student. */
+  if(sub&&me&&isApprovedMe()&&fyPushPermission()==="granted"){
+   fyPushCall({action:"subscribe",subscription:sub.toJSON(),user_agent:navigator.userAgent}).catch(()=>{});}
+ }catch(e){}
+ fyPaintPushUi();}
+async function fyEnablePush(){if(fyPushBusy)return;
+ if(!me||!isApprovedMe()){toast("Log in as an approved student first, then enable notifications.");return;}
+ if(fyIsIOS()&&!fyIsStandalone()){toast("🍎 Tap Share → Add to Home Screen, open FUTES Yard from the icon, then enable notifications.");return;}
+ if(!fyPushSupported()){toast("This browser cannot do phone notifications — try Chrome, or Add to Home Screen on iPhone.");return;}
+ fyPushBusy=true;fyPaintPushUi();
+ try{
+  const perm=await Notification.requestPermission();
+  if(perm!=="granted"){toast(perm==="denied"?"🚫 Blocked: address-bar 🔒 → Site settings → Notifications → Allow, then tap Enable again.":"Notifications not allowed yet — tap Enable when ready.");return;}
+  const reg=await fyRegisterSW();if(!reg)throw new Error("Service worker could not start on this browser");
+  await navigator.serviceWorker.ready;
+  const keyData=await fyPushCall({action:"public-key"});
+  const publicKey=keyData&&(keyData.publicKey||keyData.public_key);
+  if(!publicKey)throw new Error("Notification service is not switched on yet");
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:fyUrlB64ToUint8(publicKey)});
+  await fyPushCall({action:"subscribe",subscription:sub.toJSON(),user_agent:navigator.userAgent});
+  fyPushSubEndpoint=sub.endpoint;
+  try{localStorage.setItem(fyScopedKey("fy_push_prompt_dismissed"),"1");}catch(e){}
+  toast("🔔 Phone notifications on — new messages will alert this phone.");
+ }catch(e){toast("⚠️ Could not turn on notifications: "+fyErrText(e));}
+ finally{fyPushBusy=false;fyPaintPushUi();if(curView==="home")renderHome();}}
+async function fyDisablePush(){if(fyPushBusy)return;
+ if(!confirm("Turn off phone notifications on this device? Messages will still show inside FUTES Yard."))return;
+ fyPushBusy=true;fyPaintPushUi();
+ try{const reg=await fyRegisterSW();
+  const sub=reg?await reg.pushManager.getSubscription():null;
+  const endpoint=sub?sub.endpoint:fyPushSubEndpoint;
+  if(endpoint){try{await fyPushCall({action:"unsubscribe",endpoint:endpoint});}catch(e){}}
+  if(sub)await sub.unsubscribe();
+  fyPushSubEndpoint=null;fySyncAppBadge(0,true);
+  toast("🔕 Phone notifications off on this device.");
+ }catch(e){toast("⚠️ Could not turn off notifications: "+fyErrText(e));}
+ finally{fyPushBusy=false;fyPaintPushUi();if(curView==="home")renderHome();}}
+async function fyPushDetachForLogout(){try{
+  if(!fyPushSubEndpoint)return;
+  await Promise.race([fyPushCall({action:"unsubscribe",endpoint:fyPushSubEndpoint}),
+   new Promise(res=>setTimeout(res,2500))]);
+ }catch(e){}}
+function fySyncAppBadge(n,force){const count=Math.max(0,Math.floor(Number(n)||0));
+ if(!force&&count===fyLastBadge)return;fyLastBadge=count;
+ try{localStorage.setItem("fy_badge_count",String(count));}catch(e){}
+ try{if(navigator.setAppBadge){if(count>0)navigator.setAppBadge(count).catch(()=>{});
+   else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});}}catch(e){}
+ try{const c=navigator.serviceWorker&&navigator.serviceWorker.controller;
+  if(c)c.postMessage({type:"fy-set-badge",count:count});}catch(e){}}
+function fyNotifyPush(messageId){try{
+  if(!messageId||!/^[0-9a-f-]{36}$/i.test(String(messageId)))return;
+  fyPushCall({action:"notify",message_id:String(messageId)},{keepalive:true}).catch(()=>{});
+ }catch(e){}}
+function fyHandlePushHash(){const h=(location.hash||"").replace("#","");
+ if(h!=="chats"&&h!=="groups")return;
+ try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
+ show(h);try{loadAllChatMessages();}catch(e){}}
+window.addEventListener("hashchange",fyHandlePushHash);
 if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
 $("view-home").innerHTML='<div class="card"><p class="muted">Loading FUTES Yard…</p></div>';
-setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();let _rv=null;try{_rv=JSON.parse(sessionStorage.getItem("fy_restore")||"null");sessionStorage.removeItem("fy_restore");}catch(e){}if(pendingApproval())show("waiting");else if(_rv&&Date.now()-_rv.at<120000&&_rv.view&&document.getElementById("view-"+_rv.view)){show(_rv.view);setTimeout(()=>window.scrollTo(0,_rv.y||0),80);}else show("home");if(me&&me.id){loadWalletBackend(true);refreshMyProfile(false);}else loadRealData();},450);
+setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();let _rv=null;try{_rv=JSON.parse(sessionStorage.getItem("fy_restore")||"null");sessionStorage.removeItem("fy_restore");}catch(e){}if(pendingApproval())show("waiting");else if(_rv&&Date.now()-_rv.at<120000&&_rv.view&&document.getElementById("view-"+_rv.view)){show(_rv.view);setTimeout(()=>window.scrollTo(0,_rv.y||0),80);}else show("home");if(me&&me.id){loadWalletBackend(true);refreshMyProfile(false);}else loadRealData();fyHandlePushHash();fyPushInit();},450);
 setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();fyRefreshAnonBadge({toast:true});fyRefreshArenaBadge({toast:true});if(curView==="arena"||curView==="home")loadArena();fyCoinPoll();}},15000);
 setInterval(()=>{heartbeat();},60000);
 loadPayAccount();
 if(sb){try{sb.auth.onAuthStateChange((event,session)=>{const uid=session&&session.user?String(session.user.id):null;
 if(event==="TOKEN_REFRESHED"||event==="USER_UPDATED"){if(uid&&me&&String(me.id)===uid){fySessionUid=uid;return;}}
 if(event==="SIGNED_OUT"){if(me||fySessionUid){fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");setTimeout(()=>{renderAll();show("home");},0);}return;}
-if(uid&&(!me||String(me.id)!==uid)){setTimeout(async()=>{const r=await syncAuthIdentity();if(r==="switched"){renderAll();show(pendingApproval()?"waiting":"home");if(!pendingApproval())loadRealData();}},0);}});}catch(e){}
+if(uid&&(!me||String(me.id)!==uid)){setTimeout(async()=>{const r=await syncAuthIdentity();if(r==="switched"){renderAll();show(pendingApproval()?"waiting":"home");if(!pendingApproval())loadRealData();fyPushInit();}},0);}});}catch(e){}
 try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>{loadRealData();fyRefreshAnonBadge({toast:true});})
 .on("postgres_changes",{event:"DELETE",schema:"public",table:"posts"},p=>{const did=p.old&&p.old.id?String(p.old.id):"";if(did){anonPosts=anonPosts.filter(x=>String(x.id)!==did);anonComments=anonComments.filter(c=>String(c.post_id)!==did);anonReactions=anonReactions.filter(r=>String(r.post_id)!==did);fyMyAnonIds.delete(did);if(curView==="anon")renderAnon();}loadAnon(true);fyRefreshAnonBadge();})
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>onRealtimeMsg(p))
