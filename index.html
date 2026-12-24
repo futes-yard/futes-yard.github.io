@@ -281,6 +281,9 @@ body.dark .fyTopMenu button:hover{background:#1d3325}
 body.dark .fyTopMenu button.on{background:#2a1c0d}
 .fyTopMenu .fyMenuSub{display:block;font-size:12px;color:var(--mut);font-weight:400;margin-top:1px}
 .fyMenuSep{height:1px;background:var(--line);margin:5px 8px}
+.fyDiag{margin:10px 0;border:1px solid var(--line);border-radius:12px;padding:6px 12px}
+.fyDiagRow{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.fyDiagRow:last-of-type{border-bottom:0}.fyDiagRow span{color:var(--mut)}.fyDiagRow b{text-align:right}
 @media(max-width:640px){
  #who{order:0;width:auto;justify-content:flex-end;margin-left:auto;flex-wrap:nowrap}
  #who .badge.orange{display:none}
@@ -515,7 +518,10 @@ body.fyChatsView #toast{bottom:calc(86px + env(safe-area-inset-bottom));z-index:
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-call-diagnosis-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-badge-install-1";window.FY_BUILD=FY_BUILD;
+window.__fyInstallPrompt=null;
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__fyInstallPrompt=e;try{if(typeof fyPaintPushUi==="function")fyPaintPushUi();}catch(_){}});
+window.addEventListener("appinstalled",function(){window.__fyInstallPrompt=null;try{if(typeof toast==="function")toast("📲 FUTES Yard installed — open it from the home-screen icon and enable notifications there.");if(typeof fyPaintPushUi==="function")fyPaintPushUi();}catch(_){}});
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -1094,14 +1100,15 @@ return '<div class="card" style="border:2px solid var(--orange);cursor:pointer" 
 function fyTopMenuHtml(active){
 let items="";
 if(!me){
-items='<button class="'+(active==="auth"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'auth\')">👤 Join / Log in</button>';
+items='<button class="'+(active==="auth"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'auth\')">👤 Join / Log in</button>'+fyInstallMenuItemHtml();
 }else if(pendingApproval()){
-items='<button onclick="event.stopPropagation();fyMenuEdit()">⚙️ Edit profile</button><div class="fyMenuSep"></div><button onclick="event.stopPropagation();fyMenuLogout()">🚪 Log out</button>';
+items='<button onclick="event.stopPropagation();fyMenuEdit()">⚙️ Edit profile</button>'+fyInstallMenuItemHtml()+'<div class="fyMenuSep"></div><button onclick="event.stopPropagation();fyMenuLogout()">🚪 Log out</button>';
 }else{
 items='<button class="'+(active==="wallet"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'wallet\')"><span class="grow">🪙 Wallet<span class="fyMenuSub">Buy / sell coins · 🪙 '+fmtCoins(wallet.balance)+' tradable · 🎁 '+fmtCoins(wallet.bonus||0)+' bonus locked</span></span></button>'
 +'<button class="'+(active==="checkin"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'checkin\')">📍 Check-in</button>'
 +'<button onclick="event.stopPropagation();fyMenuEdit()">⚙️ Edit profile</button>'
 +(fyIsAdminUser()?'<button class="'+(active==="admin"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'admin\')"><span class="grow">🛡️ Admin'+fyAdminPurchaseBadgeHtml()+(fyAdminPurchaseCountKnown&&fyAdminPurchaseCount>0?'<span class="fyMenuSub">🧾 '+fyAdminPurchaseCount+' coin purchase'+(fyAdminPurchaseCount===1?"":"s")+' waiting approval</span>':"")+'</span></button>':"")
++fyInstallMenuItemHtml()
 +fyPushMenuItemHtml()
 +'<div class="fyMenuSep"></div><button onclick="event.stopPropagation();fyMenuLogout()">🚪 Log out</button>';
 }
@@ -1203,7 +1210,7 @@ const _arenaUnread=(me&&!pendingApproval())?fyArenaUnread:0;
 $("nav").innerHTML=items.map(i=>{const _b=i[0]==="chats"?_dmUnread:i[0]==="groups"?_groupUnread:i[0]==="anon"?_anonUnread:i[0]==="arena"?_arenaUnread:0;return '<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+(_b?'<span class="navBadge">'+_b+'</span>':'')+"</button>";}).join("");
 $("who").innerHTML=fyBellHtml()+fyDarkBtnHtml()+(me?'<span onclick="event.stopPropagation();openProfile(\''+me.id+'\')" title="My profile — tap to edit display name and picture" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">'+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+"<span class=\"badge orange\">"+esc(me.name)+" · "+esc(me.level)+"L</span></span>"+fyHeaderCoinHtml():"")+fyTopMenuHtml(active);fyRestoreTopMenu();
 if(me&&me.id&&typeof loadWalletBackend==="function"){try{loadWalletBackend();}catch(e){}}
-fySyncAppBadge(_dmUnread+_groupUnread);
+if(window.__fyChatsLoadedOnce)fySyncAppBadge(_dmUnread+_groupUnread);
 }
 
 function postCard(p){return '<div class="card"><div class="row">'+fyAvatarHtml(p)+'<div class="grow"><b>'+esc(p.name)+'</b>'+(p.badge?' <span class="badge orange">'+esc(badgeLabel(p.badge,p.badge_label))+'</span>':'')+locBadge(p)+fyCoinBadgeHtml(p.author_id)+'  <span class="muted">'+esc(p.dept)+(p.level?' · '+esc(p.level)+'L':'')+' · '+esc(p.when)+'</span></div></div><p>'+esc(p.body)+'</p></div>';}
@@ -1479,7 +1486,7 @@ async function selectMessages(q){let r=await q(MSG_COLS);if(r.error)r=await q("i
 async function loadAllChatMessages(){if(!sb)return;const _sync=await syncAuthIdentity();if(_sync==="switched"){renderAll();if(!pendingApproval())loadRealData();return;}if(!me||!me.id||pendingApproval())return;try{
 restoreFailedMsgs();
 const r=await selectMessages(cols=>sb.from("messages").select(cols).order("created_at",{ascending:false}).limit(800));
-if(!Array.isArray(r.data))return;const rows=r.data.map(normalizeMsg).slice().reverse();await fetchMissingStudents(rows.map(m=>m.sender_id));const byCtx={};
+if(!Array.isArray(r.data))return;window.__fyChatsLoadedOnce=true;const rows=r.data.map(normalizeMsg).slice().reverse();await fetchMissingStudents(rows.map(m=>m.sender_id));const byCtx={};
 rows.forEach(raw=>{const ctx=ctxForMsg(raw);if(!ctx)return;(byCtx[ctx]=byCtx[ctx]||[]).push(mapChatMsgs([raw])[0]);});
 Object.keys(byCtx).forEach(ctx=>{const list=listForCtx(ctx);storedFailedMsgs().filter(f=>f._ctx===ctx&&byCtx[ctx].some(m=>String(m.sender_id)===String(me.id)&&(m.body||"")===(f.body||"")&&(m.media_type||null)===(f.media_type||null)&&Math.abs(msgMs(m)-msgMs(f))<180000)).forEach(f=>removeFailedMsg(f.id));const cleanList=list.filter(m=>!(m.failed&&byCtx[ctx].some(x=>String(x.sender_id)===String(me.id)&&(x.body||"")===(m.body||"")&&(x.media_type||null)===(m.media_type||null)&&Math.abs(msgMs(x)-msgMs(m))<180000)));const merged=mergeLocalMsgs(byCtx[ctx],cleanList);
 if(ctx.startsWith("dept:"))deptMsgs[ctx.slice(5)]=merged;else if(ctx.startsWith("dm:"))dmMsgs[ctx.slice(3)]=merged;else{const g=groups.find(x=>String(x.id)===ctx.slice(6));if(g)g.msgs=merged;}});
@@ -1488,7 +1495,7 @@ if(sig!==chatSig){chatSig=sig;renderChats();renderGroups();renderNav(curView);
 if(curDeptLevel&&isChatOpen(deptCtx()))renderDeptChat();
 if(curDmId&&isChatOpen("dm:"+curDmId))renderDM(curDmId);
 if(fyWaRoomCtx)fyRenderRoomMessages(fyWaRoomCtx);
-if(fyGroupRoomCtx)fyRenderRoomMessages(fyGroupRoomCtx);}
+if(fyGroupRoomCtx)fyRenderRoomMessages(fyGroupRoomCtx);}fySyncExactBadge();
 }catch(e){}}
 function onRealtimeMsg(payload){const raw=payload.new?normalizeMsg(payload.new):null;if(!raw)return;const ctx=ctxForMsg(raw);if(!ctx)return;const list=listForCtx(ctx);const mapped=mapChatMsgs([raw])[0];fetchMissingStudents([raw.sender_id]).then(()=>{const m2=list.find(x=>String(x.id)===String(raw.id));const st=students.find(x=>String(x.id)===String(raw.sender_id));if(m2&&st){m2.from=st.name;m2.sender_dept=st.dept||"";m2.sender_level=st.level||"";}fyRenderInboxForCtx(ctx);renderNav(curView);if(isChatOpen(ctx)){if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:"))renderDM(ctx.slice(3));else fyRenderRoomMessages(ctx);}});
 let i=list.findIndex(m=>String(m.id)===String(raw.id));
@@ -2603,7 +2610,7 @@ if(!prof||prof.approved!==true){await ensureMyProfile();const again=await sb.fro
 await checkAmIAdmin();if(me.is_admin)me.approved=true;fyClearChatState();}
 else{toast("Backend not connected — please try again shortly.");return;}
 localStorage.setItem("fy_me",JSON.stringify(me));restoreFailedMsgs();if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];fyClearDebateState();toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");return;}toast("Welcome back");renderAll();show("home");loadWalletBackend(true);loadRealData();}
-async function logout(){try{await fyPushDetachForLogout();}catch(e){}try{if(sb){const{error}=await sb.auth.signOut();if(error)toast("Sign-out warning: "+error.message);}}catch(e){toast("Sign-out warning: "+fyErrText(e));}if(typeof fyOwner!=="undefined"){fyOwner=false;fyAdminVerified=false;}fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
+async function logout(){try{await fyPushDetachForLogout();}catch(e){}try{fySyncAppBadge(0,true);}catch(e){}try{if(sb){const{error}=await sb.auth.signOut();if(error)toast("Sign-out warning: "+error.message);}}catch(e){toast("Sign-out warning: "+fyErrText(e));}if(typeof fyOwner!=="undefined"){fyOwner=false;fyAdminVerified=false;}fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
 function fyRenderLegacyAdmin(){if(!fyIsAdminUser()){$("view-admin").innerHTML='<div class="card">Admin only.</div>';return;}
 $("view-admin").innerHTML='<h2>🛡️ Admin</h2><div class="card"><h3>Private check-ins</h3><p class="muted">Loaded from backend; only this account can read them.</p><div id="adminCheckins">—</div></div>'+
 '<div class="card"><h3>Reports</h3><div id="adminReports">—</div></div>'+
@@ -2626,46 +2633,112 @@ if(e.key==="d")toggleDark();if(e.key==="h")show("home");if(e.key==="f")show("fac
    Muted chats: mute is a local browser preference, so the server cannot
    skip muted chats for push; blocks are server-side and are respected. */
 let fyPushSubEndpoint=null,fyPushBusy=false,fyPushReg=null,fyLastBadge=-1;
+let fyPushServerSaved=null,fyPushServerErr="",fyPushInitDone=false;
+let fyBadgeTestUntil=0,fyBadgeTestMsg="",fyBadgeLastErr="";
 function fyPushSupported(){return "serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;}
 function fyIsIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
 function fyIsStandalone(){try{return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}catch(e){return false;}}
+function fyBadgeSupported(){try{return typeof navigator.setAppBadge==="function";}catch(e){return false;}}
+function fyUnreadTotal(){try{return Math.max(0,(typeof dmUnread==="function"?dmUnread():0)+(typeof groupUnread==="function"?groupUnread():0));}catch(e){return 0;}}
 function fyPushPermission(){try{return ("Notification" in window)?Notification.permission:"unsupported";}catch(e){return "unsupported";}}
-function fyPushState(){ /* unsupported|ios-install|blocked|enabled|off */
+function fyPushState(){ /* unsupported|ios-install|blocked|checking|retry|enabled|off
+   "enabled" ONLY when the server confirmed it saved this device's
+   subscription — permission + a local subscription is not enough. */
  if(!fyPushSupported())return fyIsIOS()&&!fyIsStandalone()?"ios-install":"unsupported";
  const perm=fyPushPermission();
  if(perm==="denied")return "blocked";
- if(perm==="granted"&&fyPushSubEndpoint)return "enabled";
+ if(perm==="granted"&&fyPushSubEndpoint){
+  if(fyPushServerSaved===true)return "enabled";
+  if(fyPushServerSaved===false)return "retry";
+  return "checking";}
+ if(perm==="granted"&&!fyPushInitDone)return "checking";
  return "off";}
 function fyPushStatusLine(){const st=fyPushState();
- if(st==="enabled")return "✅ On — new messages can alert this phone, and the home-screen icon shows the unread count.";
- if(st==="blocked")return "🚫 Blocked in browser settings. Tap the 🔒/site-settings icon by the address bar → Notifications → Allow, then come back and tap Enable.";
+ if(st==="enabled"){
+  if(fyIsStandalone()&&fyBadgeSupported())return "✅ On — new messages alert this phone, and the home-screen icon shows the unread number (some launchers show a dot only).";
+  if(!fyIsStandalone())return "✅ Alerts are on in this browser, but the home-screen icon badge needs the installed app. Install below, open FUTES Yard from the icon, and enable notifications there.";
+  return "✅ Alerts are on. This browser/launcher does not support an icon badge number.";}
+ if(st==="retry")return "⚠️ Permission is allowed, but the server did not save this phone yet"+(fyPushServerErr?" ("+esc(fyPushServerErr)+")":"")+". Alerts and badge will not arrive until you tap Retry.";
+ if(st==="checking")return "Checking notification setup on the server…";
+ if(st==="blocked")return "🚫 Blocked in browser settings. Tap the 🔒/site-settings icon by the address bar → Notifications → Allow, then come back and tap Enable. In the installed app: phone Settings → Apps → FUTES Yard/Chrome → Notifications → Allow.";
  if(st==="ios-install")return "🍎 iPhone: first tap Share → Add to Home Screen, open FUTES Yard from the home-screen icon, then enable notifications there.";
  if(st==="unsupported")return "This browser cannot do phone notifications. Try Chrome on Android, or Add to Home Screen on iPhone (iOS 16.4+).";
- return "Get alerted for new DMs and group messages even when FUTES Yard is closed, with the unread number on the home-screen icon.";}
-function fyPushInnerHtml(){const st=fyPushState();const busy=fyPushBusy;
+ return "Get alerted for new DMs and group messages even when FUTES Yard is closed, with the unread number on the installed app icon.";}
+function fyInstallState(){ /* standalone|prompt|ios|guidance */
+ if(fyIsStandalone())return "standalone";
+ if(window.__fyInstallPrompt)return "prompt";
+ if(fyIsIOS())return "ios";
+ return "guidance";}
+function fyInstallHtml(){const st=fyInstallState();
+ if(st==="standalone")return '<p class="muted" style="margin:4px 0 8px">✅ <b>Installed app</b> — you opened FUTES Yard from the home-screen icon (no address bar).</p>';
+ if(st==="prompt")return '<button class="btn orange" style="margin:4px 0 8px" onclick="fyInstallAction()">📲 Install FUTES Yard app</button><p class="muted" style="margin:0 0 8px">Installs like a real app — the home-screen icon can then show the unread badge/dot.</p>';
+ if(st==="ios")return '<p class="muted" style="margin:4px 0 8px">🍎 <b>iPhone:</b> in Safari tap <b>Share → Add to Home Screen</b>, then open FUTES Yard from that icon and enable notifications there. Badge/alerts do not work from a Safari tab.</p>';
+ return '<p class="muted" style="margin:4px 0 8px">📲 <b>For the icon badge:</b> open this link in <b>Chrome</b> → <b>⋮ → Install app</b>. A shortcut added from Opera, Facebook, WhatsApp or TikTok browser will <b>not</b> show a badge. If tapping your icon shows an address bar, it is a shortcut — remove it and install from Chrome.</p>';}
+async function fyInstallAction(){const p=window.__fyInstallPrompt;
+ if(!p){fyInstallMenuAction();return;}
+ try{p.prompt();const choice=await p.userChoice;
+  if(choice&&choice.outcome==="accepted"){window.__fyInstallPrompt=null;toast("📲 Installing… then open FUTES Yard from the home-screen icon and enable notifications there.");}
+  else toast("Install cancelled — you can install anytime from the ⋮ menu.");
+ }catch(e){toast("⚠️ Install did not start: "+fyErrText(e)+" — try Chrome ⋮ → Install app.");}
+ fyPaintPushUi();}
+function fyInstallMenuItemHtml(){const st=fyInstallState();
+ const sub=st==="standalone"?"Opened as installed app ✓":st==="prompt"?"Home-screen icon + unread badge":st==="ios"?"Share → Add to Home Screen":"Chrome ⋮ → Install app (not a shortcut)";
+ const label=st==="standalone"?"📲 Installed app ✓":"📲 Install FUTES Yard app";
+ return '<button onclick="event.stopPropagation();fyInstallMenuAction()"><span class="grow">'+label+'<span class="fyMenuSub">'+sub+'</span></span></button>';}
+function fyOpenPushCard(){if(me&&!pendingApproval()&&typeof openProfile==="function"){openProfile(me.id);setTimeout(()=>{const el=document.getElementById("fyPushCard");if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"start"});},350);return true;}return false;}
+function fyInstallMenuAction(){fyCloseTopMenu();const st=fyInstallState();
+ if(st==="prompt"){fyInstallAction();return;}
+ if(st==="standalone"){toast("✅ Already installed — you opened FUTES Yard as an app.");return;}
+ if(fyOpenPushCard()){toast("📲 Install steps + badge check are in the Phone notifications card.");return;}
+ toast(fyIsIOS()?"🍎 Safari Share → Add to Home Screen, then open from the icon.":"📲 Open in Chrome → ⋮ → Install app. A shortcut from Opera/in-app browser will not badge.");}
+function fyDiagRowsHtml(){const perm=fyPushPermission();
+ const permTxt=perm==="granted"?"Allowed ✓":perm==="denied"?"Blocked ✗":perm==="default"?"Not asked yet":"Not supported";
+ const serverTxt=fyPushServerSaved===true?"Yes ✓":fyPushServerSaved===false?"No ✗ — tap Retry":(fyPushSubEndpoint?"Checking…":"—");
+ const rows=[
+  ["Opened as installed app",fyIsStandalone()?"Yes ✓":"No — browser/shortcut"],
+  ["Notifications permission",permTxt],
+  ["Push subscribed on this device",fyPushSubEndpoint?"Yes":"No"],
+  ["Saved on server",serverTxt],
+  ["Badge supported on this browser",fyBadgeSupported()?"Yes":"No"],
+  ["Current unread messages",String(fyUnreadTotal())]];
+ let h='<div class="fyDiag">'+rows.map(r=>'<div class="fyDiagRow"><span>'+r[0]+'</span><b>'+esc(r[1])+'</b></div>').join("");
+ if(fyBadgeTestMsg)h+='<p class="muted" style="margin:8px 0 2px">'+esc(fyBadgeTestMsg)+'</p>';
+ else if(fyBadgeLastErr)h+='<p class="muted" style="margin:8px 0 2px">Last badge error: '+esc(fyBadgeLastErr)+'</p>';
+ return h+'</div>';}
+function fyPushInnerHtml(full){const st=fyPushState();const busy=fyPushBusy;
  let btn="";
  if(st==="off"||st==="blocked")btn='<button class="btn orange" '+(busy?"disabled":"")+' onclick="fyEnablePush()">'+(busy?"Turning on…":"🔔 Enable phone notifications")+'</button>';
+ else if(st==="retry")btn='<button class="btn orange" '+(busy?"disabled":"")+' onclick="fyEnablePush()">'+(busy?"Retrying…":"🔁 Retry — finish turning on notifications")+'</button>';
+ else if(st==="checking")btn='<button class="btn ghost" disabled>Checking setup…</button>';
  else if(st==="enabled")btn='<button class="btn ghost" '+(busy?"disabled":"")+' onclick="fyDisablePush()">'+(busy?"Turning off…":"Turn off notifications")+'</button>';
- return '<p class="muted" style="margin:4px 0 8px">'+fyPushStatusLine()+'</p>'+btn;}
+ let h='<p class="muted" style="margin:4px 0 8px">'+fyPushStatusLine()+'</p>'+fyInstallHtml()+btn;
+ if(full)h+=fyDiagRowsHtml()
+  +'<div class="filterBtns"><button class="btn ghost" onclick="fyBadgeTest()">🔢 Test badge</button><button class="btn ghost" onclick="fyBadgeClear()">Clear badge</button></div>'
+  +'<p class="muted" style="margin:8px 0 0">Test badge sets the icon to unread + 1; press Home and look at the icon. It returns to the exact unread count when you reopen FUTES Yard or read messages. Some Android launchers show a <b>dot only</b>, not a number — if nothing shows, turn on <b>App icon badges</b> (Samsung: Settings → Notifications → Advanced settings) or <b>Notification dots</b> (Pixel/other: long-press home screen → Home settings). Address bar visible after tapping the icon = shortcut, not installed app.</p>';
+ return h;}
 function fyPushCardHtml(){if(!me||pendingApproval())return "";
- return '<div class="card"><h3 style="margin-top:0">🔔 Phone notifications</h3><div data-fy-push-ui>'+fyPushInnerHtml()+'</div></div>';}
+ return '<div class="card" id="fyPushCard"><h3 style="margin-top:0">🔔 Phone notifications</h3><div data-fy-push-ui="full">'+fyPushInnerHtml(true)+'</div></div>';}
 function fyPushPromptHtml(){if(!me||pendingApproval())return "";
- const st=fyPushState();if(st==="enabled"||st==="unsupported"||st==="blocked")return "";
+ const st=fyPushState();
+ if(st==="unsupported"||st==="blocked")return "";
+ if(st==="enabled"&&fyIsStandalone())return "";
  try{if(localStorage.getItem(fyScopedKey("fy_push_prompt_dismissed"))==="1")return "";}catch(e){}
- return '<div class="card" style="border:2px solid var(--orange)"><h3 style="margin-top:0">🔔 Never miss a message</h3><div data-fy-push-ui>'+fyPushInnerHtml()+'</div>'
+ const title=(st==="enabled"&&!fyIsStandalone())?"📲 Install for icon badge":"🔔 Never miss a message";
+ return '<div class="card" style="border:2px solid var(--orange)"><h3 style="margin-top:0">'+title+'</h3><div data-fy-push-ui="mini">'+fyPushInnerHtml(false)+'</div>'
  +'<button class="btn ghost" style="margin-top:8px" onclick="fyDismissPushPrompt()">Not now</button></div>';}
 function fyDismissPushPrompt(){try{localStorage.setItem(fyScopedKey("fy_push_prompt_dismissed"),"1");}catch(e){}
  document.querySelectorAll("[data-fy-push-ui]").forEach(el=>{const card=el.closest(".card");if(card&&card.querySelector("button[onclick*=fyDismissPushPrompt]"))card.remove();});}
 function fyPushMenuItemHtml(){const st=fyPushState();
- const sub=st==="enabled"?"On — tap to turn off":st==="blocked"?"Blocked in browser settings":st==="ios-install"?"Add to Home Screen first":st==="unsupported"?"Not supported on this browser":"Off — tap to turn on";
+ const sub=st==="enabled"?(fyIsStandalone()?"On — alerts + icon badge":"On — install app for icon badge"):st==="retry"?"Needs retry — tap to finish":st==="checking"?"Checking setup…":st==="blocked"?"Blocked in browser settings":st==="ios-install"?"Add to Home Screen first":st==="unsupported"?"Not supported on this browser":"Off — tap to turn on";
  return '<button onclick="event.stopPropagation();fyPushMenuAction()"><span class="grow">🔔 Phone notifications<span class="fyMenuSub">'+sub+'</span></span></button>';}
-function fyPaintPushUi(){document.querySelectorAll("[data-fy-push-ui]").forEach(el=>{el.innerHTML=fyPushInnerHtml();});
+function fyPaintPushUi(){document.querySelectorAll("[data-fy-push-ui]").forEach(el=>{el.innerHTML=fyPushInnerHtml(el.getAttribute("data-fy-push-ui")==="full");});
  try{renderNav(curView);}catch(e){}}
 async function fyPushMenuAction(){fyCloseTopMenu();const st=fyPushState();
  if(st==="enabled"){fyDisablePush();return;}
- if(st==="ios-install"){toast("🍎 Tap Share → Add to Home Screen, open FUTES Yard from the icon, then enable notifications.");return;}
- if(st==="unsupported"){toast("This browser cannot do phone notifications — try Chrome, or Add to Home Screen on iPhone.");return;}
- if(st==="blocked"){toast("🚫 Notifications blocked: address-bar 🔒 → Site settings → Notifications → Allow, then tap Enable again.");return;}
+ if(st==="checking"){toast("Checking notification setup… open your profile → Phone notifications card for the result.");return;}
+ if(st==="ios-install"){if(!fyOpenPushCard())toast("🍎 Tap Share → Add to Home Screen, open FUTES Yard from the icon, then enable notifications.");return;}
+ if(st==="unsupported"){if(!fyOpenPushCard())toast("This browser cannot do phone notifications — try Chrome, or Add to Home Screen on iPhone.");return;}
+ if(st==="blocked"){if(!fyOpenPushCard())toast("🚫 Notifications blocked: address-bar 🔒 → Site settings → Notifications → Allow, then tap Enable again.");return;}
  fyEnablePush();}
 function fyPushFnUrl(){return (cfg.supabaseUrl||"").replace(/\/+$/,"")+"/functions/v1/push-notify";}
 async function fyPushHeaders(){let token=cfg.supabaseAnonKey||"";
@@ -2684,21 +2757,32 @@ async function fyRegisterSW(){if(fyPushReg)return fyPushReg;
  if(location.protocol!=="https:"&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1")return null;
  try{fyPushReg=await navigator.serviceWorker.register("sw.js",{scope:"./"});
   navigator.serviceWorker.addEventListener("message",fySwMessage);
+  if(!window.__fySwCtlHook){window.__fySwCtlHook=true;
+   navigator.serviceWorker.addEventListener("controllerchange",()=>{fySyncExactBadge(true);fyPaintPushUi();});}
+  try{await fyPushReg.update();}catch(e){}
   return fyPushReg;}catch(e){return null;}}
 function fySwMessage(ev){const d=ev.data||{};
- if(d.type==="fy-navigate"&&(d.view==="chats"||d.view==="groups")){show(d.view);try{loadAllChatMessages();}catch(e){}}
+ if(d.type==="fy-navigate"&&(d.view==="chats"||d.view==="groups")){show(d.view);try{loadAllChatMessages();}catch(e){}fySyncExactBadge(true);}
  else if(d.type==="fy-push-subscription-change"){fyPushSubEndpoint=d.subscription?d.subscription.endpoint:null;
-  if(d.subscription&&me&&isApprovedMe())fyPushCall({action:"subscribe",subscription:d.subscription,user_agent:navigator.userAgent}).catch(()=>{});
+  if(d.subscription&&me&&isApprovedMe()){fyPushServerSaved=null;
+   fyPushCall({action:"subscribe",subscription:d.subscription,user_agent:navigator.userAgent})
+    .then(()=>{fyPushServerSaved=true;fyPushServerErr="";fyPaintPushUi();})
+    .catch(e=>{fyPushServerSaved=false;fyPushServerErr=fyErrText(e);fyPaintPushUi();});}
   fyPaintPushUi();}}
-async function fyPushInit(){const reg=await fyRegisterSW();if(!reg)return;
+async function fyPushInit(){const reg=await fyRegisterSW();
+ if(!reg){fyPushInitDone=true;fyPaintPushUi();return;}
  try{const sub=await reg.pushManager.getSubscription();
   fyPushSubEndpoint=sub?sub.endpoint:null;
   /* Signed-in student + existing device subscription: (re)attach it to
-     THIS account so a shared phone never alerts the previous student. */
+     THIS account so a shared phone never alerts the previous student.
+     Only claim "enabled" after the server confirms the save. */
   if(sub&&me&&isApprovedMe()&&fyPushPermission()==="granted"){
-   fyPushCall({action:"subscribe",subscription:sub.toJSON(),user_agent:navigator.userAgent}).catch(()=>{});}
- }catch(e){}
- fyPaintPushUi();}
+   try{await fyPushCall({action:"subscribe",subscription:sub.toJSON(),user_agent:navigator.userAgent});
+    fyPushServerSaved=true;fyPushServerErr="";}
+   catch(e){fyPushServerSaved=false;fyPushServerErr=fyErrText(e);}}
+  else if(!sub){fyPushServerSaved=null;}
+ }catch(e){fyPushServerErr=fyErrText(e);}
+ fyPushInitDone=true;fyPaintPushUi();fySyncExactBadge(true);}
 async function fyEnablePush(){if(fyPushBusy)return;
  if(!me||!isApprovedMe()){toast("Log in as an approved student first, then enable notifications.");return;}
  if(fyIsIOS()&&!fyIsStandalone()){toast("🍎 Tap Share → Add to Home Screen, open FUTES Yard from the icon, then enable notifications.");return;}
@@ -2714,11 +2798,16 @@ async function fyEnablePush(){if(fyPushBusy)return;
   if(!publicKey)throw new Error("Notification service is not switched on yet");
   let sub=await reg.pushManager.getSubscription();
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:fyUrlB64ToUint8(publicKey)});
+  fyPushSubEndpoint=sub.endpoint;fyPushServerSaved=null;fyPushServerErr="";
   await fyPushCall({action:"subscribe",subscription:sub.toJSON(),user_agent:navigator.userAgent});
-  fyPushSubEndpoint=sub.endpoint;
+  fyPushServerSaved=true;
   try{localStorage.setItem(fyScopedKey("fy_push_prompt_dismissed"),"1");}catch(e){}
-  toast("🔔 Phone notifications on — new messages will alert this phone.");
- }catch(e){toast("⚠️ Could not turn on notifications: "+fyErrText(e));}
+  fySyncExactBadge(true);
+  toast(fyIsStandalone()&&fyBadgeSupported()?"🔔 Phone notifications on — alerts + unread badge on the app icon."
+   :!fyIsStandalone()?"🔔 Alerts on in this browser. For the icon badge, install the app and enable from the home-screen icon."
+   :"🔔 Phone notifications on. This browser does not support an icon badge number.");
+ }catch(e){fyPushServerErr=fyErrText(e);if(fyPushSubEndpoint)fyPushServerSaved=false;
+  toast("⚠️ Notifications not fully on: "+fyPushServerErr+" — open your profile → Phone notifications and tap Retry.");}
  finally{fyPushBusy=false;fyPaintPushUi();if(curView==="home")renderHome();}}
 async function fyDisablePush(){if(fyPushBusy)return;
  if(!confirm("Turn off phone notifications on this device? Messages will still show inside FUTES Yard."))return;
@@ -2728,7 +2817,7 @@ async function fyDisablePush(){if(fyPushBusy)return;
   const endpoint=sub?sub.endpoint:fyPushSubEndpoint;
   if(endpoint){try{await fyPushCall({action:"unsubscribe",endpoint:endpoint});}catch(e){}}
   if(sub)await sub.unsubscribe();
-  fyPushSubEndpoint=null;fySyncAppBadge(0,true);
+  fyPushSubEndpoint=null;fyPushServerSaved=null;fyPushServerErr="";fyBadgeTestUntil=0;fySyncAppBadge(0,true);
   toast("🔕 Phone notifications off on this device.");
  }catch(e){toast("⚠️ Could not turn off notifications: "+fyErrText(e));}
  finally{fyPushBusy=false;fyPaintPushUi();if(curView==="home")renderHome();}}
@@ -2736,14 +2825,64 @@ async function fyPushDetachForLogout(){try{
   if(!fyPushSubEndpoint)return;
   await Promise.race([fyPushCall({action:"unsubscribe",endpoint:fyPushSubEndpoint}),
    new Promise(res=>setTimeout(res,2500))]);
+  fyPushServerSaved=false;
  }catch(e){}}
+function fyPostBadgeToSW(count){return new Promise(resolve=>{
+ const target=(navigator.serviceWorker&&navigator.serviceWorker.controller)||(fyPushReg&&fyPushReg.active);
+ if(!target||!target.postMessage){
+  try{if(navigator.serviceWorker&&navigator.serviceWorker.ready)
+   navigator.serviceWorker.ready.then(reg=>{if(reg.active)reg.active.postMessage({type:"fy-set-badge",count:count});}).catch(()=>{});}catch(e){}
+  resolve(false);return;}
+ try{const ch=new MessageChannel();let done=false;
+  const to=setTimeout(()=>{if(!done){done=true;resolve(false);}},1500);
+  ch.port1.onmessage=ev=>{if(!done){done=true;clearTimeout(to);resolve(!!(ev.data&&ev.data.ok));}};
+  target.postMessage({type:"fy-set-badge",count:count},[ch.port2]);
+ }catch(e){try{target.postMessage({type:"fy-set-badge",count:count});}catch(_){}
+  resolve(false);}});}
 function fySyncAppBadge(n,force){const count=Math.max(0,Math.floor(Number(n)||0));
+ if(!force&&Date.now()<fyBadgeTestUntil)return;
  if(!force&&count===fyLastBadge)return;fyLastBadge=count;
  try{localStorage.setItem("fy_badge_count",String(count));}catch(e){}
- try{if(navigator.setAppBadge){if(count>0)navigator.setAppBadge(count).catch(()=>{});
-   else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});}}catch(e){}
- try{const c=navigator.serviceWorker&&navigator.serviceWorker.controller;
-  if(c)c.postMessage({type:"fy-set-badge",count:count});}catch(e){}}
+ try{if(navigator.setAppBadge){const pr=count>0?navigator.setAppBadge(count):(navigator.clearAppBadge?navigator.clearAppBadge():null);
+   if(pr&&pr.catch)pr.catch(e=>{fyBadgeLastErr=fyErrText(e);});}}catch(e){fyBadgeLastErr=fyErrText(e);}
+ fyPostBadgeToSW(count);}
+function fySyncExactBadge(force){
+ /* Never overwrite the push-set badge with a guessed 0 before the first
+    real chat load; after that, exact unread (DM + group, muted excluded)
+    is the truth on login/load/read/focus/visibility. */
+ if(!window.__fyChatsLoadedOnce)return;
+ fySyncAppBadge(fyUnreadTotal(),!!force);}
+async function fyBadgeTest(){const unread=fyUnreadTotal();const count=unread+1;
+ fyBadgeTestUntil=Date.now()+120000;fyLastBadge=count;
+ try{localStorage.setItem("fy_badge_count",String(count));}catch(e){}
+ let pageOk=false,pageErr="";
+ if(fyBadgeSupported()){try{await navigator.setAppBadge(count);pageOk=true;}catch(e){pageErr=fyErrText(e);}}
+ const swOk=await fyPostBadgeToSW(count);
+ if(!fyBadgeSupported())
+  fyBadgeTestMsg="✗ This browser has no Badging API, so no icon badge can show here. Android: install from Chrome (⋮ → Install app), open from the icon, allow notifications, test again. iPhone: Add to Home Screen, open from icon, allow notifications.";
+ else if(pageOk)
+  fyBadgeTestMsg="✓ Phone accepted test badge "+count+" (unread "+unread+" + 1). Press Home and look at the FUTES Yard icon. No number/dot? Launcher App icon badges/Notification dots may be OFF, or the icon is a shortcut (address bar shows when opened), not the installed app. Exact unread returns when you reopen or read messages.";
+ else
+  fyBadgeTestMsg="✗ Badge request failed: "+pageErr+" — usually the app is not installed, or notifications are not allowed. Install/open from the home-screen icon, allow notifications, then test again.";
+ if(swOk)fyBadgeTestMsg+=" Service worker confirmed.";
+ else if(fyBadgeSupported())fyBadgeTestMsg+=" Service worker did not confirm (page badge was still requested).";
+ fyBadgeLastErr=pageErr;
+ toast(pageOk?"🔢 Test badge "+count+" set — press Home and check the icon":"⚠️ Badge test failed — see the Phone notifications card");
+ fyPaintPushUi();}
+async function fyBadgeClear(){const unread=fyUnreadTotal();
+ fyBadgeTestUntil=Date.now()+120000;fyLastBadge=0;
+ try{localStorage.setItem("fy_badge_count","0");}catch(e){}
+ try{if(navigator.clearAppBadge)await navigator.clearAppBadge();
+  else if(navigator.setAppBadge)await navigator.setAppBadge(0);}catch(e){fyBadgeLastErr=fyErrText(e);}
+ await fyPostBadgeToSW(0);
+ fyBadgeTestMsg="Badge cleared. Exact unread ("+unread+") returns when you reopen FUTES Yard or read messages.";
+ toast("Badge cleared");fyPaintPushUi();}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)return;
+ fyBadgeTestUntil=0;fySyncExactBadge(true);
+ if(fyPushSubEndpoint&&fyPushServerSaved===false&&me&&isApprovedMe()&&fyPushPermission()==="granted")fyPushInit();
+ else fyPaintPushUi();});
+window.addEventListener("focus",()=>{if(Date.now()>=fyBadgeTestUntil)fySyncExactBadge(true);});
+window.addEventListener("pageshow",()=>{fyBadgeTestUntil=0;fySyncExactBadge(true);});
 function fyNotifyPush(messageId){try{
   if(!messageId||!/^[0-9a-f-]{36}$/i.test(String(messageId)))return;
   fyPushCall({action:"notify",message_id:String(messageId)},{keepalive:true}).catch(()=>{});

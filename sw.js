@@ -3,6 +3,8 @@
    from the network, so invisible updates and the same clean URL keep working
    exactly as before. The only stored value is the badge count (Cache API). */
 "use strict";
+/* FY_SW_VERSION="2026-12-24-badge-2" — bump on every sw.js change so
+   installed apps pick up the new worker; page updates stay network-only. */
 
 const FY_BADGE_CACHE = "fy-badge-v1";
 const FY_BADGE_KEY = "./__fy_badge_count__";
@@ -22,11 +24,12 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
-/* Network-first / pass-through: never serve a stale index.html. */
+/* Pass-through for page navigations only: never serve a stale index.html,
+   and never intercept media/config/API requests (range requests, uploads
+   and realtime must go straight to the network untouched). */
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
-  // Only handle same-origin navigations; everything else goes straight out.
+  if (req.method !== "GET" || req.mode !== "navigate") return;
   let url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
@@ -64,11 +67,21 @@ async function fySetBadgeCount(n) {
 
 self.addEventListener("message", (event) => {
   const data = event.data || {};
-  if (data.type === "fy-set-badge") {
-    event.waitUntil(fySetBadgeCount(data.count));
-  } else if (data.type === "fy-clear-badge") {
-    event.waitUntil(fySetBadgeCount(0));
-  }
+  if (data.type !== "fy-set-badge" && data.type !== "fy-clear-badge") return;
+  const wanted = data.type === "fy-clear-badge" ? 0 : data.count;
+  event.waitUntil((async () => {
+    const count = await fySetBadgeCount(wanted);
+    // Reply on the MessageChannel port so the page's badge test can prove
+    // the service-worker path worked instead of failing silently.
+    try {
+      const port = event.ports && event.ports[0];
+      if (port) port.postMessage({
+        ok: true,
+        count: count,
+        badgeSupported: !!(self.navigator && typeof self.navigator.setAppBadge === "function"),
+      });
+    } catch (e) { /* page already gone */ }
+  })());
 });
 
 self.addEventListener("push", (event) => {
