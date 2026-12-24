@@ -494,6 +494,33 @@ body.fyChatsView #toast{bottom:calc(86px + env(safe-area-inset-bottom));z-index:
  body.fyChatsView .fyWaRoom .waSend input{font-size:16px;padding:11px 14px}
  body.fyChatsView .fyWaRoom .waSend .iconBtn{width:37px;height:37px;min-height:37px}
 }
+
+/* Shareable install link sheet (?install=1 / #install) */
+#fyInstallSheet{position:fixed;inset:0;z-index:240;background:rgba(4,20,12,.66);display:flex;align-items:flex-end;justify-content:center;padding:0}
+#fyInstallSheet.hidden{display:none!important}
+.fyInstallBox{position:relative;width:min(560px,100%);max-height:94dvh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:26px 26px 0 0;padding:26px 22px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -18px 60px rgba(0,0,0,.4);text-align:center}
+.fyInstallClose{position:absolute;top:12px;right:12px;width:42px;height:42px;min-height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:19px;cursor:pointer}
+.fyInstallIcon{width:82px;height:82px;border-radius:22px;object-fit:cover;border:3px solid var(--orange);box-shadow:0 10px 28px rgba(11,107,58,.3)}
+.fyInstallBox h2{font-size:27px;margin:14px 0 6px;line-height:1.15}
+.fyInstallSub{color:var(--mut);font-size:15px;line-height:1.5;margin:0 auto 16px;max-width:440px}
+.fyInstallBenefits{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 18px}
+.fyInstallBenefits div{background:rgba(11,107,58,.08);border:1px solid var(--line);border-radius:14px;padding:11px 6px;font-size:12.5px;font-weight:700;line-height:1.35}
+body.dark .fyInstallBenefits div{background:rgba(255,255,255,.05)}
+.fyInstallBenefits span{display:block;font-size:22px;margin-bottom:4px}
+.fyInstallPrimary{display:block;width:100%;min-height:58px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--orange),#e85d04);color:#fff;font:inherit;font-size:18px;font-weight:900;cursor:pointer;padding:15px 18px;text-decoration:none;box-sizing:border-box}
+.fyInstallPrimary:disabled{opacity:.65;cursor:wait}
+.fyInstallContinue{width:100%;min-height:50px;margin-top:10px;border-radius:14px;border:1px solid var(--green);background:transparent;color:var(--green);font:inherit;font-weight:800;cursor:pointer}
+body.dark .fyInstallContinue{color:#7ee2a8;border-color:#2f9e63}
+.fyInstallSteps{text-align:left;margin:0 0 16px;padding:14px 16px 14px 38px;background:rgba(240,120,24,.09);border:1px solid rgba(240,120,24,.35);border-radius:16px;line-height:1.55;font-size:15px}
+.fyInstallSteps li{margin:7px 0}
+.fyInstallMsg{background:rgba(11,107,58,.1);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45;margin:0 0 14px}
+.fyInstallLinkRow{display:flex;gap:8px;margin-top:14px}
+.fyInstallLinkRow input{flex:1;min-width:0;margin:0;font-size:13px;text-align:left}
+.fyInstallLinkRow button{flex:none}
+.fyInstallFine{color:var(--mut);font-size:12.5px;line-height:1.45;margin:12px 0 0}
+body.fyInstallSheetOpen{overflow:hidden}
+@media(min-width:641px){#fyInstallSheet{align-items:center;padding:20px}.fyInstallBox{border-radius:26px;padding:30px 28px 24px}}
+@media(max-width:400px){.fyInstallBox{padding-left:16px;padding-right:16px}.fyInstallBox h2{font-size:24px}.fyInstallBenefits div{font-size:11.5px;padding:9px 4px}}
 </style></head><body>
 <header><div class="brand" id="fyBrand"><img class="crest" src="icon-192.png" alt="FUTES Yard logo"><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
 <div class="grow"></div><div id="who"></div></div>
@@ -515,13 +542,14 @@ body.fyChatsView #toast{bottom:calc(86px + env(safe-area-inset-bottom));z-index:
 <section id="view-admin" class="hidden"></section>
 <section id="view-announcements" class="hidden"></section>
 <section id="view-waiting" class="hidden"></section>
-<div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
+<div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div><div id="fyInstallSheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="fyInstallTitle" onclick="if(event.target===this)fyCloseInstallSheet()"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-badge-install-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-install-link-1";window.FY_BUILD=FY_BUILD;
 window.__fyInstallPrompt=null;
-window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__fyInstallPrompt=e;try{if(typeof fyPaintPushUi==="function")fyPaintPushUi();}catch(_){}});
-window.addEventListener("appinstalled",function(){window.__fyInstallPrompt=null;try{if(typeof toast==="function")toast("📲 FUTES Yard installed — open it from the home-screen icon and enable notifications there.");if(typeof fyPaintPushUi==="function")fyPaintPushUi();}catch(_){}});
+window.__fyInstallSheet={open:false,msg:"",busy:false,justInstalled:false};
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__fyInstallPrompt=e;try{if(typeof fyInstallPromptArrived==="function")fyInstallPromptArrived(e);else if(typeof fyPaintPushUi==="function")fyPaintPushUi();}catch(_){}});
+window.addEventListener("appinstalled",function(){window.__fyInstallPrompt=null;window.__fyInstallSheet.justInstalled=true;try{if(typeof fyInstallMarkInstalled==="function")fyInstallMarkInstalled();else{if(typeof toast==="function")toast("📲 FUTES Yard installed — open it from the home-screen icon and enable notifications there.");if(typeof fyPaintPushUi==="function")fyPaintPushUi();}}catch(_){}});
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -1100,15 +1128,15 @@ return '<div class="card" style="border:2px solid var(--orange);cursor:pointer" 
 function fyTopMenuHtml(active){
 let items="";
 if(!me){
-items='<button class="'+(active==="auth"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'auth\')">👤 Join / Log in</button>'+fyInstallMenuItemHtml();
+items='<button class="'+(active==="auth"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'auth\')">👤 Join / Log in</button>'+fyInstallMenuItemHtml()+fyCopyInstallLinkMenuItemHtml();
 }else if(pendingApproval()){
-items='<button onclick="event.stopPropagation();fyMenuEdit()">⚙️ Edit profile</button>'+fyInstallMenuItemHtml()+'<div class="fyMenuSep"></div><button onclick="event.stopPropagation();fyMenuLogout()">🚪 Log out</button>';
+items='<button onclick="event.stopPropagation();fyMenuEdit()">⚙️ Edit profile</button>'+fyInstallMenuItemHtml()+fyCopyInstallLinkMenuItemHtml()+'<div class="fyMenuSep"></div><button onclick="event.stopPropagation();fyMenuLogout()">🚪 Log out</button>';
 }else{
 items='<button class="'+(active==="wallet"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'wallet\')"><span class="grow">🪙 Wallet<span class="fyMenuSub">Buy / sell coins · 🪙 '+fmtCoins(wallet.balance)+' tradable · 🎁 '+fmtCoins(wallet.bonus||0)+' bonus locked</span></span></button>'
 +'<button class="'+(active==="checkin"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'checkin\')">📍 Check-in</button>'
 +'<button onclick="event.stopPropagation();fyMenuEdit()">⚙️ Edit profile</button>'
 +(fyIsAdminUser()?'<button class="'+(active==="admin"?"on":"")+'" onclick="event.stopPropagation();fyMenuGo(\'admin\')"><span class="grow">🛡️ Admin'+fyAdminPurchaseBadgeHtml()+(fyAdminPurchaseCountKnown&&fyAdminPurchaseCount>0?'<span class="fyMenuSub">🧾 '+fyAdminPurchaseCount+' coin purchase'+(fyAdminPurchaseCount===1?"":"s")+' waiting approval</span>':"")+'</span></button>':"")
-+fyInstallMenuItemHtml()
++fyInstallMenuItemHtml()+fyCopyInstallLinkMenuItemHtml()
 +fyPushMenuItemHtml()
 +'<div class="fyMenuSep"></div><button onclick="event.stopPropagation();fyMenuLogout()">🚪 Log out</button>';
 }
@@ -2674,12 +2702,14 @@ function fyInstallHtml(){const st=fyInstallState();
  if(st==="prompt")return '<button class="btn orange" style="margin:4px 0 8px" onclick="fyInstallAction()">📲 Install FUTES Yard app</button><p class="muted" style="margin:0 0 8px">Installs like a real app — the home-screen icon can then show the unread badge/dot.</p>';
  if(st==="ios")return '<p class="muted" style="margin:4px 0 8px">🍎 <b>iPhone:</b> in Safari tap <b>Share → Add to Home Screen</b>, then open FUTES Yard from that icon and enable notifications there. Badge/alerts do not work from a Safari tab.</p>';
  return '<p class="muted" style="margin:4px 0 8px">📲 <b>For the icon badge:</b> open this link in <b>Chrome</b> → <b>⋮ → Install app</b>. A shortcut added from Opera, Facebook, WhatsApp or TikTok browser will <b>not</b> show a badge. If tapping your icon shows an address bar, it is a shortcut — remove it and install from Chrome.</p>';}
-async function fyInstallAction(){const p=window.__fyInstallPrompt;
+async function fyInstallAction(){
+ if(window.__fyInstallSheet&&window.__fyInstallSheet.open){fyInstallSheetPrimary();return;}
+ const p=window.__fyInstallPrompt;
  if(!p){fyInstallMenuAction();return;}
- try{p.prompt();const choice=await p.userChoice;
-  if(choice&&choice.outcome==="accepted"){window.__fyInstallPrompt=null;toast("📲 Installing… then open FUTES Yard from the home-screen icon and enable notifications there.");}
+ try{p.prompt();const choice=await p.userChoice;window.__fyInstallPrompt=null;
+  if(choice&&choice.outcome==="accepted")toast("📲 Installing… then open FUTES Yard from the home-screen icon and enable notifications there.");
   else toast("Install cancelled — you can install anytime from the ⋮ menu.");
- }catch(e){toast("⚠️ Install did not start: "+fyErrText(e)+" — try Chrome ⋮ → Install app.");}
+ }catch(e){window.__fyInstallPrompt=null;toast("⚠️ Install did not start: "+fyErrText(e)+" — try Chrome ⋮ → Install app.");}
  fyPaintPushUi();}
 function fyInstallMenuItemHtml(){const st=fyInstallState();
  const sub=st==="standalone"?"Opened as installed app ✓":st==="prompt"?"Home-screen icon + unread badge":st==="ios"?"Share → Add to Home Screen":"Chrome ⋮ → Install app (not a shortcut)";
@@ -2691,6 +2721,122 @@ function fyInstallMenuAction(){fyCloseTopMenu();const st=fyInstallState();
  if(st==="standalone"){toast("✅ Already installed — you opened FUTES Yard as an app.");return;}
  if(fyOpenPushCard()){toast("📲 Install steps + badge check are in the Phone notifications card.");return;}
  toast(fyIsIOS()?"🍎 Safari Share → Add to Home Screen, then open from the icon.":"📲 Open in Chrome → ⋮ → Install app. A shortcut from Opera/in-app browser will not badge.");}
+/* FY_INSTALL_LINK_START — shareable one-tap install link.
+   Honest limit: browsers never allow silent auto-install. The link opens
+   this sheet with one big button; the phone still asks the student to
+   tap Install/Add and confirm. */
+const FY_INSTALL_LINK="https://futes-yard.github.io/?install=1";
+if(!window.__fyInstallSheet)window.__fyInstallSheet={open:false,msg:"",busy:false,justInstalled:false};
+function fyInstallIntent(search,hash){
+ try{const q=new URLSearchParams(search||"");const v=(q.get("install")||"").toLowerCase();
+  if(v==="1"||v==="true"||v==="yes")return true;}catch(e){}
+ const h=String(hash||"").replace(/^#/,"").toLowerCase();
+ return h==="install"||h==="install=1";}
+function fyInstallCleanPath(pathname,search,hash){
+ let q="";try{const p=new URLSearchParams(search||"");p.delete("install");const t=p.toString();q=t?"?"+t:"";}catch(e){}
+ let h=String(hash||"");const hl=h.replace(/^#/,"").toLowerCase();
+ if(hl==="install"||hl==="install=1")h="";
+ return (pathname||"/")+q+h;}
+function fyIsAndroid(){return /Android/i.test(navigator.userAgent||"");}
+function fyInstallSheetKind(o){o=o||{};
+ if(o.justInstalled||o.standalone)return "installed";
+ if(o.hasPrompt)return "prompt";
+ if(o.ios)return "ios";
+ if(o.android)return "android";
+ return "desktop";}
+function fyInstallSheetCurrentKind(){return fyInstallSheetKind({
+ justInstalled:!!window.__fyInstallSheet.justInstalled,
+ standalone:(typeof fyIsStandalone==="function"&&fyIsStandalone()),
+ hasPrompt:!!window.__fyInstallPrompt,
+ ios:(typeof fyIsIOS==="function"&&fyIsIOS()),
+ android:fyIsAndroid()});}
+function fyInstallSheetHtml(kind,msg){
+ const benefits='<div class="fyInstallBenefits"><div><span>🏠</span>Home-screen icon</div><div><span>📱</span>Full-screen app</div><div><span>🔔</span>Alerts + badge</div></div>';
+ const linkRow='<div class="fyInstallLinkRow"><input readonly value="'+FY_INSTALL_LINK+'" aria-label="FUTES Yard install link" onclick="this.select()"><button class="btn ghost" onclick="fyCopyInstallLink()">Copy link</button></div>';
+ let title="Install FUTES Yard app",sub="Put FUTES Yard on your home screen like a real app — same account, messages and coins, and site upgrades reach the app automatically.",main="";
+ if(kind==="installed"){
+  title="FUTES Yard app is already installed ✓";
+  sub="Open FUTES Yard from your home-screen icon, log in there, and enable notifications so alerts and the unread badge work.";
+  main='<button class="fyInstallPrimary" onclick="fyCloseInstallSheet()">Continue to FUTES Yard</button>';
+ }else if(kind==="prompt"){
+  main='<button class="fyInstallPrimary" '+(window.__fyInstallSheet.busy?"disabled":"")+' onclick="fyInstallSheetPrimary()">'+(window.__fyInstallSheet.busy?"Installing…":"📲 Install app")+'</button>'
+   +'<p class="fyInstallFine">One tap, then your phone asks you to confirm <b>Install</b> — no website can install silently without that confirmation.</p>'
+   +'<button class="fyInstallContinue" onclick="fyCloseInstallSheet()">Continue to site instead</button>'+linkRow;
+ }else if(kind==="ios"){
+  main='<ol class="fyInstallSteps"><li>Tap <b>Share</b> <b>□↑</b> in Safari (bottom of the screen).</li><li>Scroll and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b> — the FUTES Yard icon lands on your home screen.</li><li>Open FUTES Yard <b>from that icon</b>, log in, and enable notifications there.</li></ol>'
+   +'<button class="fyInstallPrimary" onclick="fyCloseInstallSheet()">Continue to FUTES Yard</button>'+linkRow
+   +'<p class="fyInstallFine">iPhone has no install button for websites — Share → Add to Home Screen is Apple\u2019s way, and it works like an app after that.</p>';
+ }else if(kind==="android"){
+  main='<ol class="fyInstallSteps"><li>Open this link in <b>Chrome</b> (not WhatsApp, Facebook, TikTok or Opera browser — those only make shortcuts with no badge).</li><li>In Chrome tap <b>⋮ → Install app</b>.</li><li>Confirm <b>Install</b>, then open FUTES Yard from the home-screen icon and enable notifications.</li></ol>'
+   +'<a class="fyInstallPrimary" href="intent://futes-yard.github.io/?install=1#Intent;scheme=https;package=com.android.chrome;end">🌐 Open in Chrome to install</a>'
+   +'<button class="fyInstallContinue" onclick="fyCloseInstallSheet()">Continue to site instead</button>'+linkRow;
+ }else{
+  main='<ol class="fyInstallSteps"><li>In <b>Chrome or Edge</b>, click the <b>install icon</b> at the right end of the address bar — or <b>⋮ → Cast, save and share → Install page as app</b>.</li><li>Confirm <b>Install</b>. FUTES Yard opens in its own app window.</li><li>On your phone, share the link below and tap it there for the home-screen icon.</li></ol>'
+   +'<button class="fyInstallPrimary" onclick="fyCloseInstallSheet()">Continue to FUTES Yard</button>'+linkRow;
+ }
+ return '<div class="fyInstallBox"><button class="fyInstallClose" aria-label="Close install" onclick="fyCloseInstallSheet()">✕</button>'
+  +'<img class="fyInstallIcon" src="icon-192.png" alt="FUTES Yard app icon">'
+  +'<h2 id="fyInstallTitle">'+title+'</h2><p class="fyInstallSub">'+sub+'</p>'+benefits
+  +(msg?'<p class="fyInstallMsg">'+msg+'</p>':"")+main+'</div>';}
+function fyInstallSheetPaint(){
+ const el=document.getElementById("fyInstallSheet");if(!el)return;
+ if(!window.__fyInstallSheet.open){el.classList.add("hidden");el.innerHTML="";return;}
+ el.innerHTML=fyInstallSheetHtml(fyInstallSheetCurrentKind(),window.__fyInstallSheet.msg);
+ el.classList.remove("hidden");}
+function fyOpenInstallSheet(){
+ window.__fyInstallSheet.open=true;
+ try{document.body.classList.add("fyInstallSheetOpen");}catch(e){}
+ fyInstallSheetPaint();
+ try{const b=document.querySelector("#fyInstallSheet .fyInstallPrimary");if(b&&b.focus)b.focus();}catch(e){}}
+function fyCloseInstallSheet(){
+ window.__fyInstallSheet.open=false;window.__fyInstallSheet.msg="";window.__fyInstallSheet.busy=false;
+ try{document.body.classList.remove("fyInstallSheetOpen");}catch(e){}
+ try{history.replaceState(null,"",fyInstallCleanPath(location.pathname,location.search,location.hash));}catch(e){}
+ fyInstallSheetPaint();}
+function fyMaybeOpenInstallSheet(loc){
+ loc=loc||location;
+ if(!fyInstallIntent(loc.search,loc.hash))return false;
+ fyOpenInstallSheet();return true;}
+function fyInstallPromptArrived(e){
+ window.__fyInstallPrompt=e||window.__fyInstallPrompt;
+ if(window.__fyInstallSheet.open){window.__fyInstallSheet.msg="";fyInstallSheetPaint();}
+ else if(typeof fyPaintPushUi==="function")fyPaintPushUi();}
+function fyInstallMarkInstalled(){
+ window.__fyInstallPrompt=null;window.__fyInstallSheet.justInstalled=true;window.__fyInstallSheet.busy=false;
+ if(window.__fyInstallSheet.open){window.__fyInstallSheet.msg="Installed ✓ Open FUTES Yard from your home screen, log in there, and enable notifications.";fyInstallSheetPaint();}
+ else if(typeof toast==="function")toast("📲 FUTES Yard installed — open it from the home-screen icon and enable notifications there.");
+ if(typeof fyPaintPushUi==="function")fyPaintPushUi();}
+async function fyInstallSheetPrimary(){
+ const p=window.__fyInstallPrompt;
+ if(!p){window.__fyInstallSheet.msg="The install button is not ready in this browser yet — follow the steps below, or open the link in Chrome.";fyInstallSheetPaint();return "no-prompt";}
+ if(window.__fyInstallSheet.busy)return "busy";
+ window.__fyInstallSheet.busy=true;window.__fyInstallSheet.msg="";fyInstallSheetPaint();
+ try{p.prompt();const choice=await p.userChoice;
+  window.__fyInstallPrompt=null;window.__fyInstallSheet.busy=false;
+  if(choice&&choice.outcome==="accepted"){
+   window.__fyInstallSheet.msg="Installing… when it finishes, open FUTES Yard from your home-screen icon and enable notifications there.";
+   fyInstallSheetPaint();if(typeof fyPaintPushUi==="function")fyPaintPushUi();return "accepted";}
+  window.__fyInstallSheet.msg="Install cancelled — no problem. You can install anytime from the ⋮ menu, or tap Continue to use the site now.";
+  fyInstallSheetPaint();if(typeof fyPaintPushUi==="function")fyPaintPushUi();return "dismissed";
+ }catch(e){window.__fyInstallPrompt=null;window.__fyInstallSheet.busy=false;
+  window.__fyInstallSheet.msg="⚠️ Install did not start here. Open the link in Chrome and tap ⋮ → Install app.";
+  fyInstallSheetPaint();return "error";}}
+async function fyCopyInstallLink(){
+ try{if(typeof fyCloseTopMenu==="function")fyCloseTopMenu();}catch(e){}
+ let ok=false;
+ try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(FY_INSTALL_LINK);ok=true;}}catch(e){}
+ if(!ok){try{const ta=document.createElement("textarea");ta.value=FY_INSTALL_LINK;ta.style.position="fixed";ta.style.opacity="0";
+   document.body.appendChild(ta);ta.focus();ta.select();
+   ok=!!(document.execCommand&&document.execCommand("copy"));ta.remove();}catch(e){}}
+ if(!ok){try{prompt("Copy the FUTES Yard install link:",FY_INSTALL_LINK);}catch(e){}}
+ if(ok&&typeof toast==="function")toast("🔗 Install link copied — share it; tapping it opens one big Install button.");
+ return ok;}
+function fyCopyInstallLinkMenuItemHtml(){
+ return '<button onclick="event.stopPropagation();fyCopyInstallLink()"><span class="grow">🔗 Copy install link<span class="fyMenuSub">Share it — one tap to the Install button</span></span></button>';}
+try{window.addEventListener("hashchange",function(){const h=(location.hash||"").replace("#","");if((h==="chats"||h==="groups")&&window.__fyInstallSheet.open)fyCloseInstallSheet();else fyMaybeOpenInstallSheet();});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&window.__fyInstallSheet.open)fyCloseInstallSheet();});}catch(e){}
+fyMaybeOpenInstallSheet();
+/* FY_INSTALL_LINK_END */
 function fyDiagRowsHtml(){const perm=fyPushPermission();
  const permTxt=perm==="granted"?"Allowed ✓":perm==="denied"?"Blocked ✗":perm==="default"?"Not asked yet":"Not supported";
  const serverTxt=fyPushServerSaved===true?"Yes ✓":fyPushServerSaved===false?"No ✗ — tap Retry":(fyPushSubEndpoint?"Checking…":"—");
@@ -2711,7 +2857,7 @@ function fyPushInnerHtml(full){const st=fyPushState();const busy=fyPushBusy;
  else if(st==="retry")btn='<button class="btn orange" '+(busy?"disabled":"")+' onclick="fyEnablePush()">'+(busy?"Retrying…":"🔁 Retry — finish turning on notifications")+'</button>';
  else if(st==="checking")btn='<button class="btn ghost" disabled>Checking setup…</button>';
  else if(st==="enabled")btn='<button class="btn ghost" '+(busy?"disabled":"")+' onclick="fyDisablePush()">'+(busy?"Turning off…":"Turn off notifications")+'</button>';
- let h='<p class="muted" style="margin:4px 0 8px">'+fyPushStatusLine()+'</p>'+fyInstallHtml()+btn;
+ let h='<p class="muted" style="margin:4px 0 8px">'+fyPushStatusLine()+'</p>'+fyInstallHtml()+'<button class="btn ghost" style="margin:0 0 8px" onclick="fyCopyInstallLink()">🔗 Copy install link</button><p class="muted" style="margin:0 0 8px">Share it: whoever taps it gets one big Install button (their phone still asks them to confirm).</p>'+btn;
  if(full)h+=fyDiagRowsHtml()
   +'<div class="filterBtns"><button class="btn ghost" onclick="fyBadgeTest()">🔢 Test badge</button><button class="btn ghost" onclick="fyBadgeClear()">Clear badge</button></div>'
   +'<p class="muted" style="margin:8px 0 0">Test badge sets the icon to unread + 1; press Home and look at the icon. It returns to the exact unread count when you reopen FUTES Yard or read messages. Some Android launchers show a <b>dot only</b>, not a number — if nothing shows, turn on <b>App icon badges</b> (Samsung: Settings → Notifications → Advanced settings) or <b>Notification dots</b> (Pixel/other: long-press home screen → Home settings). Address bar visible after tapping the icon = shortcut, not installed app.</p>';
