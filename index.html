@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b6b3a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="FUTES Yard"><title>FUTES Yard — Students Only | FUTES-IYIN</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="description" content="FUTES Yard: the students-only campus community of FUTES-IYIN.">
 <style>
@@ -413,6 +413,44 @@ img{decoding:async}
 .fyCoinPill.fyCoin-loading{background:linear-gradient(135deg,#f8fafc,#cbd5e1);color:#334155;border-style:dashed}
 @media(max-width:640px){.fyCoinHeaderBtn .fyCoinPill{font-size:11px;padding:3px 7px}}
 @media(max-width:640px){.fyCoinPill{font-size:10.5px;padding:1px 6px;margin-left:4px}.fyCoinPill.big{font-size:14px;padding:5px 11px}.fyWaRowLine .fyCoinPill{font-size:10px}}
+
+/* ===== Full-screen WhatsApp Chats/Groups: no hero, edge-to-edge =====
+   body.fyChatsView is toggled in show() for chats/groups only, so Home
+   and every other view keep the green hero + nav pills unchanged. */
+body.fyChatsView{height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none}
+body.fyChatsView>header{display:none}
+body.fyChatsView>main{max-width:none;width:100%;height:100vh;height:100dvh;margin:0;padding:0;overflow:hidden}
+body.fyChatsView #view-chats,body.fyChatsView #view-groups{display:flex;flex-direction:column;height:100%;width:100%;min-height:0}
+body.fyChatsView .fyWaShell{flex:1;min-height:0;height:auto;width:100%;border:0;border-radius:0;box-shadow:none;grid-template-columns:minmax(320px,400px) minmax(0,1fr)}
+body.fyChatsView .fyWaLeft,body.fyChatsView .fyWaRoom{height:100%;min-height:0;min-width:0}
+body.fyChatsView .fyWaNoRoom{flex:1;min-height:0}
+body.fyChatsView #view-groups>.card{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;overflow-y:auto;max-height:64vh;max-height:64dvh;flex:none}
+.fyWaHomeBtn{font-size:22px}
+.fyWaTitleBadge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:8px;border-radius:999px;background:#25d366;color:#fff;font-size:12.5px;font-weight:800;vertical-align:3px}
+body.dark .fyWaTitleBadge{background:#00a884;color:#111b21}
+body.fyChatsView .fyWaTop{padding-top:calc(10px + env(safe-area-inset-top));flex:none}
+body.fyChatsView .fyWaRoomHead{padding-top:calc(7px + env(safe-area-inset-top))}
+body.fyChatsView .fyWaList{padding-bottom:env(safe-area-inset-bottom)}
+body.fyChatsView .fyWaMsgs{flex:1 1 auto;min-height:0;max-height:none}
+body.fyChatsView .fyWaRoom .waSend{flex:none;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+body.fyChatsView .fyWaJoinBar{flex:none;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+body.fyChatsView .fyWaMsgs .bubble{max-width:min(72%,560px)}
+body.fyChatsView .fyWaMsgs .bubble:has(>.chatImg),body.fyChatsView .fyWaMsgs .bubble:has(>.chatVideo){max-width:min(86%,560px)}
+body.fyChatsView .chatImg,body.fyChatsView .chatVideo{width:auto;max-width:100%;height:auto;max-height:62vh;max-height:62dvh;object-fit:contain}
+body.fyChatsView #toast{bottom:calc(86px + env(safe-area-inset-bottom));z-index:210;max-width:calc(100vw - 24px)}
+@media(max-width:759px){
+ body.fyChatsView .fyWaShell{display:block;height:auto}
+ body.fyChatsView .fyWaMsgs{padding:12px 10px}
+ body.fyChatsView .fyWaMsgs .bubble{max-width:86%}
+ body.fyChatsView .fyWaRoomHead{gap:4px;padding-left:6px;padding-right:6px}
+ body.fyChatsView .fyWaRoomHead .fyWaIconBtn{width:37px;height:37px;min-height:37px;font-size:18px}
+ body.fyChatsView .fyWaRoomWho{gap:8px}
+ body.fyChatsView .fyWaRoomWho .avatar{width:39px;height:39px}
+ body.fyChatsView .fyWaRoomName{font-size:15.5px}
+ body.fyChatsView .fyWaRoom .waSend{gap:5px;padding-left:7px;padding-right:7px}
+ body.fyChatsView .fyWaRoom .waSend input{font-size:16px;padding:11px 14px}
+ body.fyChatsView .fyWaRoom .waSend .iconBtn{width:37px;height:37px;min-height:37px}
+}
 </style></head><body>
 <header><div class="brand" id="fyBrand"><img class="crest" src="icon-192.png" alt="FUTES Yard logo"><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
 <div class="grow"></div><div id="who"></div></div>
@@ -437,7 +475,7 @@ img{decoding:async}
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-coin-receipt-approval-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-fullscreen-chats-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -1333,7 +1371,7 @@ function fyWaOpenCtx(ctx,focus){
  if(focus)setTimeout(()=>{const inp=$(chatInputId(ctx));if(inp&&window.innerWidth>759)inp.focus();},60);}
 function openChatCtx(ctx){fyWaOpenCtx(ctx,true);}
 function renderChats(){const el=$("view-chats");if(!el)return;
- if(!me){el.innerHTML='<div class="fyWaShell"><div class="fyWaLeft"><div class="fyWaTop"><h2>Chats</h2></div><div class="fyWaEmpty">Log in to message students.<br><br><button class="btn orange" onclick="show(\'auth\')">Join / Log in</button></div></div><div class="fyWaRoom"><div class="fyWaNoRoom"><div><div class="bigIco">💬</div><h3>FUTES Yard Chats</h3><p>Your individual chats live here. Groups are under the Groups tab.</p></div></div></div></div>';return;}
+ if(!me){el.innerHTML='<div class="fyWaShell"><div class="fyWaLeft"><div class="fyWaTop"><button class="fyWaIconBtn fyWaHomeBtn" title="Back to Home" aria-label="Back to Home" onclick="show(\'home\')">←</button><h2>Chats</h2></div><div class="fyWaEmpty">Log in to message students.<br><br><button class="btn orange" onclick="show(\'auth\')">Join / Log in</button></div></div><div class="fyWaRoom"><div class="fyWaNoRoom"><div><div class="bigIco">💬</div><h3>FUTES Yard Chats</h3><p>Your individual chats live here. Groups are under the Groups tab.</p></div></div></div></div>';return;}
  const q=chatSearchQ.trim().toLowerCase();
  const allEntries=inboxEntries().filter(e=>e.ctx.startsWith("dm:"));
  const base=allEntries.filter(e=>!e.archive);
@@ -1358,7 +1396,7 @@ function renderChats(){const el=$("view-chats");if(!el)return;
    +'<div class="fyWaRowSide"><span>💬</span></div></div>').join("");}
  const chip=(key,label,count)=>'<button class="fyWaChip'+(!fyArchivedOpen&&fyWaFilter===key?" on":"")+'" onclick="fyWaSetFilter(\''+key+'\')">'+label+(count!=null&&key!=="all"?" "+count:"")+'</button>';
  const left='<div class="fyWaLeft">'
-  +'<div class="fyWaTop"><h2>Chats</h2>'
+  +'<div class="fyWaTop"><button class="fyWaIconBtn fyWaHomeBtn" title="Back to Home" aria-label="Back to Home" onclick="show(\'home\')">←</button><h2>Chats'+(dmUnread()?'<span class="fyWaTitleBadge">'+dmUnread()+'</span>':"")+'</h2>'
   +'<button class="fyWaIconBtn" title="Chat menu" onclick="fyWaMenu()">⋮</button>'
   +'<button class="fyWaIconBtn fyWaNewBtn" title="New chat" onclick="fyWaFocusSearch()">＋</button></div>'
   +'<div class="fyWaSearchWrap"><input id="fyWaSearch" placeholder="Search or start a new chat" value="'+esc(chatSearchQ)+'" oninput="chatSearchQ=this.value;renderChats()" onkeydown="if(event.keyCode===13)event.preventDefault()"></div>'
@@ -1815,7 +1853,7 @@ return '<div class="card"><h3 style="margin-top:0">Create a group</h3><p class="
 +'<button class="btn orange" style="margin-top:10px" onclick="createGroup()">Create group'+(selStudents.length?' with '+selStudents.length+' '+(selStudents.length===1?"person":"people"):'')+'</button> '
 +'<button class="btn ghost" style="margin-top:10px" onclick="toggleGroupForm()">✕ Close</button></div>';}
 function renderGroups(){const el=$("view-groups");if(!el)return;
- if(!me){el.innerHTML='<div class="fyWaShell"><div class="fyWaLeft"><div class="fyWaTop"><h2>Groups</h2></div><div class="fyWaEmpty">Log in to see your groups and class group.<br><br><button class="btn orange" onclick="show(\'auth\')">Join / Log in</button></div></div><div class="fyWaRoom"><div class="fyWaNoRoom"><div><div class="bigIco">👥</div><h3>FUTES Yard Groups</h3><p>Your groups and class group live here. Individual chats are under Chats.</p></div></div></div></div>';return;}
+ if(!me){el.innerHTML='<div class="fyWaShell"><div class="fyWaLeft"><div class="fyWaTop"><button class="fyWaIconBtn fyWaHomeBtn" title="Back to Home" aria-label="Back to Home" onclick="show(\'home\')">←</button><h2>Groups</h2></div><div class="fyWaEmpty">Log in to see your groups and class group.<br><br><button class="btn orange" onclick="show(\'auth\')">Join / Log in</button></div></div><div class="fyWaRoom"><div class="fyWaNoRoom"><div><div class="bigIco">👥</div><h3>FUTES Yard Groups</h3><p>Your groups and class group live here. Individual chats are under Chats.</p></div></div></div></div>';return;}
  const q=groupSearchQ.trim().toLowerCase();
  const allEntries=inboxEntries().filter(e=>!e.ctx.startsWith("dm:"));
  const base=allEntries.filter(e=>!e.archive);
@@ -1841,7 +1879,7 @@ function renderGroups(){const el=$("view-groups");if(!el)return;
   if(discover.length)listHtml+='<div class="fyWaSection">🔎 Discover groups</div>'+discover.map(e=>fyWaRowHtml(e,"groups")).join("");}
  const chip=(key,label,count)=>'<button class="fyWaChip'+(!fyGroupArchivedOpen&&fyGroupFilter===key?" on":"")+'" onclick="fyGroupSetFilter(\''+key+'\')">'+label+(count!=null&&key!=="all"?" "+count:"")+'</button>';
  const left='<div class="fyWaLeft">'
-  +'<div class="fyWaTop"><h2>Groups</h2>'
+  +'<div class="fyWaTop"><button class="fyWaIconBtn fyWaHomeBtn" title="Back to Home" aria-label="Back to Home" onclick="show(\'home\')">←</button><h2>Groups'+(groupUnread()?'<span class="fyWaTitleBadge">'+groupUnread()+'</span>':"")+'</h2>'
   +'<button class="fyWaIconBtn" title="Group menu" onclick="fyGroupMenu()">⋮</button>'
   +'<button class="fyWaIconBtn fyWaNewBtn" title="Create group" onclick="goCreateGroup()">＋</button></div>'
   +'<div class="fyWaSearchWrap"><input id="fyGroupSearch" placeholder="Search groups" value="'+esc(groupSearchQ)+'" oninput="groupSearchQ=this.value;renderGroups()" onkeydown="if(event.keyCode===13)event.preventDefault()"></div>'
