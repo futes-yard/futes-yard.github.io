@@ -388,7 +388,7 @@ img{decoding:async}
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-23-whatsapp-chats-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-separate-chats-groups-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -557,7 +557,7 @@ function fyScopedKey(base){const u=fyUid();return u?base+"_"+u:base+"_anon";}
 function fyDeptThreadsKey(){return fyScopedKey("fy_dept_threads");}
 function fyParticipatedDeptKeys(){try{const v=JSON.parse(localStorage.getItem(fyDeptThreadsKey())||"[]");return Array.isArray(v)?v.map(String):[];}catch(e){return[];}}
 function fyMarkDeptParticipated(key){if(!key||!fyUid())return;const all=fyParticipatedDeptKeys();if(!all.includes(String(key))){all.push(String(key));try{localStorage.setItem(fyDeptThreadsKey(),JSON.stringify(all.slice(-100)));}catch(e){}}}
-function fyClearChatState(){dmMsgs={};deptMsgs={};groups=[];chatSig="";typingUsers={};lastTypingSent={};fyOpenGroupId="";if(typeof fyWaRoomCtx!=="undefined"){fyWaRoomCtx="";fyWaMobileRoom=false;fyWaFilter="all";}if(typeof curDmId!=="undefined")curDmId="";if(typeof fyReactions!=="undefined")fyReactions={};if(typeof fyStatuses!=="undefined"){fyStatuses=[];fyStatusViews=[];}if(typeof fySeenStatus!=="undefined"){try{fySeenStatus=new Set(JSON.parse(localStorage.getItem(fyScopedKey("fy_seen_status"))||"[]"));}catch(e){fySeenStatus=new Set();}}}
+function fyClearChatState(){dmMsgs={};deptMsgs={};groups=[];chatSig="";typingUsers={};lastTypingSent={};fyOpenGroupId="";if(typeof fyWaRoomCtx!=="undefined"){fyWaRoomCtx="";fyWaMobileRoom=false;fyWaFilter="all";fyArchivedOpen=false;chatSearchQ="";}if(typeof fyGroupRoomCtx!=="undefined"){fyGroupRoomCtx="";fyGroupMobileRoom=false;fyGroupFilter="all";fyGroupArchivedOpen=false;groupSearchQ="";}if(typeof curDmId!=="undefined")curDmId="";if(typeof fyReactions!=="undefined")fyReactions={};if(typeof fyStatuses!=="undefined"){fyStatuses=[];fyStatusViews=[];}if(typeof fySeenStatus!=="undefined"){try{fySeenStatus=new Set(JSON.parse(localStorage.getItem(fyScopedKey("fy_seen_status"))||"[]"));}catch(e){fySeenStatus=new Set();}}}
 function fyClearIdentityState(){fyClearChatState();students=[];feed=[];anonPosts=[];anonComments=[];anonReactions=[];debate=null;debateComments=[];debateReactions=[];debateCommentReactions=[];fyDebateAuthors={};fyDebateDrafts={};fyDebateReplyOpen={};fyDebateSig="";settlements=[];myCheckin=null;curDept="";curDeptLevel="";curFac="";}
 function fyMeFromProfile(prof,user){const meta=(user&&user.user_metadata)||{};return{id:String(user.id),email:(prof&&prof.email)||user.email||"",name:prof?fyDisplayName(prof):(meta.name||user.email||"FUTES student"),id_card_name:prof?(prof.id_card_name||""):(meta.name||""),display_name:prof?(prof.display_name||""):"",avatar_url:prof?(prof.avatar_url||""):"",matric_number:prof?(prof.matric_number||""):(meta.matric_number||""),department:prof?prof.department:(meta.department||""),faculty:prof?prof.faculty:(meta.faculty||""),level:prof?prof.level:(meta.level||100),badge:prof?(prof.badge||""):"",badge_label:prof?(prof.badge_label||""):"",badge_scope:prof?(prof.badge_scope||""):"",approved:prof?(("approved" in prof)?prof.approved===true:true):false,is_admin:false,id_card_path:prof?(prof.id_card_path||""):"",id_verified:prof?prof.id_verified===true:false,location_status:prof?(prof.location_status||null):null,location_updated_at:prof?(prof.location_updated_at||null):null,graduation_year:prof?prof.graduation_year:(meta.graduation_year||2030)};}
 async function fyFetchOwnProfile(uid){const{data}=await sb.from("profiles").select("*").eq("id",uid).maybeSingle();return data||null;}
@@ -769,15 +769,15 @@ function gradYear(level,years){const now=new Date().getFullYear();return now+(ye
 function yearsLeft(){if(!me)return"";const gy=Number(me.graduation_year);if(!isFinite(gy)||gy<2000)return"";const y=gy-new Date().getFullYear();return y>0?y+" year(s) remaining":"final year";}
 let curView="home";
 function fySafeViewRender(view){const el=$("view-"+view);if(!el)return;
-const always={positions:1,faculties:1,chats:1,status:1,waiting:1,announcements:1,anon:1,arena:1};
-const renderers={home:()=>renderHome(),faculties:()=>{if(!window._openFac)renderFaculties();},positions:()=>renderPositions(),chats:()=>{renderChats();loadAllChatMessages();loadStatuses();},status:()=>{renderStatus();loadStatuses();},groups:()=>renderGroups(),anon:()=>{renderAnon();loadAnon(true);},arena:()=>{renderArena();loadArena(true);},checkin:()=>renderCheckin(),wallet:()=>renderWallet(),auth:()=>renderAuth(),admin:()=>renderAdmin(),waiting:()=>renderWaiting(),announcements:()=>{renderAnnouncements();loadAnnouncements();}};
+const always={positions:1,faculties:1,chats:1,groups:1,status:1,waiting:1,announcements:1,anon:1,arena:1};
+const renderers={home:()=>renderHome(),faculties:()=>{if(!window._openFac)renderFaculties();},positions:()=>renderPositions(),chats:()=>{renderChats();loadAllChatMessages();loadStatuses();},status:()=>{renderStatus();loadStatuses();},groups:()=>{renderGroups();loadAllChatMessages();},anon:()=>{renderAnon();loadAnon(true);},arena:()=>{renderArena();loadArena(true);},checkin:()=>renderCheckin(),wallet:()=>renderWallet(),auth:()=>renderAuth(),admin:()=>renderAdmin(),waiting:()=>renderWaiting(),announcements:()=>{renderAnnouncements();loadAnnouncements();}};
 const fn=renderers[view];if(!fn)return;
 if(!always[view]&&el.innerHTML.trim())return;
 try{fn();}catch(e){try{console.error("render "+view,e);}catch(_){}}
 if(!el.innerHTML.trim()){const labels={home:"🏠 Home",faculties:"🎓 Faculties",positions:"🎖️ Positions",chats:"💬 Chats",status:"📸 Status",groups:"👥 Groups",anon:"🎭 Anonymous",arena:"⚔️ Arena",checkin:"📍 Check-in",wallet:"🪙 Wallet",announcements:"🔔 Announcements",auth:"Join / Log in",admin:"🛡️ Admin",waiting:"⏳ Waiting",department:"Department",profile:"Profile"};
 el.innerHTML='<h2>'+(labels[view]||"FUTES Yard")+'</h2><div class="card"><p class="muted">This page could not load fully. Tap the tab again, or hard-refresh.</p><button class="btn orange" onclick="show(\''+view+'\')">Try again</button></div>';
 if(view==="positions"){el.innerHTML=fyPositionsFallbackHtml();renderPositionList();}}}
-function show(view){try{fyCloseTopMenu();}catch(e){}if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;document.body.classList.toggle("fyChatsView",view==="chats");["home","faculties","department","profile","positions","chats","status","groups","anon","arena","checkin","wallet","auth","admin","waiting","announcements"].forEach(v=>{const s=$("view-"+v);if(s)s.classList.toggle("hidden",v!==view);});try{renderNav(view);}catch(e){try{console.error("renderNav",e);}catch(_){}}fySafeViewRender(view);window.__fyIntentionalScroll=true;window.scrollTo(0,0);window.__fyIntentionalScroll=false;}
+function show(view){try{fyCloseTopMenu();}catch(e){}if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;document.body.classList.toggle("fyChatsView",view==="chats"||view==="groups");["home","faculties","department","profile","positions","chats","status","groups","anon","arena","checkin","wallet","auth","admin","waiting","announcements"].forEach(v=>{const s=$("view-"+v);if(s)s.classList.toggle("hidden",v!==view);});try{renderNav(view);}catch(e){try{console.error("renderNav",e);}catch(_){}}fySafeViewRender(view);window.__fyIntentionalScroll=true;window.scrollTo(0,0);window.__fyIntentionalScroll=false;}
 function renderWaiting(){const el=$("view-waiting");if(!el)return;el.innerHTML='<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:44px">⏳</div><h2>Waiting for approval</h2><p><b>FUTES students only.</b> Upload your school ID card — if the FUTES logo and your full name read clearly, you are approved automatically.</p>'+(me?'<p class="muted">'+esc(me.name||"")+(me.matric_number?' · Matric: '+esc(me.matric_number):"")+(me.department?' · '+esc(me.department):"")+(me.level?' · '+esc(me.level)+'L':"")+'</p>':"")+(me&&me.id_check_msg?'<p class="muted">⚠️ '+esc(me.id_check_msg)+'</p>':"")+'<div style="text-align:left">'+idUploadHtml("w")+'</div><button class="btn orange" onclick="reuploadId()">Upload ID &amp; check again</button> <button class="btn ghost" onclick="refreshMyProfile(true)">Check again</button><p class="muted">If the automatic check cannot read your ID, the admin can still approve you manually.</p></div>';}
 async function refreshMyProfile(announce){if(!sb)return;const _sync=await syncAuthIdentity();if(_sync==="signed-out"||!me||!me.id){renderAll();show("home");return;}
 try{let{data:prof,error}=await sb.from("profiles").select("*").eq("id",me.id).maybeSingle();
@@ -900,8 +900,9 @@ $("nav").innerHTML='<button class="on" onclick="show(\'waiting\')">⏳ Waiting f
 $("who").innerHTML=fyDarkBtnHtml()+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+'<span class="badge orange">'+esc(me.name||"Student")+'</span>'+fyTopMenuHtml(active);fyRestoreTopMenu();
 return;}
 const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["positions","🎖️ Positions"],["chats","💬 Chats"],["status","📸 Status"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"]];
-const _unread=(me&&!pendingApproval())?totalUnread():0;
-$("nav").innerHTML=items.map(i=>'<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+(i[0]==="chats"&&_unread?'<span class="navBadge">'+_unread+'</span>':'')+"</button>").join("");
+const _dmUnread=(me&&!pendingApproval())?dmUnread():0;
+const _groupUnread=(me&&!pendingApproval())?groupUnread():0;
+$("nav").innerHTML=items.map(i=>{const _b=i[0]==="chats"?_dmUnread:i[0]==="groups"?_groupUnread:0;return '<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+(_b?'<span class="navBadge">'+_b+'</span>':'')+"</button>";}).join("");
 $("who").innerHTML=fyBellHtml()+fyDarkBtnHtml()+(me?'<span onclick="event.stopPropagation();openProfile(\''+me.id+'\')" title="My profile — tap to edit display name and picture" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">'+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span></span>":"")+fyTopMenuHtml(active);fyRestoreTopMenu();
 }
 
@@ -929,6 +930,10 @@ FACULTIES[f].map(d=>{const n=fyCountStudents(x=>x.dept===d);return '<div class="
 /* ===== WhatsApp-active messaging: inbox, realtime, ticks, typing, reply, voice ===== */
 let chatSearchQ="",newChatQ="",typingUsers={},lastTypingSent={},chatSig="";
 let fyWaFilter="all",fyWaRoomCtx="",fyWaMobileRoom=false,fyWaProfileReturn="",fyDrafts={};
+let fyGroupFilter="all",fyGroupRoomCtx="",fyGroupMobileRoom=false,fyGroupArchivedOpen=false,groupSearchQ="";
+function fyCtxPage(ctx){return ctx&&ctx.startsWith("dm:")?"chats":"groups";}
+function fyRoomCtxForPage(page){return page==="groups"?fyGroupRoomCtx:fyWaRoomCtx;}
+function fyRenderInboxForCtx(ctx){if(fyCtxPage(ctx)==="groups")renderGroups();else renderChats();}
 function normalizeMsg(m){if(!m)return m;let kind=m.kind,thread=String(m.thread_key||"");
 if(kind==="dm"){thread=thread.replace(/^(dm:)+/,"");const ids=thread.split(":").filter(Boolean);if(ids.length===1&&me&&me.id&&ids[0]!==String(me.id))ids.push(String(me.id));thread=ids.sort().join(":");}
 else if(kind==="group"&&/^dept:/.test(thread)){kind="department";thread=thread.replace(/^dept:/,"");}
@@ -942,12 +947,12 @@ function removeFailedMsg(id){try{localStorage.setItem(failedKey(),JSON.stringify
 function restoreFailedMsgs(){if(!me||!me.id)return;storedFailedMsgs().forEach(saved=>{const ctx=saved._ctx;if(!ctx)return;const list=listForCtx(ctx);if(ctx.startsWith("group:")&&!groups.some(g=>String(g.id)===ctx.slice(6)))return;if(!list.some(m=>String(m.id)===String(saved.id)))list.push({...saved,pending:false,failed:true});list.sort((a,b)=>msgMs(a)-msgMs(b));});}
 async function fetchMissingStudents(ids){if(!sb)return;const missing=[...new Set((ids||[]).map(String))].filter(id=>{if(!id||id===String(me&&me.id))return false;const ex=students.find(x=>String(x.id)===id);return !ex||(!ex.dept&&!ex.level)||!("avatar_url" in ex);});if(!missing.length)return;try{let{data}=await sb.from("profiles").select("id,id_card_name,display_name,avatar_url,faculty,department,level,badge,badge_label,badge_scope,approved,location_status,location_updated_at,last_seen_at").in("id",missing);if(!Array.isArray(data)){const r2=await sb.from("profiles").select("id,id_card_name,display_name,faculty,department,level,badge,badge_label,badge_scope,approved,location_status,location_updated_at,last_seen_at").in("id",missing);data=r2.data;}if(!Array.isArray(data)){const r3=await sb.from("profiles").select("id,id_card_name,faculty,department,level,badge,badge_label,badge_scope,approved,location_status,location_updated_at,last_seen_at").in("id",missing);data=r3.data;}if(Array.isArray(data))data.filter(x=>x.approved!==false).forEach(x=>{const rec={id:x.id,name:fyDisplayName(x),display_name:x.display_name||"",id_card_name:x.id_card_name||"",avatar_url:x.avatar_url||"",dept:x.department||"",fac:x.faculty||"",level:x.level||"",badge:x.badge||"",badge_label:x.badge_label||"",badge_scope:x.badge_scope||"",approved:x.approved!==false,location_status:x.location_status||null,location_updated_at:x.location_updated_at||null,last_seen_at:x.last_seen_at||null,posts:[]};const i=students.findIndex(s=>String(s.id)===String(x.id));if(i>=0)students[i]={...students[i],...rec,posts:students[i].posts||[]};else students.push(rec);});}catch(e){}}
 function readTsMap(){try{return JSON.parse(localStorage.getItem(fyScopedKey("fy_read_ts"))||"{}");}catch(e){return{};}}
-function markChatRead(ctx){const m=readTsMap();m[ctx]=Date.now();localStorage.setItem(fyScopedKey("fy_read_ts"),JSON.stringify(m));renderNav(curView);if(curView==="chats")renderChats();}
+function markChatRead(ctx){const m=readTsMap();m[ctx]=Date.now();localStorage.setItem(fyScopedKey("fy_read_ts"),JSON.stringify(m));renderNav(curView);if(curView===fyCtxPage(ctx))fyRenderInboxForCtx(ctx);}
 function msgMs(m){const t=m&&m.at?new Date(m.at).getTime():0;return isNaN(t)?0:t;}
 function msgPreview(m){if(!m)return"Tap to chat";if(m.deleted_at)return"🚫 This message was deleted";if(m.media_type==="sticker")return"🎉 Sticker "+(m.body||"");if(m.media_type==="image")return"📷 Photo"+(m.body?" · "+m.body:"");if(m.media_type==="video")return"🎬 Video"+(m.body?" · "+m.body:"");if(m.media_type==="audio")return"🎤 Voice note";return m.body||"";}
 function ctxForMsg(raw){if(!raw||!me)return null;const m=normalizeMsg(raw);if(m.kind==="dm"){const ids=String(m.thread_key||"").split(":");if(!ids.includes(String(me.id)))return null;const other=ids.find(x=>x!==String(me.id));return other?"dm:"+other:null;}if(m.kind==="group"){const g=groups.find(x=>String(x.id)===String(m.thread_key));return g&&g.members.map(String).includes(String(me.id))?"group:"+g.id:null;}if(m.kind==="department"){let key=String(m.thread_key||"");if(!key.includes("|")){const sender=students.find(x=>String(x.id)===String(m.sender_id));if(!sender||!sender.level)return null;key=classKey(key,sender.level);}return key===myClassKey()?"dept:"+key:null;}return null;}
 function listForCtx(ctx){if(ctx.startsWith("dept:")){const k=ctx.slice(5);return deptMsgs[k]||(deptMsgs[k]=[]);}if(ctx.startsWith("dm:")){const id=ctx.slice(3);return dmMsgs[id]||(dmMsgs[id]=[]);}if(ctx.startsWith("group:")){const g=groups.find(x=>String(x.id)===ctx.slice(6));return g?g.msgs:[];}return[];}
-function isChatOpen(ctx){if(curView==="chats"&&fyWaRoomCtx===ctx)return true;if(ctx.startsWith("dept:"))return curView==="department"&&ctx===deptCtx();if(ctx.startsWith("dm:"))return curView==="profile"&&curDmId===ctx.slice(3);if(ctx.startsWith("group:"))return curView==="groups"&&String(fyOpenGroupId)===ctx.slice(6);return false;}
+function isChatOpen(ctx){if(ctx.startsWith("dm:"))return (curView==="chats"&&fyWaRoomCtx===ctx)||(curView==="profile"&&curDmId===ctx.slice(3));if(curView==="groups"&&fyGroupRoomCtx===ctx)return true;if(ctx.startsWith("dept:"))return curView==="department"&&ctx===deptCtx();return false;}
 function unreadFor(ctx,list){const since=readTsMap()[ctx]||0;return (list||[]).filter(m=>String(m.sender_id)!==String(fyUid())&&msgMs(m)>since&&!m.deleted_at&&!m.failed).length;}
 function inboxEntries(){if(!me||pendingApproval())return[];restoreFailedMsgs();const out=[];const seenCtx=new Set();
 function pushEntry(e){if(seenCtx.has(e.ctx))return;seenCtx.add(e.ctx);out.push(e);}
@@ -958,6 +963,8 @@ out.forEach(e=>{const pf=fyPref(e.ctx);e.pin=!!pf.pin;e.archive=!!pf.archive;e.m
 return out.filter(e=>!(e.ctx.startsWith('dm:')&&fyIsBlocked(e.ctx.slice(3)))).sort((a,b)=>(b.pin-a.pin)||(msgMs(b.last)-msgMs(a.last)));}
 function inboxPreview(e){if(!e||!e.last)return "Tap to chat";const m=e.last;if(isMineMsg(m))return "You: "+msgPreview(m);if(e.ctx.startsWith("dm:"))return msgPreview(m);return senderIdentity(m).name+": "+msgPreview(m);}
 function totalUnread(){return inboxEntries().reduce((n,e)=>n+e.unread,0);}
+function dmUnread(){return inboxEntries().filter(e=>e.ctx.startsWith("dm:")).reduce((n,e)=>n+e.unread,0);}
+function groupUnread(){return inboxEntries().filter(e=>!e.ctx.startsWith("dm:")).reduce((n,e)=>n+e.unread,0);}
 function inboxTime(m){if(!m)return"";const d=new Date(m.at);if(isNaN(d))return"";const today=new Date();const y=new Date(Date.now()-864e5);if(d.toDateString()===today.toDateString())return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});if(d.toDateString()===y.toDateString())return"Yesterday";return d.toLocaleDateString([],{day:"numeric",month:"short"});}
 function fyWaResolve(ctx){
  if(!ctx)return null;
@@ -996,10 +1003,10 @@ function fyWaPreviewHtml(e){
  else body=m.body||"";
  const who=(!isMineMsg(m)&&!e.ctx.startsWith("dm:"))?senderIdentity(m).name+": ":"";
  return ticks+'<span class="pvText">'+esc(who+body)+'</span>';}
-function fyWaRowHtml(e){
+function fyWaRowHtml(e,page){page=page||fyCtxPage(e.ctx);
  const r={student:e.student||null,group:e.group||null,avatar_url:e.avatar_url||"",avatar:e.avatar};
  const infoClick=e.ctx.startsWith("dm:")?"fyWaProfile('"+e.ctx.slice(3)+"')":"fyWaInfo('"+e.ctx+"')";
- return '<div class="fyWaRow'+(fyWaRoomCtx===e.ctx?" sel":"")+'" id="fyWaRow-'+chatKey(e.ctx)+'" onclick="fyWaOpenCtx(\''+e.ctx+'\',true)">'
+ return '<div class="fyWaRow'+(fyRoomCtxForPage(page)===e.ctx?" sel":"")+'" id="fyWaRow-'+page+'-'+chatKey(e.ctx)+'" onclick="fyWaOpenCtx(\''+e.ctx+'\',true)">'
  +'<button class="fyWaAvatarBtn" title="View '+(e.ctx.startsWith("dm:")?"profile":"info")+'" onclick="event.stopPropagation();'+infoClick+'"><span class="avatarWrap" style="display:block">'+fyWaAvatarInner(r)+(e.student&&isOnline(e.student)?'<span class="onlineDot"></span>':'')+'</span></button>'
  +'<div class="fyWaRowMain"><div class="fyWaRowLine"><span class="fyWaRowName">'+esc(e.name)+'</span><span class="fyWaRowTime'+(e.unread?" unread":"")+'">'+esc(inboxTime(e.last))+'</span></div>'
  +'<div class="fyWaPreview">'+fyWaPreviewHtml(e)+'</div>'
@@ -1009,17 +1016,23 @@ function fyWaRowHtml(e){
  +'<button class="fyWaRowOpts" title="Chat options" onclick="event.stopPropagation();fyChatOptions(\''+e.ctx+'\',\''+esc(e.name).replace(/'/g,"")+'\')">⌄</button></span></div></div>';}
 function fyWaSetFilter(f){fyWaFilter=f;fyArchivedOpen=false;renderChats();}
 function fyWaToggleArchived(){fyArchivedOpen=!fyArchivedOpen;renderChats();}
-function fyWaBack(){fyWaMobileRoom=false;renderChats();}
+function fyGroupSetFilter(f){fyGroupFilter=f;fyGroupArchivedOpen=false;renderGroups();}
+function fyGroupToggleArchived(){fyGroupArchivedOpen=!fyGroupArchivedOpen;renderGroups();}
+function fyWaBack(page){if(page==="groups"){fyGroupMobileRoom=false;renderGroups();}else{fyWaMobileRoom=false;renderChats();}}
 function fyWaFocusSearch(){const el=$("fyWaSearch");if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}
 function fyWaMenu(){fyModal('<h3>Chats</h3><div class="optList">'
  +'<button class="btn ghost" onclick="fyCloseWaModal();fyWaFocusSearch()">➕ New chat</button>'
- +'<button class="btn ghost" onclick="fyCloseWaModal();goCreateGroup()">👥 New group</button>'
  +'<button class="btn ghost" onclick="fyCloseWaModal();fyArchivedOpen=true;renderChats()">🗄 Archived</button>'
  +'<button class="btn ghost" onclick="fyShowStarred()">⭐ Starred messages</button>'
  +'<button class="btn ghost" onclick="fyCloseWaModal();show(\'status\')">📸 Status</button></div>');}
+function fyGroupMenu(){fyModal('<h3>Groups</h3><div class="optList">'
+ +'<button class="btn ghost" onclick="fyCloseWaModal();goCreateGroup()">➕ Create group</button>'
+ +'<button class="btn ghost" onclick="fyCloseWaModal();fyGroupArchivedOpen=true;renderGroups()">🗄 Archived groups</button>'
+ +'<button class="btn ghost" onclick="fyShowStarred()">⭐ Starred messages</button></div>');}
+function fyGroupFocusSearch(){const el=$("fyGroupSearch");if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}
 function fyWaVideo(){toast("📹 Video calls coming soon — voice call works now 📞");}
 function fyWaCall(ctx){if(ctx.startsWith("dm:"))fyStartCall(ctx.slice(3));else toast("📞 Voice calls are for individual chats — tap a student to call them.");}
-function fyWaProfile(id){fyWaProfileReturn=fyWaRoomCtx||("dm:"+id);openProfile(id);}
+function fyWaProfile(id){fyWaProfileReturn=(curView==="groups"&&fyGroupRoomCtx)?fyGroupRoomCtx:(fyWaRoomCtx||("dm:"+id));openProfile(id);}
 function fyProfileBack(){const ctx=fyWaProfileReturn;fyWaProfileReturn="";if(ctx)fyWaOpenCtx(ctx,false);else show("home");}
 function fyWaInfo(ctx){
  if(ctx.startsWith("dm:")){fyWaProfile(ctx.slice(3));return;}
@@ -1045,39 +1058,40 @@ function fyWaInfo(ctx){
 }
 function fyRefreshGroupManage(id){const m=$("fyWaModal");if(m&&!m.classList.contains("hidden")){fyWaInfo("group:"+id);
  const e=m.querySelector('input[placeholder^="Search students to add"]');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}}
- else{renderGroups();const e=document.querySelector('#groupCard-'+id+' details input[placeholder^="Search"]');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}}}
-function fyWaRoomHtml(ctx){
+ else renderGroups();}
+function fyWaRoomHtml(ctx,page){page=page||fyCtxPage(ctx);
  const r=fyWaResolve(ctx);
  if(!r)return '<div class="fyWaNoRoom"><div><div class="bigIco">💬</div><h3>FUTES Yard Chats</h3><p>Select a chat to start messaging.</p></div></div>';
  const infoClick=r.kind==="dm"?"fyWaProfile('"+r.id+"')":"fyWaInfo('"+ctx+"')";
  const draft=(fyDrafts[ctx]!=null?fyDrafts[ctx]:(r.kind==="group"?(gDrafts[r.id]||""):""));
  let foot;
- if(r.canSend)foot=chatComposerHtml(ctx,"Type a message",draft,"","wa");
+ if(r.canSend)foot=chatComposerHtml(ctx,"Type a message",draft,"",page==="groups"?"wag":"wa");
  else if(r.kind==="group")foot='<div class="fyWaJoinBar"><span class="grow">Only members can send messages here.</span><button class="btn orange" onclick="joinGroup(\''+r.id+'\')">Join group</button></div>';
  else foot='<div class="fyWaJoinBar"><span class="grow">🔒 Messages are private to this class.</span></div>';
  return '<div class="fyWaRoomHead">'
- +'<button class="fyWaIconBtn fyWaBack" title="Back to chats" onclick="fyWaBack()">←</button>'
+ +'<button class="fyWaIconBtn fyWaBack" title="Back" onclick="fyWaBack(\''+page+'\')">←</button>'
  +'<button class="fyWaRoomWho" title="View '+(r.kind==="dm"?"profile":"info")+'" onclick="'+infoClick+'">'
  +'<span class="avatarWrap">'+fyWaAvatarInner(r)+(r.student&&isOnline(r.student)?'<span class="onlineDot"></span>':'')+'</span>'
  +'<span style="min-width:0"><span class="fyWaRoomName" style="display:block">'+esc(r.name)+'</span>'
- +'<span class="fyWaRoomSub" id="fyWaRoomSub" style="display:block">'+esc(r.sub||"")+'</span></span></button>'
+ +'<span class="fyWaRoomSub" id="'+(page==="groups"?"fyGroupRoomSub":"fyWaRoomSub")+'" style="display:block">'+esc(r.sub||"")+'</span></span></button>'
  +'<button class="fyWaIconBtn" title="Video call" onclick="fyWaVideo()">📹</button>'
  +'<button class="fyWaIconBtn" title="Voice call" onclick="fyWaCall(\''+ctx+'\')">📞</button>'
  +'<button class="fyWaIconBtn" title="Chat options" onclick="fyChatOptions(\''+ctx+'\',\''+esc(r.name).replace(/'/g,"")+'\')">⋮</button></div>'
- +'<div class="chat wa fyWaMsgs" id="fyWaMsgs">'+(r.list&&r.list.length?renderChatList(r.list,ctx,true):'<p class="muted" style="text-align:center;background:rgba(255,255,255,.75);border-radius:8px;padding:6px 10px;align-self:center">No messages yet — say hello 👋</p>')+'</div>'+foot;}
+ +'<div class="chat wa fyWaMsgs" id="'+(page==="groups"?"fyGroupMsgs":"fyWaMsgs")+'">'+(r.list&&r.list.length?renderChatList(r.list,ctx,true):'<p class="muted" style="text-align:center;background:rgba(255,255,255,.75);border-radius:8px;padding:6px 10px;align-self:center">No messages yet — say hello 👋</p>')+'</div>'+foot;}
 function fyRenderRoomMessages(ctx){
- if(!ctx||ctx!==fyWaRoomCtx)return;const box=$("fyWaMsgs");if(!box)return;const r=fyWaResolve(ctx);if(!r)return;
+ if(!ctx||ctx!==fyRoomCtxForPage(fyCtxPage(ctx)))return;const box=$(fyCtxPage(ctx)==="groups"?"fyGroupMsgs":"fyWaMsgs");if(!box)return;const r=fyWaResolve(ctx);if(!r)return;
  const msgs=r.list||[];
  box.innerHTML=msgs.length?renderChatList(msgs,ctx,true):'<p class="muted" style="text-align:center;background:rgba(255,255,255,.75);border-radius:8px;padding:6px 10px;align-self:center">No messages yet — say hello 👋</p>';
  scrollChat(box);}
 function fyWaOpenCtx(ctx,focus){
  if(!me){show("auth");return;}
- fyWaRoomCtx=ctx;fyWaMobileRoom=true;
+ const page=fyCtxPage(ctx);
+ if(page==="groups"){fyGroupRoomCtx=ctx;fyGroupMobileRoom=true;}else{fyWaRoomCtx=ctx;fyWaMobileRoom=true;}
  if(ctx.startsWith("dm:"))curDmId=ctx.slice(3);
  if(ctx.startsWith("group:"))fyOpenGroupId=ctx.slice(6);
  if(ctx.startsWith("dept:")){const parts=ctx.slice(5).split("|");curDeptLevel=parts[parts.length-1];curDept=parts.slice(0,-1).join("|");
   const st=students.find(x=>x.dept===curDept);curFac=st?st.fac:(Object.keys(FACULTIES).find(f=>FACULTIES[f].includes(curDept))||(me?me.faculty:""));}
- if(curView!=="chats")show("chats");else renderChats();
+ if(curView!==page)show(page);else fyRenderInboxForCtx(ctx);
  markChatRead(ctx);
  if(ctx.startsWith("dm:")){loadDM(ctx.slice(3));markDmRead(ctx.slice(3));}
  if(ctx.startsWith("dept:")&&ctx.slice(5)===myClassKey())loadDeptChat();
@@ -1085,26 +1099,23 @@ function fyWaOpenCtx(ctx,focus){
  if(focus)setTimeout(()=>{const inp=$(chatInputId(ctx));if(inp&&window.innerWidth>759)inp.focus();},60);}
 function openChatCtx(ctx){fyWaOpenCtx(ctx,true);}
 function renderChats(){const el=$("view-chats");if(!el)return;
- if(!me){el.innerHTML='<div class="fyWaShell"><div class="fyWaLeft"><div class="fyWaTop"><h2>Chats</h2></div><div class="fyWaEmpty">Log in to message students.<br><br><button class="btn orange" onclick="show(\'auth\')">Join / Log in</button></div></div><div class="fyWaRoom"><div class="fyWaNoRoom"><div><div class="bigIco">💬</div><h3>FUTES Yard Chats</h3><p>Your individual and group chats live here.</p></div></div></div></div>';return;}
- const q=chatSearchQ.trim().toLowerCase();const allEntries=inboxEntries();
+ if(!me){el.innerHTML='<div class="fyWaShell"><div class="fyWaLeft"><div class="fyWaTop"><h2>Chats</h2></div><div class="fyWaEmpty">Log in to message students.<br><br><button class="btn orange" onclick="show(\'auth\')">Join / Log in</button></div></div><div class="fyWaRoom"><div class="fyWaNoRoom"><div><div class="bigIco">💬</div><h3>FUTES Yard Chats</h3><p>Your individual chats live here. Groups are under the Groups tab.</p></div></div></div></div>';return;}
+ const q=chatSearchQ.trim().toLowerCase();
+ const allEntries=inboxEntries().filter(e=>e.ctx.startsWith("dm:"));
  const base=allEntries.filter(e=>!e.archive);
  const counts={all:base.length,unread:base.filter(e=>e.unread>0).length,
-  favorites:base.filter(e=>e.favorite).length,groups:base.filter(e=>!e.ctx.startsWith("dm:")).length,
+  favorites:base.filter(e=>e.favorite).length,
   archived:allEntries.filter(e=>e.archive).length};
  let entries=allEntries.filter(e=>fyArchivedOpen?e.archive:!e.archive);
  if(!fyArchivedOpen){
   if(fyWaFilter==="unread")entries=entries.filter(e=>e.unread>0);
-  else if(fyWaFilter==="favorites")entries=entries.filter(e=>e.favorite);
-  else if(fyWaFilter==="groups")entries=entries.filter(e=>!e.ctx.startsWith("dm:"));}
+  else if(fyWaFilter==="favorites")entries=entries.filter(e=>e.favorite);}
  if(q)entries=entries.filter(e=>(e.name+" "+(e.sub||"")+" "+inboxPreview(e)).toLowerCase().includes(q));
- const dmEntries=entries.filter(e=>e.ctx.startsWith("dm:")),groupEntries=entries.filter(e=>!e.ctx.startsWith("dm:"));
- const section=(title,list)=>list.length?'<div class="fyWaSection">'+title+' ('+list.length+')</div>'+list.map(fyWaRowHtml).join(""):"";
  let listHtml="";
  if(fyArchivedOpen)listHtml+='<div class="fyWaSection">🗄 Archived chats</div>';
- if(fyWaFilter==="groups"&&!fyArchivedOpen)listHtml+=section("👥 Groups",groupEntries);
- else listHtml+=section("👤 Individual messages",dmEntries)+section("👥 Groups",groupEntries);
- if(!entries.length)listHtml+='<div class="fyWaEmpty">'+(q?"No chats match your search.":fyArchivedOpen?"No archived chats.":fyWaFilter==="unread"?"No unread chats 🎉":fyWaFilter==="favorites"?"No favorites yet — open a chat ⋮ and tap Add to favorites.":fyWaFilter==="groups"?"No groups yet.":"No chats yet — search a student above to start.")+'</div>';
- if(q){const haveDm=new Set(allEntries.filter(e=>e.ctx.startsWith("dm:")).map(e=>e.ctx.slice(3)));
+ listHtml+=entries.map(e=>fyWaRowHtml(e,"chats")).join("");
+ if(!entries.length)listHtml+='<div class="fyWaEmpty">'+(q?"No chats match your search.":fyArchivedOpen?"No archived chats.":fyWaFilter==="unread"?"No unread chats 🎉":fyWaFilter==="favorites"?"No favorites yet — open a chat ⋮ and tap Add to favorites.":"No chats yet — search a student above to start.")+'</div>';
+ if(q&&!fyArchivedOpen){const haveDm=new Set(allEntries.map(e=>e.ctx.slice(3)));
   const cands=students.filter(s=>!fyIsOwn(s)&&!haveDm.has(String(s.id))&&!fyIsBlocked(s.id)&&(s.name+" "+(s.id_card_name||"")+" "+(s.display_name||"")+" "+s.dept+" "+s.level).toLowerCase().includes(q)).slice(0,12);
   if(cands.length)listHtml+='<div class="fyWaSection">➕ Start new chat</div>'+cands.map(s=>
    '<div class="fyWaRow" onclick="fyWaOpenCtx(\'dm:'+s.id+'\',true)">'
@@ -1117,16 +1128,15 @@ function renderChats(){const el=$("view-chats");if(!el)return;
   +'<button class="fyWaIconBtn" title="Chat menu" onclick="fyWaMenu()">⋮</button>'
   +'<button class="fyWaIconBtn fyWaNewBtn" title="New chat" onclick="fyWaFocusSearch()">＋</button></div>'
   +'<div class="fyWaSearchWrap"><input id="fyWaSearch" placeholder="Search or start a new chat" value="'+esc(chatSearchQ)+'" oninput="chatSearchQ=this.value;renderChats()" onkeydown="if(event.keyCode===13)event.preventDefault()"></div>'
-  +'<div class="fyWaChips">'+chip("all","All",counts.all)+chip("unread","Unread",counts.unread)+chip("favorites","Favorites",counts.favorites)+chip("groups","Groups",counts.groups)
-  +'<button class="fyWaChip" title="Create group" onclick="goCreateGroup()">＋</button></div>'
+  +'<div class="fyWaChips">'+chip("all","All",counts.all)+chip("unread","Unread",counts.unread)+chip("favorites","Favorites",counts.favorites)+'</div>'
   +'<div class="fyWaStatus">'+statusRowHtml()+'</div>'
   +'<div class="fyWaList">'
   +'<button class="fyWaArchived'+(fyArchivedOpen?" on":"")+'" onclick="fyWaToggleArchived()"><span class="archIco">🗄</span><b>Archived</b><span>'+counts.archived+'</span></button>'
   +listHtml+'</div></div>';
- const room=fyWaRoomCtx?fyWaRoomHtml(fyWaRoomCtx)
-  :'<div class="fyWaNoRoom"><div><div class="bigIco">💬</div><h3>FUTES Yard Chats</h3><p>Tap a person or group on the left.<br>Your chat room opens here.</p></div></div>';
+ const room=(fyWaRoomCtx&&fyWaRoomCtx.startsWith("dm:"))?fyWaRoomHtml(fyWaRoomCtx,"chats")
+  :'<div class="fyWaNoRoom"><div><div class="bigIco">💬</div><h3>FUTES Yard Chats</h3><p>Tap a person on the left.<br>Your chat room opens here.<br>Groups live under the Groups tab.</p></div></div>';
  el.innerHTML='<div class="fyWaShell'+(fyWaMobileRoom&&fyWaRoomCtx?" roomOpen":"")+'">'+left+'<div class="fyWaRoom">'+room+'</div></div>';
- if(fyWaRoomCtx){fyRenderRoomMessages(fyWaRoomCtx);refreshTypingUi();}}
+ if(fyWaRoomCtx&&fyWaRoomCtx.startsWith("dm:")){fyRenderRoomMessages(fyWaRoomCtx);refreshTypingUi();}}
 
 function isOnline(s){return !!(s&&s.last_seen_at&&(Date.now()-new Date(s.last_seen_at).getTime())<120000);}
 function presenceText(s){if(!s)return"";if(s.id===(me&&me.id))return"online";if(isOnline(s))return"online";if(s.last_seen_at)return"last seen "+whenText(s.last_seen_at)+(whenText(s.last_seen_at)==="now"?"":" ago");return"offline";}
@@ -1137,7 +1147,7 @@ function findMsg(ctx,id){return listForCtx(ctx).find(m=>String(m.id)===String(id
 function setReply(ctx,id){const m=findMsg(ctx,id);if(!m||m.deleted_at)return;chatState(ctx).reply={id:m.id,from:m.from,preview:msgPreview(m)};refreshChatChrome(ctx);const el=$(chatInputId(ctx));if(el)el.focus();}
 function clearReply(ctx){chatState(ctx).reply=null;refreshChatChrome(ctx);}
 async function copyMsg(ctx,id){const m=findMsg(ctx,id);if(!m)return;const txt=m.deleted_at?"":(m.body||msgPreview(m));try{await navigator.clipboard.writeText(txt);toast("Copied ✓");}catch(e){const ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("Copied ✓");}catch(e2){toast("Copy failed");}ta.remove();}}
-async function deleteMsg(ctx,id){const m=findMsg(ctx,id);if(!m||String(m.sender_id)!==String(me&&me.id))return;if(m.failed){if(!confirm("Delete this unsent message?"))return;const list=listForCtx(ctx);const i=list.findIndex(x=>String(x.id)===String(id));if(i>=0)list.splice(i,1);removeFailedMsg(id);const t0=chatTarget(ctx);if(t0)t0.render();renderChats();renderNav(curView);return;}if(!confirm("Delete this message for everyone?"))return;m.deleted_at=new Date().toISOString();m.body="";m.media_url=null;const t=chatTarget(ctx);if(t)t.render();renderChats();
+async function deleteMsg(ctx,id){const m=findMsg(ctx,id);if(!m||String(m.sender_id)!==String(me&&me.id))return;if(m.failed){if(!confirm("Delete this unsent message?"))return;const list=listForCtx(ctx);const i=list.findIndex(x=>String(x.id)===String(id));if(i>=0)list.splice(i,1);removeFailedMsg(id);const t0=chatTarget(ctx);if(t0)t0.render();fyRenderInboxForCtx(ctx);renderNav(curView);return;}if(!confirm("Delete this message for everyone?"))return;m.deleted_at=new Date().toISOString();m.body="";m.media_url=null;const t=chatTarget(ctx);if(t)t.render();fyRenderInboxForCtx(ctx);
 if(sb&&m.id&&/^[0-9a-f-]{36}$/i.test(String(m.id))){const{error}=await sb.from("messages").update({deleted_at:m.deleted_at,body:"",media_url:null}).eq("id",m.id).eq("sender_id",me.id);if(error)toast("Deleted here only — "+error.message);}}
 function onChatTyping(ctx){if(!me||pendingApproval())return;const now=Date.now();if(now-(lastTypingSent[ctx]||0)<2000)return;lastTypingSent[ctx]=now;
 const t=ctx.startsWith("dept:")?{kind:"department",thread:ctx.slice(5)}:ctx.startsWith("dm:")?{kind:"dm",thread:dmKey(ctx.slice(3))}:{kind:"group",thread:ctx.slice(6)};
@@ -1145,12 +1155,12 @@ if(window._fyTypingCh)try{window._fyTypingCh.send({type:"broadcast",event:"typin
 function ctxForTyping(p){if(!p||!me||p.sender_id===me.id)return null;return ctxForMsg({kind:p.kind,thread_key:p.thread});}
 let fyTypingTimer=null;
 function refreshTypingUi(){const now=Date.now();document.querySelectorAll("[data-typing-ctx]").forEach(el=>{const ctx=el.getAttribute("data-typing-ctx");const t=typingUsers[ctx];const v=t&&t.until>now?t.name+" is typing…":"";if(el.textContent!==v)el.textContent=v;});
-const waSub=$("fyWaRoomSub");if(waSub&&fyWaRoomCtx){const r=fyWaResolve(fyWaRoomCtx);const t=typingUsers[fyWaRoomCtx];const v=t&&t.until>now?t.name+" is typing…":(r?r.sub:"");if(waSub.textContent!==v)waSub.textContent=v;}
+[["fyWaRoomSub",fyWaRoomCtx],["fyGroupRoomSub",fyGroupRoomCtx]].forEach(pair=>{const subEl=$(pair[0]),ctx2=pair[1];if(subEl&&ctx2){const r=fyWaResolve(ctx2);const t=typingUsers[ctx2];const v=t&&t.until>now?t.name+" is typing…":(r?r.sub:"");if(subEl.textContent!==v)subEl.textContent=v;}});
 const ds=$("dmStatus");if(ds&&curDmId){const s=students.find(x=>String(x.id)===String(curDmId));const t=typingUsers["dm:"+curDmId];const v=t&&t.until>now?"typing…":presenceText(s);if(ds.textContent!==v)ds.textContent=v;}
 const live=Object.values(typingUsers).filter(t=>t.until>now);
 if(fyTypingTimer)clearTimeout(fyTypingTimer);
-if(live.length){const wait=Math.max(60,Math.min(...live.map(t=>t.until))-now+60);fyTypingTimer=setTimeout(()=>{refreshTypingUi();if(curView==="chats")renderChats();},wait);}
-else if(curView==="chats"&&document.querySelector(".typingTxt"))renderChats();}
+if(live.length){const wait=Math.max(60,Math.min(...live.map(t=>t.until))-now+60);fyTypingTimer=setTimeout(()=>{refreshTypingUi();if(curView==="chats")renderChats();else if(curView==="groups")renderGroups();},wait);}
+else if((curView==="chats"||curView==="groups")&&document.querySelector(".typingTxt")){if(curView==="chats")renderChats();else renderGroups();}}
 async function markDmRead(id){markChatRead("dm:"+id);if(!sb||!me||!me.id)return;try{await sb.from("messages").update({read_at:new Date().toISOString()}).eq("kind","dm").in("thread_key",[dmKey(id),"dm:"+dmKey(id)]).neq("sender_id",me.id).is("read_at",null);}catch(e){}}
 const MSG_COLS="id,kind,thread_key,sender_id,body,media_url,media_type,created_at,read_at,reply_to_id,deleted_at,edited_at,expires_at,forwarded";
 async function selectMessages(q){let r=await q(MSG_COLS);if(r.error)r=await q("id,kind,thread_key,sender_id,body,media_url,media_type,created_at");if(r.error)r=await q("id,kind,thread_key,sender_id,body,created_at");return r;}
@@ -1162,19 +1172,19 @@ rows.forEach(raw=>{const ctx=ctxForMsg(raw);if(!ctx)return;(byCtx[ctx]=byCtx[ctx
 Object.keys(byCtx).forEach(ctx=>{const list=listForCtx(ctx);storedFailedMsgs().filter(f=>f._ctx===ctx&&byCtx[ctx].some(m=>String(m.sender_id)===String(me.id)&&(m.body||"")===(f.body||"")&&(m.media_type||null)===(f.media_type||null)&&Math.abs(msgMs(m)-msgMs(f))<180000)).forEach(f=>removeFailedMsg(f.id));const cleanList=list.filter(m=>!(m.failed&&byCtx[ctx].some(x=>String(x.sender_id)===String(me.id)&&(x.body||"")===(m.body||"")&&(x.media_type||null)===(m.media_type||null)&&Math.abs(msgMs(x)-msgMs(m))<180000)));const merged=mergeLocalMsgs(byCtx[ctx],cleanList);
 if(ctx.startsWith("dept:"))deptMsgs[ctx.slice(5)]=merged;else if(ctx.startsWith("dm:"))dmMsgs[ctx.slice(3)]=merged;else{const g=groups.find(x=>String(x.id)===ctx.slice(6));if(g)g.msgs=merged;}});
 restoreFailedMsgs();const sig=rows.map(m=>m.id+":"+(m.read_at||"")+":"+(m.deleted_at||"")).join("|")+"|failed:"+storedFailedMsgs().map(m=>m.id).join(",");
-if(sig!==chatSig){chatSig=sig;renderChats();renderNav(curView);
+if(sig!==chatSig){chatSig=sig;renderChats();renderGroups();renderNav(curView);
 if(curDeptLevel&&isChatOpen(deptCtx()))renderDeptChat();
 if(curDmId&&isChatOpen("dm:"+curDmId))renderDM(curDmId);
 if(fyWaRoomCtx)fyRenderRoomMessages(fyWaRoomCtx);
-if(curView==="groups"){const ae=document.activeElement;const draftId=ae&&ae.id&&ae.id.startsWith("gi-")?ae.id:null;const val=draftId?ae.value:null;renderGroups();if(draftId){const inp=$(draftId);if(inp){inp.value=val;inp.focus();}}}}
+if(fyGroupRoomCtx)fyRenderRoomMessages(fyGroupRoomCtx);}
 }catch(e){}}
-function onRealtimeMsg(payload){const raw=payload.new?normalizeMsg(payload.new):null;if(!raw)return;const ctx=ctxForMsg(raw);if(!ctx)return;const list=listForCtx(ctx);const mapped=mapChatMsgs([raw])[0];fetchMissingStudents([raw.sender_id]).then(()=>{const m2=list.find(x=>String(x.id)===String(raw.id));const st=students.find(x=>String(x.id)===String(raw.sender_id));if(m2&&st){m2.from=st.name;m2.sender_dept=st.dept||"";m2.sender_level=st.level||"";}renderChats();renderNav(curView);if(isChatOpen(ctx)){if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:"))renderDM(ctx.slice(3));}});
+function onRealtimeMsg(payload){const raw=payload.new?normalizeMsg(payload.new):null;if(!raw)return;const ctx=ctxForMsg(raw);if(!ctx)return;const list=listForCtx(ctx);const mapped=mapChatMsgs([raw])[0];fetchMissingStudents([raw.sender_id]).then(()=>{const m2=list.find(x=>String(x.id)===String(raw.id));const st=students.find(x=>String(x.id)===String(raw.sender_id));if(m2&&st){m2.from=st.name;m2.sender_dept=st.dept||"";m2.sender_level=st.level||"";}fyRenderInboxForCtx(ctx);renderNav(curView);if(isChatOpen(ctx)){if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:"))renderDM(ctx.slice(3));else fyRenderRoomMessages(ctx);}});
 let i=list.findIndex(m=>String(m.id)===String(raw.id));
 if(i<0&&String(raw.sender_id)===String(me.id))i=list.findIndex(m=>(m.pending||m.failed)&&(m.body||"")===(mapped.body||"")&&(m.media_type||null)===(mapped.media_type||null));
 if(payload.eventType==="UPDATE"){if(i>=0)list[i]={...list[i],...mapped,pending:false,failed:false};}
 else{if(i>=0){const oldId=list[i].id;list[i]={...list[i],...mapped,pending:false,failed:false};removeFailedMsg(oldId);}else list.push(mapped);}
-if(isChatOpen(ctx)){markChatRead(ctx);if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:")){renderDM(ctx.slice(3));markDmRead(ctx.slice(3));}else{renderGroups();fyRenderRoomMessages(ctx);}}
-renderChats();renderNav(curView);}
+if(isChatOpen(ctx)){markChatRead(ctx);if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:")){renderDM(ctx.slice(3));markDmRead(ctx.slice(3));}else fyRenderRoomMessages(ctx);}
+fyRenderInboxForCtx(ctx);renderNav(curView);}
 async function toggleVoice(ctx){const st=chatState(ctx);if(!me){show("auth");return;}if(pendingApproval()){show("waiting");return;}
 if(st.rec&&st.rec.state==="recording"){st.rec.stop();return;}
 if(!navigator.mediaDevices||!window.MediaRecorder){toast("Voice notes are not supported on this browser 🎤");return;}
@@ -1192,7 +1202,7 @@ const CHAT_STICKERS=["😂","🔥","👏","🎉","❤️","👍","🙏","💯","
 let chatUi={}; // key -> {tab:null|"emoji"|"sticker", file, previewUrl, mediaType, busy}
 function chatKey(ctx){return ctx.replace(/[^a-zA-Z0-9_-]/g,"_");}
 function chatState(ctx){const k=chatKey(ctx);if(!chatUi[k])chatUi[k]={tab:null,file:null,previewUrl:"",mediaType:"",busy:false,reply:null,rec:null,chunks:[],stream:null};return chatUi[k];}
-function chatInputId(ctx,loc){const k=chatKey(ctx);if(loc==="wa"||(!loc&&curView==="chats"&&fyWaRoomCtx===ctx))return "fyWaInput-"+k;if(ctx.startsWith("dept:"))return "deptInput";if(ctx.startsWith("dm:"))return "dmInput";return "gi-"+ctx.slice(6);}
+function chatInputId(ctx,loc){const k=chatKey(ctx);if(loc==="wa"||(!loc&&curView==="chats"&&fyWaRoomCtx===ctx))return "fyWaInput-"+k;if(loc==="wag"||(!loc&&curView==="groups"&&fyGroupRoomCtx===ctx))return "fyGroupInput-"+k;if(ctx.startsWith("dept:"))return "deptInput";if(ctx.startsWith("dm:"))return "dmInput";return "gi-"+ctx.slice(6);}
 function fyComposerInput(ctx,el){fyDrafts[ctx]=el.value;fyDrafts[ctx]=el.value;if(ctx.startsWith("group:"))gDrafts[ctx.slice(6)]=el.value;fySyncComposerButtons(ctx);fySyncComposerButtons(ctx);onChatTyping(ctx);}
 function fySyncComposerButtons(ctx){const st=chatState(ctx);document.querySelectorAll('.waSend[data-ctx="'+ctx+'"]').forEach(bar=>{const inp=bar.querySelector("input[id]");bar.classList.toggle("hasText",!!((inp&&inp.value.trim())||st.file));});}
 function pickerHtml(ctx){const st=chatState(ctx);if(!st.tab)return "";
@@ -1220,7 +1230,7 @@ return '<div class="emojiPicker'+(st.tab?"":" hidden")+'" id="picker-'+pre+k+'">
 +'<button class="sendBtn" id="sendBtn-'+pre+k+'" title="Send" onclick="sendChat(\''+ctx+'\')">➤</button></div>';}
 function replyBarHtml(ctx){const st=chatState(ctx);if(!st.reply)return"";return '<div class="grow"><b>↩ Replying to '+esc(st.reply.from)+'</b><div class="muted ellipsis">'+esc(st.reply.preview)+'</div></div><button class="btn ghost" onclick="clearReply(\''+ctx+'\')">✕</button>';}
 function refreshChatChrome(ctx){const st=chatState(ctx);const k=chatKey(ctx);
-["","wa-"].forEach(pre=>{const pk=$("picker-"+pre+k);if(pk){pk.innerHTML=pickerHtml(ctx);pk.classList.toggle("hidden",!st.tab);}
+["","wa-","wag-"].forEach(pre=>{const pk=$("picker-"+pre+k);if(pk){pk.innerHTML=pickerHtml(ctx);pk.classList.toggle("hidden",!st.tab);}
 const pv=$("prev-"+pre+k);if(pv){pv.innerHTML=previewHtml(ctx);pv.classList.toggle("hidden",!st.file);}
 const eb=$("emojiBtn-"+pre+k);if(eb)eb.classList.toggle("on",!!st.tab);
 const rb=$("reply-"+pre+k);if(rb){rb.innerHTML=replyBarHtml(ctx);rb.classList.toggle("hidden",!st.reply);}
@@ -1231,7 +1241,7 @@ function setChatTab(ctx,tab){chatState(ctx).tab=tab;refreshChatChrome(ctx);}
 function insertEmoji(ctx,emoji){const el=$(chatInputId(ctx));if(!el)return;
 const a=el.selectionStart==null?el.value.length:el.selectionStart,b=el.selectionEnd==null?a:el.selectionEnd;
 el.value=el.value.slice(0,a)+emoji+el.value.slice(b);
-if(ctx.startsWith("group:"))gDrafts[ctx.slice(6)]=el.value;
+fyDrafts[ctx]=el.value;if(ctx.startsWith("group:"))gDrafts[ctx.slice(6)]=el.value;fySyncComposerButtons(ctx);
 el.focus();const pos=a+emoji.length;try{el.setSelectionRange(pos,pos);}catch(e){}}
 function clearChatFile(ctx){const st=chatState(ctx);if(st.previewUrl)URL.revokeObjectURL(st.previewUrl);
 st.file=null;st.previewUrl="";st.mediaType="";refreshChatChrome(ctx);}
@@ -1259,7 +1269,7 @@ if(ctx.startsWith("group:")){const id=ctx.slice(6);const g=groups.find(x=>x.id==
 if(!g.members.includes(me.id)){toast("Join the group first — only members can send.");return null;}
 return{kind:"group",thread:id,list:g.msgs,render:()=>{renderGroups();fyRenderRoomMessages(ctx);},backendOk:/^[0-9a-f-]{36}$/i.test(id)};}
 return null;}
-function markMsgFailed(ctx,t,msg){msg.pending=false;msg.failed=true;persistFailedMsg(ctx,msg);if(t)t.render();renderChats();renderNav(curView);toast("⚠️ Message not sent — tap to retry");}
+function markMsgFailed(ctx,t,msg){msg.pending=false;msg.failed=true;persistFailedMsg(ctx,msg);if(t)t.render();fyRenderInboxForCtx(ctx);renderNav(curView);toast("⚠️ Message not sent — tap to retry");}
 async function insertChatBackend(t,msg,ctx){ctx=ctx||msg._ctx||"";msg._ctx=ctx;
 if(!sb||!me||!me.id||!t||!t.backendOk){markMsgFailed(ctx,t,msg);return false;}
 /* Never send under a stale identity: the auth session uid must equal
@@ -1272,16 +1282,16 @@ if(msg.media_type){row.media_url=msg.media_url||null;row.media_type=msg.media_ty
 if(msg.reply_to_id&&/^[0-9a-f-]{36}$/i.test(String(msg.reply_to_id)))row.reply_to_id=msg.reply_to_id;
 msg.pending=true;msg.failed=false;persistFailedMsg(ctx,msg);if(t)t.render();
 try{const{data,error}=await sb.from("messages").insert(row).select("id,created_at").single();
-if(!error&&data){const oldId=msg.id;msg.id=data.id;msg.at=data.created_at;msg.pending=false;msg.failed=false;removeFailedMsg(oldId);t.render();renderChats();renderNav(curView);return true;}
+if(!error&&data){const oldId=msg.id;msg.id=data.id;msg.at=data.created_at;msg.pending=false;msg.failed=false;removeFailedMsg(oldId);t.render();fyRenderInboxForCtx(ctx);renderNav(curView);return true;}
 if(error&&/media_|reply_to|expires|forwarded|column/i.test(error.message||"")){
 const{data:d2,error:e2}=await sb.from("messages").insert({kind:t.kind,thread_key:t.thread,sender_id:String(fyUid()),body:msg.body||(msg.media_type==="sticker"?"":msg.media_type)}).select("id,created_at").single();
-if(!e2&&d2){const oldId2=msg.id;msg.id=d2.id;msg.at=d2.created_at;msg.pending=false;msg.failed=false;removeFailedMsg(oldId2);t.render();renderChats();renderNav(curView);toast("Sent as text only — media needs the database update.");return true;}}
+if(!e2&&d2){const oldId2=msg.id;msg.id=d2.id;msg.at=d2.created_at;msg.pending=false;msg.failed=false;removeFailedMsg(oldId2);t.render();fyRenderInboxForCtx(ctx);renderNav(curView);toast("Sent as text only — media needs the database update.");return true;}}
 markMsgFailed(ctx,t,msg);return false;}catch(e){markMsgFailed(ctx,t,msg);return false;}}
 async function retryMsg(ctx,id){const msg=findMsg(ctx,id);if(!msg)return;const t=chatTarget(ctx);if(!t){markMsgFailed(ctx,null,msg);return;}msg.failed=false;msg.pending=true;t.render();await insertChatBackend(t,msg,ctx);}
 function pushChatMsg(ctx,msg){if(!me||!me.id||String(msg.sender_id)!==String(me.id)){toast("⚠️ Account changed — please log in again");syncAuthIdentity().then(()=>{renderAll();});return false;}msg.from=me.name;if(ctx.startsWith("dept:")&&ctx.slice(5)===myClassKey())fyMarkDeptParticipated(ctx.slice(5));const t=chatTarget(ctx);if(!t)return false;
 const st=chatState(ctx);if(st.reply&&!msg.reply_to_id){msg.reply_to_id=st.reply.id;msg.reply_from=st.reply.from;msg.reply_preview=st.reply.preview;}
 if(!msg.id)msg.id="tmp"+Date.now()+Math.random().toString(36).slice(2,7);
-st.reply=null;const _dis=fyPref(ctx).disappear;if(_dis&&_dis!=="off"&&!msg.expires_at)msg.expires_at=new Date(Date.now()+(_dis==="24h"?24:168)*3600*1000).toISOString();msg._ctx=ctx;msg.pending=true;msg.failed=false;t.list.push(msg);persistFailedMsg(ctx,msg);t.render();refreshChatChrome(ctx);markChatRead(ctx);renderChats();insertChatBackend(t,msg,ctx);return true;}
+st.reply=null;const _dis=fyPref(ctx).disappear;if(_dis&&_dis!=="off"&&!msg.expires_at)msg.expires_at=new Date(Date.now()+(_dis==="24h"?24:168)*3600*1000).toISOString();msg._ctx=ctx;msg.pending=true;msg.failed=false;t.list.push(msg);persistFailedMsg(ctx,msg);t.render();refreshChatChrome(ctx);markChatRead(ctx);fyRenderInboxForCtx(ctx);insertChatBackend(t,msg,ctx);return true;}
 function sendSticker(ctx,emoji){if(!me){show("auth");return;}if(pendingApproval()){show("waiting");return;}
 pushChatMsg(ctx,{from:me.name,sender_id:me.id,body:emoji,media_type:"sticker",media_url:null,at:Date.now()});}
 async function sendChatMedia(ctx,caption){const st=chatState(ctx);if(!st.file||st.busy)return;
@@ -1351,7 +1361,7 @@ const data=await fetchChatMessagesMulti("department",[key,"dept:"+curDept+":"+cu
 let legacy=[];try{const old=await fetchChatMessages("department",curDept,200);if(old)legacy=old.filter(m=>{const sender=students.find(x=>String(x.id)===String(m.sender_id));return sender&&String(sender.level)===String(curDeptLevel);});}catch(e){}
 let legacyGroup=[];try{const oldG=await fetchChatMessages("group","dept:"+curDept+":"+curDeptLevel,200);if(oldG)legacyGroup=oldG;}catch(e){}
 const seen=new Set();const all=(legacy||[]).concat(legacyGroup||[],data||[]).filter(m=>!seen.has(m.id)&&seen.add(m.id)).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
-await fetchMissingStudents(all.map(m=>m.sender_id));restoreFailedMsgs();deptMsgs[key]=mergeLocalMsgs(mapChatMsgs(all),deptMsgs[key]||[]);renderDeptChat();if(isChatOpen("dept:"+key))markChatRead("dept:"+key);renderChats();renderNav(curView);}catch(e){}}
+await fetchMissingStudents(all.map(m=>m.sender_id));restoreFailedMsgs();deptMsgs[key]=mergeLocalMsgs(mapChatMsgs(all),deptMsgs[key]||[]);renderDeptChat();if(isChatOpen("dept:"+key))markChatRead("dept:"+key);renderGroups();renderNav(curView);}catch(e){}}
 function renderDeptChat(){const msgs=deptMsgs[curClassKey()]||[];const box=$("deptChat");
 if(box&&fyIsMyClass(curDept,curDeptLevel)){box.innerHTML=msgs.length?renderChatList(msgs,deptCtx(),true):'<p class="muted">No messages yet — start the conversation in your class.</p>';scrollChat(box);}
 fyRenderRoomMessages(deptCtx());}
@@ -1403,7 +1413,7 @@ function fyCropRotate(){if(!fyCrop)return;fyCrop.rot=((fyCrop.rot||0)+90)%360;fy
 function fyCropReset(){if(!fyCrop)return;fyCrop.zoom=1;fyCrop.x=0;fyCrop.y=0;fyCrop.rot=0;const z=$("fyCropZoom");if(z)z.value=1;fyCropClamp(fyCrop);fyCropPaint();}
 let fyCropSaveSeq=0;
 function fyCloseCrop(){fyCropSaveSeq++;const m=$("fyCropModal");if(m){m.classList.add("hidden");m.innerHTML="";}if(fyCrop&&fyCrop.img){if(fyCrop.img._fyUrl)URL.revokeObjectURL(fyCrop.img._fyUrl);if(fyCrop.img.close)try{fyCrop.img.close();}catch(e){}}fyCrop=null;}
-function fyRefreshAvatarViews(){[()=>syncMeStudent(),()=>renderNav(curView),()=>renderDataViews(),()=>renderChats(),()=>{if(typeof renderStatus==="function"&&curView==="status")renderStatus();},()=>{if(curView==="profile"&&me)openProfile(me.id);}].forEach(f=>{try{f();}catch(e){}});}
+function fyRefreshAvatarViews(){[()=>syncMeStudent(),()=>renderNav(curView),()=>renderDataViews(),()=>renderChats(),()=>renderGroups(),()=>{if(typeof renderStatus==="function"&&curView==="status")renderStatus();},()=>{if(curView==="profile"&&me)openProfile(me.id);}].forEach(f=>{try{f();}catch(e){}});}
 function fyWithTimeout(promise,ms,label){return Promise.race([Promise.resolve(promise),new Promise((_,rej)=>setTimeout(()=>rej(new Error((label||"Saving")+" timed out — check your connection and tap Save again, or Cancel")),ms||20000))]);}
 async function fySaveAvatar(){if(!fyCrop||fyCrop.busy)return;if(!me||!me.id){show("auth");return;}
 if(!sb){toast("Backend not connected — picture not saved");return;}
@@ -1436,8 +1446,8 @@ async function loadDM(id){if(!sb||!me||!me.id)return;try{const data=await fetchC
 if(data){await fetchMissingStudents(data.map(m=>m.sender_id));restoreFailedMsgs();dmMsgs[id]=mergeLocalMsgs(mapChatMsgs(data),dmMsgs[id]||[]);renderDM(id);markDmRead(id);}}catch(e){}}
 function sendDM(id){sendChat("dm:"+id);}
 let gFormOpen=false,gPickFilter="everyone",gPickLevel="all",gPickQuery="",gNameVal="",gDescVal="",gSelected=new Set(),gDrafts={};
-function goCreateGroup(){gFormOpen=true;show("groups");renderGroups();const el=$("gName");if(el)el.focus();}
-function toggleGroupForm(){gFormOpen=!gFormOpen;renderGroups();if(gFormOpen){const el=$("gName");if(el)el.focus();}}
+function goCreateGroup(){gFormOpen=true;fyGroupMobileRoom=false;show("groups");renderGroups();const el=$("gName");if(el)el.focus();}
+function toggleGroupForm(){gFormOpen=!gFormOpen;if(gFormOpen)fyGroupMobileRoom=false;renderGroups();if(gFormOpen){const el=$("gName");if(el)el.focus();}}
 function setPickLevel(l){gPickLevel=l;renderGroups();const el=$("gPickSearch");if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}
 function addAllShown(){pickCandidates().forEach(st=>gSelected.add(st.id));renderGroups();}
 function setPickFilter(f){gPickFilter=f;renderGroups();const el=$("gPickSearch");if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}
@@ -1472,37 +1482,68 @@ return '<details class="card" style="margin:8px 0" '+(fyGroupSettingsOpen.has(St
 +(me&&String(g.created_by)===String(me.id)?'<button class="btn ghost" style="color:#c0392b" onclick="fyDeleteGroup(\''+g.id+'\')">🗑 Delete group</button>':'')
 +'</details>';}
 async function fyGroupBackendUpdate(g,patch){if(!sb||!/^[0-9a-f-]{36}$/i.test(g.id))return true;const{error}=await sb.from("groups").update(patch).eq("id",g.id);if(error){toast(error.message+" — group admin update may need database switch-on.");return false;}return true;}
-async function fySaveGroupInfo(id,pre){pre=pre||"";const g=groups.find(x=>String(x.id)===String(id));if(!g||!fyCanManageGroup(g))return;const name=($((pre||"")+"gEditName-"+id)||{}).value.trim(),desc=($((pre||"")+"gEditDesc-"+id)||{}).value.trim();if(name.length<2){toast("Group name too short");return;}if(await fyGroupBackendUpdate(g,{name:name,description:desc})){g.name=name;g.desc=desc;renderGroups();renderChats();if(pre==="modal-")fyWaInfo("group:"+id);toast("Group updated");}}
+async function fySaveGroupInfo(id,pre){pre=pre||"";const g=groups.find(x=>String(x.id)===String(id));if(!g||!fyCanManageGroup(g))return;const name=($((pre||"")+"gEditName-"+id)||{}).value.trim(),desc=($((pre||"")+"gEditDesc-"+id)||{}).value.trim();if(name.length<2){toast("Group name too short");return;}if(await fyGroupBackendUpdate(g,{name:name,description:desc})){g.name=name;g.desc=desc;renderGroups();if(pre==="modal-")fyWaInfo("group:"+id);toast("Group updated");}}
 async function fySetAssistant(id,uid){const g=groups.find(x=>String(x.id)===String(id));if(!g||!me||String(g.created_by)!==String(me.id)){toast("Only group creator can appoint assistant admin");return;}if(uid&&!g.members.map(String).includes(String(uid))){toast("Assistant must be a group member");return;}if(await fyGroupBackendUpdate(g,{assistant_admin_id:uid||null})){g.assistant_admin_id=uid||null;renderGroups();toast(uid?"🤝 Assistant admin appointed":"Assistant admin removed");}}
 async function fyAddGroupMember(id,uid){const g=groups.find(x=>String(x.id)===String(id));if(!g||!fyCanManageGroup(g))return;if(sb&&/^[0-9a-f-]{36}$/i.test(id)){const{error}=await sb.from("group_members").insert({group_id:id,user_id:uid});if(error){toast(error.message);return;}}if(!g.members.map(String).includes(String(uid)))g.members.push(uid);renderGroups();toast("Member added");}
 async function fyRemoveGroupMember(id,uid){const g=groups.find(x=>String(x.id)===String(id));if(!g||!fyCanManageGroup(g)||fyGroupRole(g,uid))return;if(!confirm("Remove this member from the group?"))return;if(sb&&/^[0-9a-f-]{36}$/i.test(id)){const{error}=await sb.from("group_members").delete().eq("group_id",id).eq("user_id",uid);if(error){toast(error.message);return;}}g.members=g.members.filter(x=>String(x)!==String(uid));renderGroups();toast("Member removed");}
-async function fyDeleteGroup(id){const g=groups.find(x=>String(x.id)===String(id));if(!g||!me||String(g.created_by)!==String(me.id))return;if(!confirm("Delete this group for everyone?"))return;if(sb&&/^[0-9a-f-]{36}$/i.test(id)){const{error}=await sb.from("groups").delete().eq("id",id);if(error){toast(error.message);return;}}groups=groups.filter(x=>String(x.id)!==String(id));renderGroups();renderChats();toast("Group deleted");}
+async function fyDeleteGroup(id){const g=groups.find(x=>String(x.id)===String(id));if(!g||!me||String(g.created_by)!==String(me.id))return;if(!confirm("Delete this group for everyone?"))return;if(sb&&/^[0-9a-f-]{36}$/i.test(id)){const{error}=await sb.from("groups").delete().eq("id",id);if(error){toast(error.message);return;}}groups=groups.filter(x=>String(x.id)!==String(id));if(fyGroupRoomCtx==="group:"+id){fyGroupRoomCtx="";fyGroupMobileRoom=false;}renderGroups();renderNav(curView);toast("Group deleted");}
 async function fyGroupPicChosen(id,inp){const g=groups.find(x=>String(x.id)===String(id));const f=inp&&inp.files&&inp.files[0];if(!g||!f||!fyCanManageGroup(g))return;if(f.size>10*1024*1024){toast("Picture too big — max 10MB");return;}
 try{const bmp=await createImageBitmap(f);const side=Math.min(bmp.width,bmp.height);const cv=document.createElement("canvas");cv.width=cv.height=512;cv.getContext("2d").drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,512,512);const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.85));if(!blob)throw new Error("Could not process picture");
 let url="";if(sb&&me&&me.id){const path=me.id+"/group-"+id+"-"+Date.now()+".jpg";const{error}=await sb.storage.from("chat-media").upload(path,blob,{contentType:"image/jpeg"});if(error)throw error;url=sb.storage.from("chat-media").getPublicUrl(path).data.publicUrl;}else url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob);});
-if(await fyGroupBackendUpdate(g,{avatar_url:url})){g.avatar_url=url;renderGroups();renderChats();toast("📷 Group picture updated");}}catch(e){toast("Could not update group picture: "+(e.message||e));}}
-async function fyRemoveGroupPic(id){const g=groups.find(x=>String(x.id)===String(id));if(!g||!fyCanManageGroup(g))return;if(await fyGroupBackendUpdate(g,{avatar_url:null})){g.avatar_url="";renderGroups();renderChats();toast("Group picture removed");}}
-function renderGroups(){const cands=pickCandidates();const selStudents=[...gSelected].map(id=>(Array.isArray(students)?students:[]).find(x=>x&&String(x.id)===String(id))).filter(Boolean);
-const form=gFormOpen?'<div class="card"><h3 style="margin-top:0">Create a group</h3><p class="muted">Add several people from anywhere — your department, other levels, any faculty.</p>'+
-'<input id="gName" placeholder="Group name" value="'+esc(gNameVal)+'" oninput="gNameVal=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();document.getElementById(\'gPickSearch\').focus()}">'+
-'<input id="gDesc" placeholder="What is it about? (optional)" value="'+esc(gDescVal)+'" oninput="gDescVal=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();document.getElementById(\'gPickSearch\').focus()}">'+
-'<b>Add people</b>'+(selStudents.length?'<div>'+selStudents.map(st=>'<span class="chipSel">'+esc(st.name)+'<button title="Remove" onclick="togglePick(\''+st.id+'\')">×</button></span>').join("")+'</div>':'<p class="muted">Nobody added yet — search and tap people below.</p>')+
-'<div class="filterBtns">'+[["everyone","🌍 Everyone"],["dept","🎓 My department"],["fac","🏫 My faculty"]].map(x=>'<button class="btn '+(gPickFilter===x[0]?"orange":"ghost")+'" onclick="setPickFilter(\''+x[0]+'\')">'+x[1]+'</button>').join("")+'</div>'+
-'<div class="filterBtns"><span class="muted">Level:</span>'+[["all","All levels"],[100,"100L"],[200,"200L"],[300,"300L"],[400,"400L"],[500,"500L"]].map(x=>'<button class="btn '+(String(gPickLevel)===String(x[0])?"orange":"ghost")+'" onclick="setPickLevel(\''+x[0]+'\')">'+x[1]+'</button>').join("")+(cands.length?'<button class="btn ghost" onclick="addAllShown()">➕ Add all shown ('+cands.length+')</button>':'')+'</div>'+
-'<input id="gPickSearch" placeholder="🔎 Search all students by name, department, level…" value="'+esc(gPickQuery)+'" oninput="gPickQuery=this.value;renderGroups();const e=document.getElementById(\'gPickSearch\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" onkeydown="if(event.keyCode===13){event.preventDefault()}">'+
-'<div>'+(cands.length?cands.map(st=>'<div class="pickRow'+(gSelected.has(st.id)?" sel":"")+'" onclick="togglePick(\''+st.id+'\')"><div class="tick">'+(gSelected.has(st.id)?"✓":"")+'</div>'+fyAvatarHtml(st)+'<div class="grow"><b>'+esc(st.name)+'</b>'+(st.badge?' <span class="badge orange">'+esc(badgeLabel(st.badge,st.badge_label))+'</span>':'')+'<div class="muted">'+esc(st.dept)+' · '+esc(st.level)+'L · '+esc(st.fac)+'</div></div></div>').join(""):'<p class="muted">No students match — try another search or filter.</p>')+'</div>'+
-'<button class="btn orange" style="margin-top:10px" onclick="createGroup()">Create group'+(selStudents.length?' with '+selStudents.length+' '+(selStudents.length===1?"person":"people"):'')+'</button></div>':'';
-$("view-groups").innerHTML='<h2>👥 Groups</h2><p class="muted">Outside-department groups — mix with students from any department, level or faculty.</p>'+
-'<button class="btn orange" onclick="toggleGroupForm()">'+(gFormOpen?"✕ Close":"➕ Create group")+'</button>'+form+
-(groups.length?[...groups].sort((a,b)=>((me&&b.members.map(String).includes(String(me.id)))?1:0)-((me&&a.members.map(String).includes(String(me.id)))?1:0)).map(g=>{const isMember=me&&g.members.map(String).includes(String(me.id));const adminSt=students.find(x=>String(x.id)===String(g.created_by));const asstSt=g.assistant_admin_id?students.find(x=>String(x.id)===String(g.assistant_admin_id)):null;
-const memStudents=g.members.map(id=>students.find(x=>x.id===id)).filter(Boolean);
-return '<div class="card waCard" id="groupCard-'+g.id+'"><div class="waHead"><button class="fyWaAvatarBtn" title="Group info" onclick="fyWaInfo(\'group:'+g.id+'\')">'+fyGroupAvatar(g)+'</button><div class="grow" style="cursor:pointer" title="Group info" onclick="fyWaInfo(\'group:'+g.id+'\')"><b>'+esc(g.name)+'</b>'+(isMember?' <span class="badge orange">Joined</span>':'')+'<div class="muted">'+g.members.length+' member'+(g.members.length===1?"":"s")+(g.desc?' · '+esc(g.desc):'')+(adminSt?'<br>👑 Admin: '+esc(adminSt.name):'')+(asstSt?' · 🤝 Assistant: '+esc(asstSt.name):'')+'</div></div></div>'+fyGroupManageHtml(g)+
-(memStudents.length?'<div class="waMembers">'+memStudents.map(st=>fyGroupMemberRow(g,st)).join("")+'</div>':'')+
-'<div class="chat wa" id="gchat-'+g.id+'">'+(g.msgs.length?renderChatList(g.msgs,"group:"+g.id,true):'<p class="muted">No messages yet — say hello to the group.</p>')+'</div>'+
-(isMember?chatComposerHtml("group:"+g.id,"Message "+g.name+"…",gDrafts[g.id]||"","gDrafts['"+g.id+"']=this.value")
-:'<div class="waSend"><span class="muted grow">Only members can send messages here.</span>'+(me?'<button class="btn orange" onclick="joinGroup(\''+g.id+'\')">Join group</button>':'<button class="btn orange" onclick="show(\'auth\')">Log in to join</button>')+'</div>')+
-'</div>';}).join(""):'<div class="card"><p class="muted">No groups yet — tap Create group and add your people.</p></div>');
-groups.forEach(g=>scrollChat($("gchat-"+g.id)));}
+if(await fyGroupBackendUpdate(g,{avatar_url:url})){g.avatar_url=url;renderGroups();toast("📷 Group picture updated");}}catch(e){toast("Could not update group picture: "+(e.message||e));}}
+async function fyRemoveGroupPic(id){const g=groups.find(x=>String(x.id)===String(id));if(!g||!fyCanManageGroup(g))return;if(await fyGroupBackendUpdate(g,{avatar_url:null})){g.avatar_url="";renderGroups();toast("Group picture removed");}}
+function fyGroupCreateFormHtml(){const cands=pickCandidates();const selStudents=[...gSelected].map(id=>(Array.isArray(students)?students:[]).find(x=>x&&String(x.id)===String(id))).filter(Boolean);
+return '<div class="card"><h3 style="margin-top:0">Create a group</h3><p class="muted">Add several people from anywhere — your department, other levels, any faculty.</p>'
++'<input id="gName" placeholder="Group name" value="'+esc(gNameVal)+'" oninput="gNameVal=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();document.getElementById(\'gPickSearch\').focus()}">'
++'<input id="gDesc" placeholder="What is it about? (optional)" value="'+esc(gDescVal)+'" oninput="gDescVal=this.value" onkeydown="if(event.keyCode===13){event.preventDefault();document.getElementById(\'gPickSearch\').focus()}">'
++'<b>Add people</b>'+(selStudents.length?'<div>'+selStudents.map(st=>'<span class="chipSel">'+esc(st.name)+'<button title="Remove" onclick="togglePick(\''+st.id+'\')">×</button></span>').join("")+'</div>':'<p class="muted">Nobody added yet — search and tap people below.</p>')
++'<div class="filterBtns">'+[["everyone","🌍 Everyone"],["dept","🎓 My department"],["fac","🏫 My faculty"]].map(x=>'<button class="btn '+(gPickFilter===x[0]?"orange":"ghost")+'" onclick="setPickFilter(\''+x[0]+'\')">'+x[1]+'</button>').join("")+'</div>'
++'<div class="filterBtns"><span class="muted">Level:</span>'+[["all","All levels"],[100,"100L"],[200,"200L"],[300,"300L"],[400,"400L"],[500,"500L"]].map(x=>'<button class="btn '+(String(gPickLevel)===String(x[0])?"orange":"ghost")+'" onclick="setPickLevel(\''+x[0]+'\')">'+x[1]+'</button>').join("")+(cands.length?'<button class="btn ghost" onclick="addAllShown()">➕ Add all shown ('+cands.length+')</button>':'')+'</div>'
++'<input id="gPickSearch" placeholder="🔎 Search all students by name, department, level…" value="'+esc(gPickQuery)+'" oninput="gPickQuery=this.value;renderGroups();const e=document.getElementById(\'gPickSearch\');e.focus();e.setSelectionRange(e.value.length,e.value.length)" onkeydown="if(event.keyCode===13){event.preventDefault()}">'
++'<div>'+(cands.length?cands.map(st=>'<div class="pickRow'+(gSelected.has(st.id)?" sel":"")+'" onclick="togglePick(\''+st.id+'\')"><div class="tick">'+(gSelected.has(st.id)?"✓":"")+'</div>'+fyAvatarHtml(st)+'<div class="grow"><b>'+esc(st.name)+'</b>'+(st.badge?' <span class="badge orange">'+esc(badgeLabel(st.badge,st.badge_label))+'</span>':'')+'<div class="muted">'+esc(st.dept)+' · '+esc(st.level)+'L · '+esc(st.fac)+'</div></div></div>').join(""):'<p class="muted">No students match — try another search or filter.</p>')+'</div>'
++'<button class="btn orange" style="margin-top:10px" onclick="createGroup()">Create group'+(selStudents.length?' with '+selStudents.length+' '+(selStudents.length===1?"person":"people"):'')+'</button> '
++'<button class="btn ghost" style="margin-top:10px" onclick="toggleGroupForm()">✕ Close</button></div>';}
+function renderGroups(){const el=$("view-groups");if(!el)return;
+ if(!me){el.innerHTML='<div class="fyWaShell"><div class="fyWaLeft"><div class="fyWaTop"><h2>Groups</h2></div><div class="fyWaEmpty">Log in to see your groups and class group.<br><br><button class="btn orange" onclick="show(\'auth\')">Join / Log in</button></div></div><div class="fyWaRoom"><div class="fyWaNoRoom"><div><div class="bigIco">👥</div><h3>FUTES Yard Groups</h3><p>Your groups and class group live here. Individual chats are under Chats.</p></div></div></div></div>';return;}
+ const q=groupSearchQ.trim().toLowerCase();
+ const allEntries=inboxEntries().filter(e=>!e.ctx.startsWith("dm:"));
+ const base=allEntries.filter(e=>!e.archive);
+ const counts={all:base.length,unread:base.filter(e=>e.unread>0).length,
+  favorites:base.filter(e=>e.favorite).length,
+  archived:allEntries.filter(e=>e.archive).length};
+ let entries=allEntries.filter(e=>fyGroupArchivedOpen?e.archive:!e.archive);
+ if(!fyGroupArchivedOpen){
+  if(fyGroupFilter==="unread")entries=entries.filter(e=>e.unread>0);
+  else if(fyGroupFilter==="favorites")entries=entries.filter(e=>e.favorite);}
+ if(q)entries=entries.filter(e=>(e.name+" "+(e.sub||"")+" "+inboxPreview(e)).toLowerCase().includes(q));
+ let listHtml="";
+ if(fyGroupArchivedOpen)listHtml+='<div class="fyWaSection">🗄 Archived groups</div>';
+ listHtml+=entries.map(e=>fyWaRowHtml(e,"groups")).join("");
+ if(!entries.length)listHtml+='<div class="fyWaEmpty">'+(q?"No groups match your search.":fyGroupArchivedOpen?"No archived groups.":fyGroupFilter==="unread"?"No unread groups 🎉":fyGroupFilter==="favorites"?"No favorite groups yet — open a group ⋮ and tap Add to favorites.":"No groups yet — tap ＋ to create one.")+'</div>';
+ if(!fyGroupArchivedOpen&&fyGroupFilter==="all"){
+  const discover=groups.filter(g=>!g.members.map(String).includes(String(me.id)))
+   .filter(g=>!q||(g.name+" "+(g.desc||"")).toLowerCase().includes(q))
+   .map(g=>{const list=[...(g.msgs||[])].sort((a,b)=>msgMs(a)-msgMs(b));
+    return{ctx:"group:"+g.id,name:g.name,avatar:"👥",avatar_url:g.avatar_url||"",group:g,
+     sub:"Group · "+g.members.length+" members · tap to join",kindLabel:"👥 Group",
+     list:list,last:list[list.length-1]||null,unread:0,pin:false,archive:false,mute:false,favorite:false,typing:null};});
+  if(discover.length)listHtml+='<div class="fyWaSection">🔎 Discover groups</div>'+discover.map(e=>fyWaRowHtml(e,"groups")).join("");}
+ const chip=(key,label,count)=>'<button class="fyWaChip'+(!fyGroupArchivedOpen&&fyGroupFilter===key?" on":"")+'" onclick="fyGroupSetFilter(\''+key+'\')">'+label+(count!=null&&key!=="all"?" "+count:"")+'</button>';
+ const left='<div class="fyWaLeft">'
+  +'<div class="fyWaTop"><h2>Groups</h2>'
+  +'<button class="fyWaIconBtn" title="Group menu" onclick="fyGroupMenu()">⋮</button>'
+  +'<button class="fyWaIconBtn fyWaNewBtn" title="Create group" onclick="goCreateGroup()">＋</button></div>'
+  +'<div class="fyWaSearchWrap"><input id="fyGroupSearch" placeholder="Search groups" value="'+esc(groupSearchQ)+'" oninput="groupSearchQ=this.value;renderGroups()" onkeydown="if(event.keyCode===13)event.preventDefault()"></div>'
+  +'<div class="fyWaChips">'+chip("all","All",counts.all)+chip("unread","Unread",counts.unread)+chip("favorites","Favorites",counts.favorites)+'</div>'
+  +'<div class="fyWaList">'
+  +'<button class="fyWaArchived'+(fyGroupArchivedOpen?" on":"")+'" onclick="fyGroupToggleArchived()"><span class="archIco">🗄</span><b>Archived</b><span>'+counts.archived+'</span></button>'
+  +listHtml+'</div></div>';
+ const room=(fyGroupRoomCtx&&!fyGroupRoomCtx.startsWith("dm:"))?fyWaRoomHtml(fyGroupRoomCtx,"groups")
+  :'<div class="fyWaNoRoom"><div><div class="bigIco">👥</div><h3>FUTES Yard Groups</h3><p>Tap a group or your class group on the left.<br>Its chat room opens here.<br>Individual chats live under the Chats tab.</p></div></div>';
+ el.innerHTML=(gFormOpen?fyGroupCreateFormHtml():"")
+  +'<div class="fyWaShell'+(fyGroupMobileRoom&&fyGroupRoomCtx?" roomOpen":"")+'">'+left+'<div class="fyWaRoom">'+room+'</div></div>';
+ if(fyGroupRoomCtx&&!fyGroupRoomCtx.startsWith("dm:")){fyRenderRoomMessages(fyGroupRoomCtx);refreshTypingUi();}}
+
 async function createGroup(){const n=gNameVal.trim();if(!n){toast("Give your group a name");return;}if(!me){show("auth");return;}
 const picked=[...gSelected].filter(id=>id!==me.id);
 const g={id:"g"+Date.now(),name:n,desc:gDescVal.trim(),created_by:me.id,avatar_url:"",assistant_admin_id:null,members:[me.id,...picked],msgs:[]};
@@ -1512,9 +1553,9 @@ if(error||!data){groups=groups.filter(x=>x!==g);gNameVal=_gName;gDescVal=_gDesc;
 g.id=data.id;const rows=[me.id,...picked].map(uid=>({group_id:data.id,user_id:uid}));
 const{error:e2}=await sb.from("group_members").insert(rows);
 if(e2)toast("⚠️ Group created, but adding people failed: "+e2.message);else toast("👥 Group created: "+n);
-renderGroups();renderChats();}catch(e){groups=groups.filter(x=>x!==g);gNameVal=_gName;gDescVal=_gDesc;gSelected=_gSel;gFormOpen=true;renderGroups();toast("⚠️ Group not created — tap Create to retry: "+fyErrText(e));}}else toast("👥 Group created: "+n);}
+fyWaOpenCtx("group:"+g.id,true);}catch(e){groups=groups.filter(x=>x!==g);gNameVal=_gName;gDescVal=_gDesc;gSelected=_gSel;gFormOpen=true;renderGroups();toast("⚠️ Group not created — tap Create to retry: "+fyErrText(e));}}else{toast("👥 Group created: "+n);fyWaOpenCtx("group:"+g.id,true);}}
 async function joinGroup(id){if(!me){show("auth");return;}const g=groups.find(x=>x.id===id);if(!g||g.members.includes(me.id))return;
-g.members.push(me.id);renderGroups();
+g.members.push(me.id);renderGroups();renderNav(curView);
 if(sb&&me.id&&/^[0-9a-f-]{36}$/i.test(id)){try{const{error}=await sb.from("group_members").insert({group_id:id,user_id:me.id});if(error&&!/duplicate|unique/i.test(error.message))throw error;toast("✅ You joined "+g.name);}catch(e){g.members=g.members.filter(x=>String(x)!==String(me.id));renderGroups();toast("⚠️ Could not join — tap Join to retry: "+fyErrText(e));}}else toast("✅ You joined "+g.name);}
 function sendGroup(id){sendChat("group:"+id);}
 const FY_ANON_EMOJIS=["❤️","😂","👍","😮","😢","🙏"];
@@ -1991,7 +2032,7 @@ let fyStatuses=[],fyStatusViews=[],fySeenStatus=new Set(JSON.parse(localStorage.
 let fyReactions={},fyArchivedOpen=false,fyChatSearch={};
 function fyPrefs(){try{return JSON.parse(localStorage.getItem(fyScopedKey("fy_chat_prefs"))||"{}");}catch(e){return{};}}
 function fyPref(ctx){return fyPrefs()[ctx]||{};}
-function fySetPref(ctx,k,v){const p=fyPrefs();p[ctx]=p[ctx]||{};p[ctx][k]=v;localStorage.setItem(fyScopedKey("fy_chat_prefs"),JSON.stringify(p));renderChats();renderNav(curView);}
+function fySetPref(ctx,k,v){const p=fyPrefs();p[ctx]=p[ctx]||{};p[ctx][k]=v;localStorage.setItem(fyScopedKey("fy_chat_prefs"),JSON.stringify(p));renderChats();renderGroups();renderNav(curView);}
 function fyBlocked(){try{return JSON.parse(localStorage.getItem(fyScopedKey("fy_blocked"))||"[]");}catch(e){return[];}}
 function fyIsBlocked(id){return fyBlocked().map(String).includes(String(id));}
 function fyStarred(){try{return JSON.parse(localStorage.getItem(fyScopedKey("fy_starred"))||"[]");}catch(e){return[];}}
@@ -2053,7 +2094,7 @@ async function fyReact(ctx,id,emoji){const m=findMsg(ctx,id);if(!m)return;const 
 const prev=list.slice();try{if(i>=0&&list[i].emoji===emoji){list.splice(i,1);if(sb&&/^[0-9a-f-]{36}$/i.test(String(id))){const{error}=await sb.from("message_reactions").delete().eq("message_id",id).eq("user_id",me.id);if(error)throw error;}}
 else{if(i>=0)list[i]={...list[i],emoji:emoji};else list.push({message_id:id,user_id:me.id,emoji:emoji});if(sb&&/^[0-9a-f-]{36}$/i.test(String(id))){const{error}=await sb.from("message_reactions").upsert({message_id:id,user_id:me.id,emoji:emoji},{onConflict:"message_id,user_id"});if(error)throw error;}}}catch(e){fyReactions[id]=prev;toast("⚠️ Reaction not saved — tap again to retry: "+fyErrText(e));}
 fyRerenderCtx(ctx);}
-function fyRerenderCtx(ctx){if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:"))renderDM(ctx.slice(3));else if(ctx.startsWith("group:")){renderGroups();fyRenderRoomMessages(ctx);}renderChats();}
+function fyRerenderCtx(ctx){if(ctx.startsWith("dept:"))renderDeptChat();else if(ctx.startsWith("dm:"))renderDM(ctx.slice(3));else if(ctx.startsWith("group:"))fyRenderRoomMessages(ctx);fyRenderInboxForCtx(ctx);}
 function fyToggleStar(ctx,id){const m=findMsg(ctx,id);if(!m)return;let all=fyStarred();if(fyIsStarred(id)){all=all.filter(x=>String(x.id)!==String(id));toast("☆ Unstarred");if(sb)sb.from("starred_messages").delete().eq("user_id",me.id).eq("message_id",id).then(r=>{if(r.error)toast("⭐ Star sync failed: "+r.error.message);});}
 else{all.unshift({id:id,ctx:ctx,body:msgPreview(m),from:m.from,at:m.at});toast("⭐ Starred");if(sb&&/^[0-9a-f-]{36}$/i.test(String(id)))sb.from("starred_messages").upsert({user_id:me.id,message_id:id},{onConflict:"user_id,message_id"}).then(r=>{if(r.error)toast("⭐ Star sync failed: "+r.error.message);});}
 localStorage.setItem(fyScopedKey("fy_starred"),JSON.stringify(all.slice(0,200)));fyRerenderCtx(ctx);}
