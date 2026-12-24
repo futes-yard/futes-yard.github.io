@@ -250,6 +250,13 @@ body.dark .quoteBox{background:rgba(255,255,255,.08)}
 .fyCallBtn{width:58px;height:58px;border-radius:50%;border:0;font-size:24px;cursor:pointer;color:#fff;background:#2a3942;display:flex;align-items:center;justify-content:center}
 .fyCallBtn.accept{background:#25d366}.fyCallBtn.decline{background:#ea0038;transform:rotate(135deg)}
 .fyCallBtn:active{transform:scale(.96)}.fyCallBtn.decline:active{transform:rotate(135deg) scale(.96)}
+.fyCallFail{background:#3b1d1d;border:1px solid #ea0038;border-radius:14px;padding:14px;margin:12px 0;text-align:center}
+.fyCallFail p{margin:6px 0 12px;color:#ffd7de}
+.fyCallRetry{background:#25d366;color:#062b16;border:0;border-radius:999px;padding:11px 22px;font-weight:800;cursor:pointer;margin:0 6px}
+.fyCallEndBtn{background:#ea0038;color:#fff;border:0;border-radius:999px;padding:11px 22px;font-weight:800;cursor:pointer;margin:0 6px}
+.fyCallSound{display:block;margin:10px auto 0;background:#f5c542;color:#231a00;border:0;border-radius:999px;padding:10px 18px;font-weight:800;cursor:pointer}
+.fyCallTileState{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:4;background:rgba(0,0,0,.68);color:#fff;border-radius:12px;padding:7px 10px;font-size:12px;text-align:center;max-width:88%}
+.fyCallTileState button{margin-top:6px;background:#25d366;border:0;border-radius:999px;padding:6px 14px;font-weight:800;cursor:pointer}
 #fyGroupCallBanner{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:180;background:#075e54;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:94vw;font-size:14px}
 #fyGroupCallBanner.hidden{display:none}
 @media(max-width:640px){#fyCallUi{padding:0}.fyCallBox{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:14px}.fyCallGrid{grid-template-columns:repeat(auto-fit,minmax(42vw,1fr))}.fyCallGrid.dmVideo{height:66dvh}.fyCallAvatar.big{width:96px;height:96px}}
@@ -483,7 +490,7 @@ body.fyChatsView #toast{bottom:calc(86px + env(safe-area-inset-bottom));z-index:
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-custom-coin-amount-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-call-connect-fix-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -2987,6 +2994,12 @@ localStorage.setItem(fyScopedKey("fy_blocked"),JSON.stringify(all));fyCloseWaMod
    STUN only (no TURN): calls can fail on strict NATs — that is a real limitation. */
 let fyCall=null;let fyIncoming=null;let fyGroupCalls={};let fyGroupCallDeclined={};let fyGroupCallSeen={};let fyCallRingTimer=null;let fyCallAudioCtx=null;let fyCallLastQueryCtx="";
 const FY_CALL_STUN=[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302","stun:stun2.l.google.com:19302"]}];
+/* TODO(owner): add paid TURN server(s) here later, e.g. {urls:"turn:host:3478",username:"…",credential:"…"}.
+   Empty on purpose: never embed shared/public TURN credentials. STUN-only can still fail on strict NAT/mobile networks. */
+const FY_CALL_TURN=[];
+const FY_CALL_ICE_SERVERS=FY_CALL_STUN.concat(FY_CALL_TURN);
+const FY_CALL_CONNECT_TIMEOUT_MS=25000;
+let fyCallChReady=false;let fyCallSendQueue=[];
 function fyCallCap(media){return media==="video"?8:12;}
 function fyCallConstraints(media,group){const audio={echoCancellation:true,noiseSuppression:true};if(media!=="video")return{audio:audio};
  return{audio:audio,video:{facingMode:"user",width:{ideal:group?320:640},height:{ideal:group?240:480},frameRate:{ideal:24}}};}
@@ -2995,8 +3008,21 @@ function fyCallMediaErr(e,media){const n=e&&e.name||"";if(n==="NotAllowedError"|
  if(n==="NotReadableError")return "🚫 Your "+(media==="video"?"camera/mic":"mic")+" is busy in another app — close it and retry.";
  return "📞 Call failed: "+((e&&e.message)||e);}
 function fyCallChannel(){if(!window._fyCallCh&&sb){window._fyCallCh=sb.channel("fy-calls",{config:{broadcast:{self:false}}});
-window._fyCallCh.on("broadcast",{event:"call"},msg=>fyOnCallSignal(msg.payload)).subscribe();}return window._fyCallCh;}
-function fyCallSend(payload){const ch=fyCallChannel();if(ch)try{ch.send({type:"broadcast",event:"call",payload:payload});}catch(e){}}
+ window._fyCallCh.on("broadcast",{event:"call"},msg=>fyOnCallSignal(msg.payload)).subscribe(status=>{
+  if(status==="SUBSCRIBED"){fyCallChReady=true;const q=fyCallSendQueue.splice(0);q.forEach(pl=>fyCallSendNow(pl));}
+  else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED")fyCallChReady=false;});}
+ return window._fyCallCh;}
+function fyCallSendNow(payload){const ch=window._fyCallCh;if(!ch)return;
+ try{const r=ch.send({type:"broadcast",event:"call",payload:payload});if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+function fyCallSend(payload){const ch=fyCallChannel();if(!ch||!payload)return;
+ if(fyCallChReady){fyCallSendNow(payload);return;}
+ /* Broadcast before SUBSCRIBED is lost in Supabase: queue (latest copy per
+    type/to/call/negotiation) and flush on subscribe. Individual ICE is
+    expendable here because ice-batch retransmission carries the full list. */
+ const key=[payload.type,payload.to,payload.callId,payload.negId||""].join("|");
+ fyCallSendQueue=fyCallSendQueue.filter(pl=>[pl.type,pl.to,pl.callId,pl.negId||""].join("|")!==key);
+ if(payload.type!=="ice"||fyCallSendQueue.length<40)fyCallSendQueue.push(payload);
+ if(fyCallSendQueue.length>80)fyCallSendQueue.splice(0,fyCallSendQueue.length-80);}
 function fyCallBase(extra){return Object.assign({from:String(me.id),name:me.name,avatar:me.avatar_url||""},extra||{});}
 function fyCallPerson(id,name,avatar){const s=students.find(x=>String(x.id)===String(id));return{id:String(id),name:name||(s?s.name:"FUTES student"),avatar:avatar||(s?s.avatar_url||"":"")};}
 function fyCallAvatarHtml(person,cls){const url=person&&/^https?:\/\//i.test(person.avatar||"")?person.avatar:"";const initial=esc((String(person&&person.name||"S").trim()[0]||"S").toUpperCase());
@@ -3013,12 +3039,27 @@ function fyCallTimerText(){if(!fyCall||!fyCall.startedAt)return "00:00";let s=Ma
  return (h?h+":":"")+String(m).padStart(2,"0")+":"+String(ss).padStart(2,"0");}
 function fyCallParticipantCount(){if(!fyCall)return 0;if(fyCall.kind==="dm")return fyCall.peers.size?2:1;return 1+fyCall.peers.size;}
 function fyCallTileHtml(id,person,isSelf){const vid=fyCall&&fyCall.media==="video";const label=isSelf?"You":person.name;
+ const peer=!isSelf&&fyCall?fyCall.peers.get(String(id)):null;
+ let stateHtml="";
+ if(peer&&fyCall.kind==="group"&&peer.state&&peer.state!=="connected"){
+  const txt=peer.state==="failed"?"⚠️ Couldn't connect":peer.state==="reconnecting"?"Reconnecting…":"Connecting…";
+  stateHtml='<div class="fyCallTileState">'+txt+(peer.state==="failed"?'<br><button onclick="fyRetryCall(\''+esc(id)+'\')">↻ Retry</button>':"")+'</div>';}
  return '<div class="fyCallTile'+(isSelf?" self":" remote")+'" id="fyCallTile-'+esc(id)+'">'+fyCallAvatarHtml(person,"tile")
  +(vid?'<video id="fyCallVid-'+esc(id)+'" autoplay playsinline'+(isSelf?' muted class="fyCallSelfVid"':"")+'></video>':"")
- +(fyCall&&fyCall.media!=="video"&&!isSelf?'<audio id="fyCallAud-'+esc(id)+'" autoplay></audio>':"")
+ +(fyCall&&fyCall.media!=="video"&&!isSelf?'<audio id="fyCallAud-'+esc(id)+'" autoplay playsinline></audio>':"")
+ +stateHtml
  +'<span class="fyCallTileName">'+esc(label)+(isSelf&&fyCall&&fyCall.muted?" 🔇":"")+'</span></div>';}
-function fyAttachCallMedia(){if(!fyCall)return;const attach=(id,stream)=>{["fyCallVid-","fyCallAud-"].forEach(pre=>{const el=$(pre+id);if(el&&stream){if(el.srcObject!==stream)el.srcObject=stream;const p=el.play&&el.play();if(p&&p.catch)p.catch(()=>{});}});};
- attach("self",fyCall.stream);fyCall.peers.forEach((peer,id)=>attach(id,peer.stream));}
+function fyAttachCallMedia(){if(!fyCall)return;
+ const attach=(id,stream,isSelf)=>{["fyCallVid-","fyCallAud-"].forEach(pre=>{const el=$(pre+id);if(!el||!stream)return;
+  if(el.srcObject!==stream)el.srcObject=stream;
+  if(!isSelf&&"muted" in el)el.muted=false;
+  const pr=el.play&&el.play();
+  if(pr&&pr.catch)pr.catch(()=>{if(!isSelf&&fyCall&&!fyCall.soundBlocked){fyCall.soundBlocked=true;fyRenderCall();}});});};
+ attach("self",fyCall.stream,true);fyCall.peers.forEach((peer,id)=>attach(id,peer.stream,false));}
+function fyEnableCallSound(){if(fyCall)fyCall.soundBlocked=false;
+ document.querySelectorAll("#fyCallUi audio,#fyCallUi video").forEach(el=>{if(el.classList&&el.classList.contains("fyCallSelfVid"))return;
+  el.muted=false;const pr=el.play&&el.play();if(pr&&pr.catch)pr.catch(()=>{if(fyCall)fyCall.soundBlocked=true;});});
+ fyRenderCall();}
 function fyRenderCall(){const el=$("fyCallUi");if(!el)return;
  if(fyIncoming&&!fyCall){const p=fyIncoming;const person=fyCallPerson(p.from,p.name,p.avatar);const group=p.kind==="group";
   el.innerHTML='<div class="fyCallBox fyCallRing"><div class="fyCallRingIcon">'+(p.media==="video"?"📹":"📞")+'</div>'+fyCallAvatarHtml(person,"big")
@@ -3029,13 +3070,15 @@ function fyRenderCall(){const el=$("fyCallUi");if(!el)return;
  if(!fyCall){el.innerHTML="";el.classList.add("hidden");return;}
  const c=fyCall;const person=c.kind==="dm"?fyCallPerson(c.other,c.otherName,c.otherAvatar):null;
  const title=c.kind==="dm"?person.name:(c.groupName||"Group call");
- let status=c.state==="outgoing"?"Calling… they must have FUTES Yard open":c.state==="connecting"?"Connecting…":c.kind==="group"&&c.peers.size===0?"Waiting for members to join…":"";
+ let status=c.state==="outgoing"?"Ringing… they must have FUTES Yard open":c.state==="connecting"?"Connecting…":c.state==="reconnecting"?"Reconnecting…":c.state==="failed"?"Couldn't connect":c.kind==="group"&&c.peers.size===0?"Waiting for members to join…":"";
  const tiles=[];if(c.kind==="dm")c.peers.forEach((peer,id)=>tiles.push(fyCallTileHtml(id,fyCallPerson(id,peer.name,peer.avatar),false)));
  tiles.push(fyCallTileHtml("self",fyCallPerson(me.id,me.name,me.avatar_url),true));
  if(c.kind==="group")c.peers.forEach((peer,id)=>tiles.push(fyCallTileHtml(id,fyCallPerson(id,peer.name,peer.avatar),false)));
  el.innerHTML='<div class="fyCallBox"><div class="fyCallHead"><div class="grow" style="min-width:0"><b>'+(c.media==="video"?"📹 ":"📞 ")+esc(title)+'</b>'
  +'<div class="fyCallSub">'+(c.kind==="group"?fyCallParticipantCount()+" in call · ":"")+'<span id="fyCallTimer">'+fyCallTimerText()+'</span>'+(status?' · '+esc(status):"")+'</div></div></div>'
  +(c.kind==="dm"&&c.state==="outgoing"?'<div class="fyCallRing">'+fyCallAvatarHtml(person,"big")+'</div>':"")
+ +(c.state==="failed"?'<div class="fyCallFail"><b>⚠️ Couldn\'t connect</b><p>The network may be blocking this call. Try again, or switch between Wi-Fi and mobile data, then retry.</p><button class="fyCallRetry" onclick="fyRetryCall()">↻ Retry</button><button class="fyCallEndBtn" onclick="fyEndCall(true)">End</button></div>':"")
+ +(c.soundBlocked?'<button class="fyCallSound" onclick="fyEnableCallSound()">🔊 Tap to enable sound</button>':"")
  +'<div class="fyCallGrid'+(c.kind==="dm"&&c.media==="video"&&c.peers.size?" dmVideo":"")+'">'+tiles.join("")+'</div>'
  +'<div class="fyCallBtns"><button class="fyCallBtn ctl" id="fyCallMuteBtn" title="Mute / unmute" onclick="fyToggleMute()">'+(c.muted?"🔇":"🎤")+'</button>'
  +(c.media==="video"?'<button class="fyCallBtn ctl" id="fyCallCamBtn" title="Camera on / off" onclick="fyToggleCam()">'+(c.camOff?"🚫📹":"📹")+'</button>':"")
@@ -3044,29 +3087,169 @@ function fyRenderCall(){const el=$("fyCallUi");if(!el)return;
  el.classList.remove("hidden");fyAttachCallMedia();}
 function fyCallStartTimer(){if(!fyCall||fyCall.timerInt)return;if(!fyCall.startedAt)fyCall.startedAt=Date.now();
  fyCall.timerInt=setInterval(()=>{const t=$("fyCallTimer");if(t)t.textContent=fyCallTimerText();},1000);}
-function fyNewPeer(peerId,name,avatar){peerId=String(peerId);let peer=fyCall.peers.get(peerId);if(peer)return peer;
- const pc=new RTCPeerConnection({iceServers:FY_CALL_STUN});
- peer={pc:pc,stream:null,name:name||"",avatar:avatar||"",iceQueue:[],remoteSet:false,discTimer:null};
- fyCall.peers.set(peerId,peer);
- if(fyCall.stream)fyCall.stream.getTracks().forEach(t=>pc.addTrack(t,fyCall.stream));
- pc.ontrack=e=>{peer.stream=(e.streams&&e.streams[0])||peer.stream||new MediaStream([e.track]);if(e.streams&&e.streams[0])peer.stream=e.streams[0];
-  else if(peer.stream&&peer.stream.addTrack)try{peer.stream.addTrack(e.track);}catch(err){}
+function fyCandKey(c){if(!c)return "end";return [c.candidate||"",c.sdpMid||"",c.sdpMLineIndex==null?"":c.sdpMLineIndex].join("|");}
+function fyPeerSignal(peerId,type,extra){if(!fyCall)return;
+ fyCallSend(fyCallBase(Object.assign({type:type,to:String(peerId),callId:fyCall.id,kind:fyCall.kind,ctx:fyCall.ctx||"",
+  groupName:fyCall.groupName||"",media:fyCall.media,joinedAt:fyCall.joinedAt||0},extra||{})));}
+function fySendCandidates(peerId){if(!fyCall)return;const peer=fyCall.peers.get(String(peerId));
+ if(!peer||!peer.localCandidates.length)return;
+ fyPeerSignal(peerId,"ice-batch",{negId:peer.negId,candidates:peer.localCandidates.slice()});}
+function fyStopPeerRetransmit(peer){if(peer&&peer.retransmitTimer){clearInterval(peer.retransmitTimer);peer.retransmitTimer=null;}}
+function fyStartPeerRetransmit(peerId){if(!fyCall)return;const peer=fyCall.peers.get(String(peerId));if(!peer||peer.retransmitTimer)return;
+ /* Never retransmit the first DM offer while ringing: an old-build callee
+    would read a duplicate offer as busy. Retransmission starts on ready. */
+ if(fyCall.kind==="dm"&&fyCall.state==="outgoing")return;
+ peer.retransmitTimer=setInterval(()=>{if(!fyCall||fyCall.peers.get(String(peerId))!==peer){fyStopPeerRetransmit(peer);return;}
+  if(peer.state==="connected"||peer.state==="failed"){fyStopPeerRetransmit(peer);return;}
+  if(peer.awaitingAnswer&&peer.offerSdp){fySendOffer(peerId);fySendCandidates(peerId);}
+  else if(peer.awaitingAck&&peer.answerSdp){fySendAnswer(peerId);fySendCandidates(peerId);}
+  else if(peer.awaitingRestart){fyPeerSignal(peerId,"restart-request",{negId:(peer.negId||1)+1});}
+  else if(peer.readyPending){fyPeerSignal(peerId,"ready",{negId:peer.negId});fySendCandidates(peerId);}
+  else fyStopPeerRetransmit(peer);},2500);}
+function fyArmPeerWatchdog(peerId,ms,force){if(!fyCall)return;const peer=fyCall.peers.get(String(peerId));if(!peer)return;
+ if(peer.watchdogTimer&&!force)return; /* keep original deadline: ~25s from accept/ready, not per signal */
+ if(peer.watchdogTimer)clearTimeout(peer.watchdogTimer);
+ peer.watchdogTimer=setTimeout(()=>{if(!fyCall||fyCall.peers.get(String(peerId))!==peer)return;
+  if(peer.state==="connected"||peer.pc.connectionState==="connected")return;
+  fyPeerFailed(peerId);},ms||FY_CALL_CONNECT_TIMEOUT_MS);}
+function fyPeerFailed(peerId){if(!fyCall)return;const peer=fyCall.peers.get(String(peerId));if(!peer)return;
+ peer.state="failed";peer.awaitingAnswer=false;peer.awaitingAck=false;peer.readyPending=false;peer.awaitingRestart=false;
+ fyStopPeerRetransmit(peer);if(peer.watchdogTimer){clearTimeout(peer.watchdogTimer);peer.watchdogTimer=null;}
+ if(fyCall.kind==="dm")fyCall.state="failed";
+ else if(!Array.from(fyCall.peers.values()).some(x=>x.state==="connected"))fyCall.state="failed";
+ fyRenderCall();}
+function fyPeerConnected(peerId){if(!fyCall)return;const peer=fyCall.peers.get(String(peerId));if(!peer||peer.state==="connected")return;
+ peer.state="connected";peer.restartAttempts=0;peer.awaitingAnswer=false;peer.awaitingAck=false;peer.readyPending=false;peer.awaitingRestart=false;
+ fyStopPeerRetransmit(peer);
+ if(peer.watchdogTimer){clearTimeout(peer.watchdogTimer);peer.watchdogTimer=null;}
+ if(peer.discTimer){clearTimeout(peer.discTimer);peer.discTimer=null;}
+ fyCall.state="connected";fyCall.soundBlocked=fyCall.soundBlocked||false;
+ if(fyCall.timeout){clearTimeout(fyCall.timeout);fyCall.timeout=null;}
+ fyCallStartTimer();fyPeerSignal(peerId,"connected",{negId:peer.negId});fySendCandidates(peerId);fyRenderCall();}
+function fyEnsurePeerTracks(peer){if(!fyCall||!fyCall.stream||!peer)return;
+ const have=new Set();try{peer.pc.getSenders().forEach(sn=>{if(sn.track)have.add(sn.track.id);});}catch(e){}
+ fyCall.stream.getTracks().forEach(t=>{if(!have.has(t.id))try{peer.pc.addTrack(t,fyCall.stream);}catch(e){}});}
+function fyNewPeer(peerId,name,avatar,offerer){peerId=String(peerId);let peer=fyCall.peers.get(peerId);
+ if(peer){if(name)peer.name=name;if(avatar)peer.avatar=avatar;if(offerer!==undefined)peer.offerer=!!offerer;return peer;}
+ const pc=new RTCPeerConnection({iceServers:FY_CALL_ICE_SERVERS,iceCandidatePoolSize:4});
+ peer={pc:pc,stream:null,name:name||"",avatar:avatar||"",offerer:!!offerer,state:"connecting",negId:1,
+  iceQueue:[],remoteCandidateKeys:new Set(),localCandidates:[],localCandidateKeys:new Set(),
+  remoteSet:false,offerSdp:null,answerSdp:null,lastOfferNeg:0,lastAnswerNeg:0,
+  awaitingAnswer:false,awaitingAck:false,readyPending:false,awaitingRestart:false,
+  restartAttempts:0,lastRestartAt:0,discTimer:null,watchdogTimer:null,retransmitTimer:null};
+ fyCall.peers.set(peerId,peer);fyEnsurePeerTracks(peer);
+ pc.ontrack=e=>{if(!fyCall||fyCall.peers.get(peerId)!==peer)return;
+  if(e.streams&&e.streams[0])peer.stream=e.streams[0];
+  else{if(!peer.stream)peer.stream=new MediaStream();
+   if(peer.stream.addTrack&&!peer.stream.getTracks().includes(e.track))try{peer.stream.addTrack(e.track);}catch(err){}}
+  if(e.track){e.track.onunmute=()=>{fyRenderCall();};
+   e.track.onended=()=>{if(fyCall&&fyCall.peers.get(peerId)===peer&&peer.state==="connected"){peer.state="reconnecting";fyRenderCall();}};}
   fyRenderCall();};
- pc.onicecandidate=e=>{if(e.candidate&&fyCall)fyCallSend(fyCallBase({type:"ice",to:peerId,callId:fyCall.id,kind:fyCall.kind,ctx:fyCall.ctx||"",media:fyCall.media,
-  candidate:{candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex,usernameFragment:e.candidate.usernameFragment}}));};
- pc.onconnectionstatechange=()=>{if(!fyCall||fyCall.peers.get(peerId)!==peer)return;const st=pc.connectionState;
-  if(st==="connected"){if(peer.discTimer){clearTimeout(peer.discTimer);peer.discTimer=null;}fyCall.state="connected";fyCallStartTimer();fyRenderCall();}
-  else if(st==="failed"){fyDropPeer(peerId);if(fyCall&&fyCall.kind==="dm")fyEndCall(false,"Call connection failed — network may block calls (no TURN relay).");else if(fyCall)fyRenderCall();}
-  else if(st==="disconnected"){if(peer.discTimer)clearTimeout(peer.discTimer);peer.discTimer=setTimeout(()=>{if(fyCall&&fyCall.peers.get(peerId)===peer&&pc.connectionState!=="connected"){
-   fyDropPeer(peerId);if(fyCall&&fyCall.kind==="dm")fyEndCall(false,"Call ended — connection lost");else if(fyCall)fyRenderCall();}},8000);}};
+ pc.onicecandidate=e=>{if(!fyCall||fyCall.peers.get(peerId)!==peer)return;
+  const cand=e.candidate?{candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,
+   sdpMLineIndex:e.candidate.sdpMLineIndex,usernameFragment:e.candidate.usernameFragment||null}:null;
+  const key=fyCandKey(cand);
+  if(!peer.localCandidateKeys.has(key)){peer.localCandidateKeys.add(key);peer.localCandidates.push(cand);}
+  fyPeerSignal(peerId,"ice",{negId:peer.negId,candidate:cand});};
+ const onBadState=st=>{if(!fyCall||fyCall.peers.get(peerId)!==peer)return;
+  if(st==="connected"){fyPeerConnected(peerId);return;}
+  if(st==="disconnected"){if(peer.state!=="connected"&&peer.state!=="failed")peer.state="reconnecting";
+   else if(peer.state==="connected")peer.state="reconnecting";
+   if(fyCall.kind==="dm"&&fyCall.state==="connected")fyCall.state="reconnecting";
+   fyRenderCall();
+   if(peer.discTimer)clearTimeout(peer.discTimer);
+   peer.discTimer=setTimeout(()=>{if(fyCall&&fyCall.peers.get(peerId)===peer&&pc.connectionState!=="connected"&&pc.iceConnectionState!=="connected"&&pc.iceConnectionState!=="completed")
+    fyRestartPeer(peerId);},6000);return;}
+  if(st==="failed"){if(peer.restartAttempts<2)fyRestartPeer(peerId);else fyPeerFailed(peerId);return;}
+  if(st==="closed"&&fyCall.state!=="outgoing")fyPeerFailed(peerId);};
+ pc.onconnectionstatechange=()=>onBadState(pc.connectionState);
+ pc.oniceconnectionstatechange=()=>{const st=pc.iceConnectionState;
+  if(st==="connected"||st==="completed")fyPeerConnected(peerId);
+  else if(st==="disconnected"||st==="failed"||st==="closed")onBadState(st);};
  return peer;}
 function fyDropPeer(peerId){if(!fyCall)return;const peer=fyCall.peers.get(String(peerId));if(!peer)return;
- if(peer.discTimer)clearTimeout(peer.discTimer);try{peer.pc.onconnectionstatechange=null;peer.pc.ontrack=null;peer.pc.onicecandidate=null;peer.pc.close();}catch(e){}
+ if(peer.discTimer)clearTimeout(peer.discTimer);
+ if(peer.watchdogTimer)clearTimeout(peer.watchdogTimer);
+ fyStopPeerRetransmit(peer);
+ try{peer.pc.onconnectionstatechange=null;peer.pc.oniceconnectionstatechange=null;peer.pc.ontrack=null;peer.pc.onicecandidate=null;peer.pc.close();}catch(e){}
  fyCall.peers.delete(String(peerId));}
-async function fyFlushIce(peer){const q=peer.iceQueue.splice(0);for(const cand of q){try{await peer.pc.addIceCandidate(cand);}catch(e){}}}
-async function fyMakeOffer(peerId){const peer=fyNewPeer(peerId);const offer=await peer.pc.createOffer();await peer.pc.setLocalDescription(offer);
- fyCallSend(fyCallBase({type:"offer",to:String(peerId),callId:fyCall.id,kind:fyCall.kind,ctx:fyCall.ctx||"",groupName:fyCall.groupName||"",media:fyCall.media,
-  participants:fyCall.kind==="group"?[String(me.id)].concat(Array.from(fyCall.peers.keys())):undefined,sdp:{type:offer.type,sdp:offer.sdp}}));}
+async function fyFlushIce(peer){if(!peer||!peer.remoteSet)return;const q=peer.iceQueue.splice(0);
+ for(const cand of q){try{await peer.pc.addIceCandidate(cand||undefined);}catch(e){/* stale ufrag after restart: drop */}}}
+async function fyHandleRemoteCandidate(peer,cand){if(!peer)return;
+ const key=fyCandKey(cand);
+ if(peer.remoteCandidateKeys.has(key))return;
+ peer.remoteCandidateKeys.add(key);
+ if(peer.remoteSet&&!peer.awaitingAnswer){try{await peer.pc.addIceCandidate(cand||undefined);}catch(e){peer.iceQueue.push(cand);}}
+ else peer.iceQueue.push(cand);}
+function fySendOffer(peerId){if(!fyCall)return;const peer=fyCall.peers.get(String(peerId));if(!peer||!peer.offerSdp)return;
+ fyPeerSignal(peerId,"offer",{negId:peer.negId,sdp:peer.offerSdp,
+  participants:fyCall.kind==="group"?[String(me.id)].concat(Array.from(fyCall.peers.keys())):undefined});}
+function fySendAnswer(peerId){if(!fyCall)return;const peer=fyCall.peers.get(String(peerId));if(!peer||!peer.answerSdp)return;
+ fyPeerSignal(peerId,"answer",{negId:peer.negId,sdp:peer.answerSdp});}
+async function fyMakeOffer(peerId,opts){opts=opts||{};peerId=String(peerId);
+ const peer=fyNewPeer(peerId,opts.name,opts.avatar,true);fyEnsurePeerTracks(peer);
+ if(opts.restart){peer.negId=(peer.negId||1)+1;peer.localCandidates=[];peer.localCandidateKeys=new Set();
+  peer.remoteSet=false;peer.lastAnswerNeg=0;peer.answerSdp=null;}
+ peer.state=opts.restart?"reconnecting":"connecting";
+ const offer=await peer.pc.createOffer(opts.restart?{iceRestart:true}:undefined);
+ await peer.pc.setLocalDescription(offer);
+ peer.offerSdp={type:offer.type,sdp:offer.sdp};peer.offerer=true;
+ peer.awaitingAnswer=true;peer.awaitingAck=false;peer.readyPending=false;peer.awaitingRestart=false;
+ fySendOffer(peerId);fySendCandidates(peerId);
+ if(fyCall.kind==="group"||fyCall.state!=="outgoing"){fyArmPeerWatchdog(peerId);fyStartPeerRetransmit(peerId);}
+ return peer;}
+async function fyApplyOffer(peerId,p){peerId=String(peerId);
+ const peer=fyNewPeer(peerId,p.name,p.avatar,false);fyEnsurePeerTracks(peer);
+ const neg=p.negId||1;
+ if(peer.lastOfferNeg===neg&&peer.answerSdp){fySendAnswer(peerId);fySendCandidates(peerId);return peer;}
+ if(neg<(peer.negId||1))return peer;
+ if(peer.pc.signalingState==="have-local-offer"&&peer.offerer)return peer; /* glare: deterministic offerer wins */
+ peer.state=peer.state==="connected"?"reconnecting":"connecting";
+ if(fyCall.kind==="dm"&&fyCall.state==="connected")fyCall.state="reconnecting";
+ await peer.pc.setRemoteDescription(p.sdp);
+ peer.negId=neg;peer.lastOfferNeg=neg;peer.remoteSet=true;peer.awaitingAnswer=false;peer.readyPending=false;
+ await fyFlushIce(peer);
+ const ans=await peer.pc.createAnswer();await peer.pc.setLocalDescription(ans);
+ peer.answerSdp={type:ans.type,sdp:ans.sdp};peer.awaitingAck=true;peer.awaitingRestart=false;
+ fyArmPeerWatchdog(peerId);fySendAnswer(peerId);fySendCandidates(peerId);fyStartPeerRetransmit(peerId);
+ fyRenderCall();return peer;}
+async function fyApplyAnswer(peerId,p){peerId=String(peerId);const peer=fyCall.peers.get(peerId);if(!peer)return;
+ const neg=p.negId||1;
+ if(peer.lastAnswerNeg===neg&&peer.remoteSet){fyPeerSignal(peerId,"ack",{negId:neg});fySendCandidates(peerId);return;}
+ if(neg<(peer.negId||1))return;
+ await peer.pc.setRemoteDescription(p.sdp);
+ peer.negId=neg;peer.lastAnswerNeg=neg;peer.remoteSet=true;peer.awaitingAnswer=false;
+ await fyFlushIce(peer);
+ fyPeerSignal(peerId,"ack",{negId:neg});fySendCandidates(peerId);
+ fyArmPeerWatchdog(peerId);fyRenderCall();}
+async function fyRestartPeer(peerId){if(!fyCall)return;peerId=String(peerId);
+ const peer=fyCall.peers.get(peerId);if(!peer)return;
+ const now=Date.now();if(now-(peer.lastRestartAt||0)<4000&&peer.state!=="failed")return;
+ peer.lastRestartAt=now;peer.restartAttempts=(peer.restartAttempts||0)+1;
+ peer.state="reconnecting";
+ if(fyCall.kind==="dm")fyCall.state="reconnecting";
+ else if(!Array.from(fyCall.peers.values()).some(x=>x.state==="connected"))fyCall.state="reconnecting";
+ fyArmPeerWatchdog(peerId,null,true);fyRenderCall();
+ try{
+  if(peer.offerer)await fyMakeOffer(peerId,{restart:true});
+  else{peer.awaitingRestart=true;peer.readyPending=false;
+   fyPeerSignal(peerId,"restart-request",{negId:(peer.negId||1)+1});fyStartPeerRetransmit(peerId);}
+ }catch(e){fyPeerFailed(peerId);}}
+function fyRetryCall(peerId){if(!fyCall)return;
+ if(fyCall.kind==="group"&&!peerId&&fyCall.peers.size===0){
+  fyCall.state="connecting";fyRenderCall();
+  fyCallSend(fyCallBase({type:"g-join",to:"*",callId:fyCall.id,kind:"group",ctx:fyCall.ctx,groupName:fyCall.groupName,media:fyCall.media,joinedAt:fyCall.joinedAt}));
+  fyGroupAnnounce();fyArmGroupJoinWatchdog();return;}
+ const id=peerId?String(peerId):(fyCall.kind==="dm"?fyCall.other:Array.from(fyCall.peers.keys())[0]);
+ if(!id)return;const peer=fyCall.peers.get(id);if(!peer)return;
+ peer.restartAttempts=0;peer.lastRestartAt=0;fyRestartPeer(id);}
+function fyArmGroupJoinWatchdog(){if(!fyCall||fyCall.kind!=="group")return;
+ if(fyCall.joinWatchdog)clearTimeout(fyCall.joinWatchdog);
+ fyCall.joinWatchdog=setTimeout(()=>{if(fyCall&&fyCall.kind==="group"&&fyCall.peers.size===0&&fyCall.caller!==true){
+  fyCall.state="failed";fyRenderCall();}},FY_CALL_CONNECT_TIMEOUT_MS);}
+function fyPairIOffer(peerId,peerJoinedAt){const mine=fyCall.joinedAt||0,theirs=peerJoinedAt||0;
+ if(mine&&theirs&&mine!==theirs)return mine<theirs;
+ return String(me.id)<String(peerId);}
 function fyCallGuard(media){if(!me||pendingApproval()){toast("Log in first");return false;}
  if(fyCall||fyIncoming){toast("📞 You are already on a call");return false;}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.RTCPeerConnection){toast("📞 Calls not supported on this browser");return false;}
@@ -3081,12 +3264,12 @@ async function fyStartCall(otherId,media){media=media==="video"?"video":"voice";
   media:media,caller:true,state:"outgoing",stream:null,peers:new Map(),muted:false,camOff:false,startedAt:0,timerInt:null,timeout:null,heartbeat:null,cancelled:false};
  fyRenderCall();
  try{const stream=await fyGetCallMedia(media,false);if(!fyCall||fyCall.cancelled){stream.getTracks().forEach(t=>t.stop());return;}
-  fyCall.stream=stream;fyNewPeer(otherId,fyCall.otherName,fyCall.otherAvatar);fyRenderCall();await fyMakeOffer(otherId);
-  fyCall.timeout=setTimeout(()=>{if(fyCall&&fyCall.kind==="dm"&&fyCall.state!=="connected")fyEndCall(true,"No answer — they may not have FUTES Yard open");},45000);
+  fyCall.stream=stream;fyNewPeer(otherId,fyCall.otherName,fyCall.otherAvatar,true);fyRenderCall();await fyMakeOffer(otherId);
+  fyCall.timeout=setTimeout(()=>{if(fyCall&&fyCall.kind==="dm"&&fyCall.state==="outgoing")fyEndCall(true,"No answer — they may not have FUTES Yard open");},45000);
  }catch(e){const wasCancelled=fyCall&&fyCall.cancelled;fyCleanupCall();if(!wasCancelled)toast(fyCallMediaErr(e,media));}}
 function fyGroupAnnounce(to){if(!fyCall||fyCall.kind!=="group")return;
  fyCallSend(fyCallBase({type:"g-announce",to:to||"*",callId:fyCall.id,kind:"group",ctx:fyCall.ctx,groupName:fyCall.groupName,media:fyCall.media,
-  host:fyCall.host,hostName:fyCall.hostName,participants:[String(me.id)].concat(Array.from(fyCall.peers.keys()))}));}
+  host:fyCall.host,hostName:fyCall.hostName,joinedAt:fyCall.joinedAt||0,participants:[String(me.id)].concat(Array.from(fyCall.peers.keys()))}));}
 async function fyStartGroupCall(ctx,media){media=media==="video"?"video":"voice";
  if(!fyCallCtxMember(ctx)){toast("👥 Group calls are for members only — join the group/class first.");return;}
  const active=Object.values(fyGroupCalls).find(g=>g.ctx===ctx&&Date.now()-g.ts<30000);
@@ -3109,9 +3292,11 @@ async function fyJoinGroupCall(entry){if(!entry)return;const media=entry.media==
  fyRenderCall();
  try{const stream=await fyGetCallMedia(media,true);if(!fyCall||fyCall.cancelled){stream.getTracks().forEach(t=>t.stop());return;}
   fyCall.stream=stream;fyRenderCall();
-  fyCallSend(fyCallBase({type:"g-join",to:"*",callId:fyCall.id,kind:"group",ctx:fyCall.ctx,groupName:fyCall.groupName,media:media,joinedAt:fyCall.joinedAt}));
+  const sendJoin=()=>{if(fyCall&&fyCall.kind==="group")fyCallSend(fyCallBase({type:"g-join",to:"*",callId:fyCall.id,kind:"group",ctx:fyCall.ctx,groupName:fyCall.groupName,media:media,joinedAt:fyCall.joinedAt}));};
+  sendJoin();fyGroupAnnounce();
+  fyCall.joinTimer=setInterval(()=>{if(!fyCall||fyCall.kind!=="group"||fyCall.peers.size>0){if(fyCall&&fyCall.joinTimer)clearInterval(fyCall.joinTimer);return;}sendJoin();},3000);
   fyCall.heartbeat=setInterval(()=>fyGroupAnnounce(),10000);
-  fyCall.timeout=setTimeout(()=>{if(fyCall&&fyCall.kind==="group"&&fyCall.peers.size===0)fyEndCall(true,"Could not connect — the group call may have ended.");},45000);
+  fyArmGroupJoinWatchdog();
  }catch(e){const wasCancelled=fyCall&&fyCall.cancelled;fyCleanupCall();if(!wasCancelled)toast(fyCallMediaErr(e,media));}}
 function fyJoinGroupCallById(callId){const entry=fyGroupCalls[callId];if(entry)fyJoinGroupCall(entry);else toast("That group call has ended.");}
 async function fyAcceptCall(){const p=fyIncoming;if(!p)return;
@@ -3123,10 +3308,17 @@ async function fyAcceptCall(){const p=fyIncoming;if(!p)return;
   caller:false,state:"connecting",stream:null,peers:new Map(),muted:false,camOff:false,startedAt:0,timerInt:null,timeout:null,heartbeat:null,cancelled:false};
  fyRenderCall();
  try{const stream=await fyGetCallMedia(fyCall.media,false);if(!fyCall||fyCall.cancelled){stream.getTracks().forEach(t=>t.stop());return;}
-  fyCall.stream=stream;const peer=fyNewPeer(p.from,p.name,p.avatar);
-  await peer.pc.setRemoteDescription(p.sdp);peer.remoteSet=true;await fyFlushIce(peer);
-  const ans=await peer.pc.createAnswer();await peer.pc.setLocalDescription(ans);
-  fyCallSend(fyCallBase({type:"answer",to:String(p.from),callId:fyCall.id,kind:"dm",ctx:fyCall.ctx,media:fyCall.media,sdp:{type:ans.type,sdp:ans.sdp}}));
+  fyCall.stream=stream;const peer=fyNewPeer(p.from,p.name,p.avatar,false);
+  /* Candidates the caller sent while ringing were buffered on fyIncoming;
+     queue them on the peer so they flush right after the remote description. */
+  (p.iceQueue||[]).forEach(c=>{const k=fyCandKey(c);if(!peer.remoteCandidateKeys.has(k)){peer.remoteCandidateKeys.add(k);peer.iceQueue.push(c);}});
+  fyArmPeerWatchdog(String(p.from));
+  /* Ready tells the caller we picked up: it resends offer + full candidate
+     list (the originals may have been lost before we accepted). Answering
+     the stored offer immediately keeps pickup fast; a duplicate resent
+     offer just re-sends this answer, and the answer retransmits until ack. */
+  fyPeerSignal(String(p.from),"ready",{negId:p.negId||1});
+  await fyApplyOffer(String(p.from),p);
   fyRenderCall();
  }catch(e){const wasCancelled=fyCall&&fyCall.cancelled;const media=fyCall?fyCall.media:p.media;
   if(!wasCancelled)fyCallSend(fyCallBase({type:"decline",to:String(p.from),callId:p.callId,kind:"dm",media:media}));
@@ -3136,7 +3328,7 @@ function fyDeclineCall(){const p=fyIncoming;fyIncoming=null;fyRingStop();
   else fyCallSend(fyCallBase({type:"decline",to:String(p.from),callId:p.callId,kind:"dm",media:p.media}));}
  fyRenderCall();fyGroupCallBannerUpdate();}
 function fyCleanupCall(){fyRingStop();
- if(fyCall){if(fyCall.timeout)clearTimeout(fyCall.timeout);if(fyCall.heartbeat)clearInterval(fyCall.heartbeat);if(fyCall.timerInt)clearInterval(fyCall.timerInt);
+ if(fyCall){if(fyCall.timeout)clearTimeout(fyCall.timeout);if(fyCall.heartbeat)clearInterval(fyCall.heartbeat);if(fyCall.timerInt)clearInterval(fyCall.timerInt);if(fyCall.joinTimer)clearInterval(fyCall.joinTimer);if(fyCall.joinWatchdog)clearTimeout(fyCall.joinWatchdog);
   Array.from(fyCall.peers.keys()).forEach(id=>fyDropPeer(id));
   if(fyCall.stream)try{fyCall.stream.getTracks().forEach(t=>t.stop());}catch(e){}
   fyCall=null;}
@@ -3167,11 +3359,27 @@ function fyGroupCallBannerUpdate(){const el=$("fyGroupCallBanner");if(!el)return
 async function fyOnCallSignal(p){if(!p||!me||!isApprovedMe())return;const from=String(p.from||"");if(!from||from===String(me.id))return;
  const addressed=p.to==="*"||String(p.to)===String(me.id);if(!addressed)return;
  const blocked=typeof fyIsBlocked==="function"&&fyIsBlocked(from);
+ const inGroupCall=!!(fyCall&&fyCall.kind==="group"&&fyCall.id===p.callId);
+ const inDmCall=!!(fyCall&&fyCall.kind==="dm"&&fyCall.id===p.callId&&fyCall.other===from);
  if(p.type==="g-announce"){if(!p.ctx||!fyCallCtxMember(p.ctx))return;
   const prev=fyGroupCalls[p.callId];
   fyGroupCalls[p.callId]={callId:p.callId,ctx:p.ctx,groupName:p.groupName||fyCallCtxName(p.ctx),media:p.media==="video"?"video":"voice",
    host:p.host||from,hostName:p.hostName||p.name||"",participants:Array.from(new Set((p.participants||[from]).map(String))),ts:Date.now()};
-  if(fyCall&&fyCall.kind==="group"&&fyCall.id===p.callId)return;
+  if(inGroupCall&&fyCall.ctx===p.ctx){
+   /* Mesh discovery from the 10s announce heartbeat: if this announcer is
+      not connected to me yet (their g-join was lost, or mine was), the
+      deterministic offerer offers and the other side sends ready. */
+   if(!blocked&&fyCall.stream){
+    const peer=fyCall.peers.get(from);
+    if(peer){if(peer.state!=="connected"&&peer.state!=="failed"){
+      if(peer.offerer&&peer.awaitingAnswer&&peer.offerSdp){fySendOffer(from);fySendCandidates(from);}
+      else if(!peer.offerer&&!peer.answerSdp){peer.readyPending=true;fyPeerSignal(from,"ready",{negId:peer.negId});fyStartPeerRetransmit(from);}}}
+    else if(fyCallParticipantCount()<fyCallCap(fyCall.media)){
+     if(fyPairIOffer(from,p.joinedAt)){fyNewPeer(from,p.name,p.avatar,true);try{await fyMakeOffer(from);}catch(e){}}
+     else{const np=fyNewPeer(from,p.name,p.avatar,false);np.readyPending=true;fyArmPeerWatchdog(from);
+      fyPeerSignal(from,"ready",{negId:np.negId});fyStartPeerRetransmit(from);}
+     fyRenderCall();}}
+   return;}
   fyGroupCallBannerUpdate();
   if(!prev&&!fyCall&&!fyIncoming&&!fyGroupCallDeclined[p.callId]&&!blocked){
    fyIncoming={kind:"group",callId:p.callId,ctx:p.ctx,groupName:fyGroupCalls[p.callId].groupName,media:fyGroupCalls[p.callId].media,
@@ -3182,37 +3390,76 @@ async function fyOnCallSignal(p){if(!p||!me||!isApprovedMe())return;const from=S
  if(p.type==="g-query"){if(fyCall&&fyCall.kind==="group"&&fyCall.ctx===p.ctx&&fyCallCtxMember(p.ctx))fyGroupAnnounce(from);return;}
  if(p.type==="g-ended"){delete fyGroupCalls[p.callId];if(fyIncoming&&fyIncoming.callId===p.callId){fyIncoming=null;fyRingStop();fyRenderCall();}fyGroupCallBannerUpdate();return;}
  if(p.type==="g-leave"){const entry=fyGroupCalls[p.callId];if(entry)entry.participants=(entry.participants||[]).filter(x=>String(x)!==from);
-  if(fyCall&&fyCall.kind==="group"&&fyCall.id===p.callId){const peer=fyCall.peers.get(from);fyDropPeer(from);toast("👋 "+(peer&&peer.name?peer.name:p.name||"A member")+" left the call");fyRenderCall();fyGroupAnnounce();}
+  if(inGroupCall){const peer=fyCall.peers.get(from);fyDropPeer(from);toast("👋 "+(peer&&peer.name?peer.name:p.name||"A member")+" left the call");fyRenderCall();fyGroupAnnounce();}
   fyGroupCallBannerUpdate();return;}
  if(p.type==="g-join"){if(!p.ctx||!fyCallCtxMember(p.ctx)||blocked)return;
   const entry=fyGroupCalls[p.callId];if(entry&&entry.participants&&!entry.participants.map(String).includes(from))entry.participants.push(from);
-  if(fyCall&&fyCall.kind==="group"&&fyCall.id===p.callId){
+  if(inGroupCall&&fyCall.ctx===p.ctx&&fyCall.stream){
    if(fyCallParticipantCount()>=fyCallCap(fyCall.media)&&!fyCall.peers.has(from)){
     fyCallSend(fyCallBase({type:"g-full",to:from,callId:p.callId,kind:"group",ctx:p.ctx,media:fyCall.media}));return;}
-   const iOffer=(fyCall.joinedAt||0)<(p.joinedAt||0)||((fyCall.joinedAt||0)===(p.joinedAt||0)&&String(me.id)<from);
-   if(iOffer&&!fyCall.peers.has(from)){fyNewPeer(from,p.name,p.avatar);try{await fyMakeOffer(from);}catch(e){}}
+   const peer=fyCall.peers.get(from);
+   if(fyPairIOffer(from,p.joinedAt)){
+    if(!peer||!peer.offerSdp){fyNewPeer(from,p.name,p.avatar,true);try{await fyMakeOffer(from);}catch(e){}}
+    else if(peer.state!=="connected"){fySendOffer(from);fySendCandidates(from);fyStartPeerRetransmit(from);}}
+   else if(!peer){const np=fyNewPeer(from,p.name,p.avatar,false);np.readyPending=true;fyArmPeerWatchdog(from);
+    fyPeerSignal(from,"ready",{negId:np.negId});fyStartPeerRetransmit(from);}
    fyRenderCall();fyGroupAnnounce();}
   fyGroupCallBannerUpdate();return;}
- if(p.type==="g-full"){if(fyCall&&fyCall.kind==="group"&&fyCall.id===p.callId)
+ if(p.type==="g-full"){if(inGroupCall)
    fyEndCall(false,"👥 This "+fyCall.media+" call is full ("+fyCallCap(fyCall.media)+" max) — try again when someone leaves.");return;}
+ if(p.type==="ready"&&!blocked){
+  if(inDmCall&&fyCall.caller){const peer=fyCall.peers.get(from)||fyNewPeer(from,p.name,p.avatar,true);
+   if(fyCall.state==="outgoing"){fyCall.state="connecting";if(fyCall.timeout){clearTimeout(fyCall.timeout);fyCall.timeout=null;}}
+   fyArmPeerWatchdog(from);
+   if(peer.offerSdp){fySendOffer(from);fySendCandidates(from);fyStartPeerRetransmit(from);}
+   fyRenderCall();return;}
+  if(inGroupCall&&p.ctx===fyCall.ctx&&fyCallCtxMember(p.ctx)&&fyCall.stream){
+   if(fyCallParticipantCount()>=fyCallCap(fyCall.media)&&!fyCall.peers.has(from)){
+    fyCallSend(fyCallBase({type:"g-full",to:from,callId:p.callId,kind:"group",ctx:p.ctx,media:fyCall.media}));return;}
+   const peer=fyCall.peers.get(from);
+   if(!peer||!peer.offerSdp){fyNewPeer(from,p.name,p.avatar,true);try{await fyMakeOffer(from);}catch(e){}}
+   else if(peer.state!=="connected"){fySendOffer(from);fySendCandidates(from);fyStartPeerRetransmit(from);}
+   fyRenderCall();return;}
+  return;}
+ if(p.type==="restart-request"&&!blocked&&(inDmCall||(inGroupCall&&p.ctx===fyCall.ctx))){
+  const peer=fyCall.peers.get(from);
+  if(peer&&peer.offerer&&(p.negId||0)>(peer.negId||1)){peer.restartAttempts=0;peer.lastRestartAt=0;fyRestartPeer(from);}
+  else if(peer&&peer.offerer&&peer.state!=="connected"){fySendOffer(from);fySendCandidates(from);}
+  return;}
+ if(p.type==="ack"&&!blocked&&(inDmCall||inGroupCall)){const peer=fyCall.peers.get(from);
+  if(peer){peer.awaitingAck=false;if(!peer.awaitingAnswer)fyStopPeerRetransmit(peer);fySendCandidates(from);}return;}
+ if(p.type==="connected"&&!blocked&&(inDmCall||inGroupCall)){const peer=fyCall.peers.get(from);
+  if(peer){peer.awaitingAnswer=false;peer.awaitingAck=false;peer.readyPending=false;peer.awaitingRestart=false;
+   fyStopPeerRetransmit(peer);fySendCandidates(from);}return;}
  if(p.type==="offer"){
   if(p.kind==="group"){if(blocked||!p.ctx||!fyCallCtxMember(p.ctx))return;
-   if(!fyCall||fyCall.kind!=="group"||fyCall.id!==p.callId||fyCall.ctx!==p.ctx)return;
-   const peer=fyNewPeer(from,p.name,p.avatar);
-   try{await peer.pc.setRemoteDescription(p.sdp);peer.remoteSet=true;await fyFlushIce(peer);
-    const ans=await peer.pc.createAnswer();await peer.pc.setLocalDescription(ans);
-    fyCallSend(fyCallBase({type:"answer",to:from,callId:p.callId,kind:"group",ctx:p.ctx,media:fyCall.media,sdp:{type:ans.type,sdp:ans.sdp}}));
-    fyRenderCall();}catch(e){}
+   if(!inGroupCall||fyCall.ctx!==p.ctx)return;
+   try{await fyApplyOffer(from,p);}catch(e){}
    return;}
   if(blocked)return;
+  if(inDmCall){try{await fyApplyOffer(from,p);}catch(e){}return;}
+  if(fyIncoming&&fyIncoming.kind!=="group"&&fyIncoming.callId===p.callId&&String(fyIncoming.from)===from){
+   /* Resent offer while ringing: refresh SDP, keep buffered candidates, no busy. */
+   fyIncoming.sdp=p.sdp;fyIncoming.negId=p.negId||fyIncoming.negId||1;return;}
   if(fyCall||fyIncoming){fyCallSend(fyCallBase({type:"busy",to:from,callId:p.callId,kind:"dm",media:p.media}));return;}
-  fyIncoming=p;fyRingStart();fyRenderCall();
+  fyIncoming=Object.assign({},p,{iceQueue:[]});fyRingStart();fyRenderCall();
   setTimeout(()=>{if(fyIncoming&&fyIncoming.callId===p.callId){fyIncoming=null;fyRingStop();fyRenderCall();toast("📞 Missed "+(p.media||"voice")+" call from "+(p.name||"a student"));}},45000);
   return;}
- if(p.type==="answer"&&!blocked&&fyCall&&p.callId===fyCall.id){const peer=fyCall.peers.get(from);if(peer&&!peer.remoteSet){
-  try{await peer.pc.setRemoteDescription(p.sdp);peer.remoteSet=true;await fyFlushIce(peer);}catch(e){}}return;}
- if(p.type==="ice"&&!blocked&&fyCall&&p.callId===fyCall.id){const peer=fyCall.peers.get(from)||fyNewPeer(from,p.name,p.avatar);
-  if(peer.remoteSet){try{await peer.pc.addIceCandidate(p.candidate);}catch(e){}}else peer.iceQueue.push(p.candidate);return;}
+ if(p.type==="answer"&&!blocked&&(inDmCall||inGroupCall)){
+  try{await fyApplyAnswer(from,p);}catch(e){}return;}
+ if((p.type==="ice"||p.type==="ice-batch")&&!blocked){
+  const list=p.type==="ice-batch"?(Array.isArray(p.candidates)?p.candidates:[]):[p.candidate||null];
+  if(fyIncoming&&fyIncoming.kind!=="group"&&fyIncoming.callId===p.callId&&String(fyIncoming.from)===from){
+   /* Caller candidates arriving while ringing: buffer, never drop. */
+   fyIncoming.iceQueue=fyIncoming.iceQueue||[];
+   const seen=new Set(fyIncoming.iceQueue.map(fyCandKey));
+   list.forEach(c=>{if(!seen.has(fyCandKey(c))){seen.add(fyCandKey(c));fyIncoming.iceQueue.push(c);}});
+   return;}
+  if(inDmCall||inGroupCall){
+   if(p.kind==="group"&&(!fyCallCtxMember(p.ctx)||p.ctx!==fyCall.ctx))return;
+   const peer=fyCall.peers.get(from)||fyNewPeer(from,p.name,p.avatar,p.kind==="group"?undefined:false);
+   for(const c of list)await fyHandleRemoteCandidate(peer,c);}
+  return;}
  if(p.type==="decline"&&fyCall&&fyCall.kind==="dm"&&p.callId===fyCall.id){fyEndCall(false,"Call declined");return;}
  if(p.type==="busy"&&fyCall&&fyCall.kind==="dm"&&p.callId===fyCall.id){fyEndCall(false,"📞 Busy — they are on another call");return;}
  if(p.type==="end"){if(fyIncoming&&fyIncoming.callId===p.callId){fyIncoming=null;fyRingStop();fyRenderCall();toast("📞 Call cancelled");return;}
