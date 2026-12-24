@@ -411,7 +411,7 @@ img{decoding:async}
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-voice-video-group-calls-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-anon-delete-badge-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -565,7 +565,7 @@ function fyStudentById(id){if(me&&String(id)===String(me.id))return me;return st
 let me=JSON.parse(localStorage.getItem("fy_me")||"null");
 let students=[];
 let feed=[];
-let anonPosts=[];let anonComments=[];let anonReactions=[];let fyAnonAllow=true;let fyAnonDraft="";let fyAnonCommentDrafts={};let fyAnonLoading=false;let fyAnonLastLoad=0;
+let anonPosts=[];let anonComments=[];let anonReactions=[];let fyMyAnonIds=new Set();let fyAnonUnread=0;let fyAnonBadgeKnown=false;let fyAnonBadgeLoading=false;let fyAnonBadgeToastWanted=false;let fyAnonToastAt=0;let fyAnonToastPending=0;let fyAnonToastTimer=null;let fyAnonDeleting=new Set();let fyAnonAllow=true;let fyAnonDraft="";let fyAnonCommentDrafts={};let fyAnonLoading=false;let fyAnonLastLoad=0;
 let groups=[];
 let debate=null;let debateComments=[];let debateReactions=[];let debateCommentReactions=[];let fyDebateAuthors={};let fyDebateDrafts={};let fyDebateReplyOpen={};let fyDebateCommentsOpen=true;let fyDebateLoading=false;let fyDebateLoadPending=false;let fyDebateLastLoad=0;let fyDebateSig="";let fyDebateExtrasReady=true;let fyDebTopicDraft="";let fyDebADraft="";let fyDebBDraft="";
 const FY_ANON_TTL_MS=7*24*60*60*1000;const FY_ARENA_TTL_MS=3*24*60*60*1000;
@@ -577,6 +577,38 @@ function fyAnonLeftText(post,now){const left=fyLeftMs(post&&post.created_at,FY_A
 function fyArenaEndsText(d,now){const left=fyLeftMs(d&&d.created_at,FY_ARENA_TTL_MS,now);return left>0?"⏳ ends in "+fyDurationText(left):"";}
 function fyAnonVisible(post,now){return !!post&&fyLeftMs(post.created_at,FY_ANON_TTL_MS,now)>0;}
 function fyVisibleAnonPosts(now){return anonPosts.filter(x=>fyAnonVisible(x,now));}
+function fyAnonSeenAt(){try{const v=Number(localStorage.getItem(fyScopedKey("fy_anon_seen_at")));return isFinite(v)&&v>0?v:null;}catch(e){return null;}}
+function fyAnonMarkSeen(){if(!me||!me.id)return;try{localStorage.setItem(fyScopedKey("fy_anon_seen_at"),String(Date.now()));}catch(e){}fyAnonUnread=0;fyAnonBadgeKnown=true;fyAnonToastPending=0;if(fyAnonToastTimer){clearTimeout(fyAnonToastTimer);fyAnonToastTimer=null;}try{renderNav(typeof curView!=="undefined"?curView:"home");}catch(e){}}
+function fyAnonFlushToast(){fyAnonToastTimer=null;const n=fyAnonToastPending;fyAnonToastPending=0;if(n>0&&typeof curView!=="undefined"&&curView!=="anon"){fyAnonToastAt=Date.now();toast("🎭 "+n+" new anonymous post"+(n===1?"":"s")+" — tap Anonymous to see");}}
+function fyAnonQueueToast(delta){if(!(delta>0))return;fyAnonToastPending+=delta;const wait=8000-(Date.now()-fyAnonToastAt);if(wait<=0)fyAnonFlushToast();else if(!fyAnonToastTimer)fyAnonToastTimer=setTimeout(fyAnonFlushToast,wait);}
+async function fyRefreshAnonBadge(opts){opts=opts||{};if(!sb||!me||!me.id||!isApprovedMe()){if(fyAnonUnread){fyAnonUnread=0;try{renderNav(curView);}catch(e){}}return fyAnonUnread;}
+if(typeof curView!=="undefined"&&curView==="anon"){fyAnonMarkSeen();return 0;}
+if(fyAnonBadgeLoading){if(opts.toast)fyAnonBadgeToastWanted=true;return fyAnonUnread;}fyAnonBadgeLoading=true;
+try{const cutoff=Date.now()-FY_ANON_TTL_MS;const seen=fyAnonSeenAt();const since=Math.max(cutoff,seen||cutoff);
+const r=await sb.from("posts").select("id",{count:"exact",head:true}).eq("scope","anonymous").gt("created_at",new Date(since).toISOString()).or("author_id.neq."+me.id+",author_id.is.null");
+if(!r.error&&typeof r.count==="number"){const prev=fyAnonUnread,known=fyAnonBadgeKnown;fyAnonUnread=r.count;fyAnonBadgeKnown=true;
+if(fyAnonUnread!==prev){try{renderNav(curView);}catch(e){}}
+if((opts.toast||fyAnonBadgeToastWanted)&&known&&fyAnonUnread>prev)fyAnonQueueToast(fyAnonUnread-prev);fyAnonBadgeToastWanted=false;}}catch(e){}
+fyAnonBadgeLoading=false;return fyAnonUnread;}
+async function fyLoadMyAnonIds(noRender){if(!sb||!me||!me.id||!isApprovedMe()){fyMyAnonIds=new Set();return fyMyAnonIds;}
+try{const cutoff=new Date(Date.now()-FY_ANON_TTL_MS).toISOString();const r=await sb.from("posts").select("id").eq("scope","anonymous").eq("author_id",me.id).gt("created_at",cutoff).limit(1000);
+if(!r.error&&Array.isArray(r.data)){fyMyAnonIds=new Set(r.data.map(x=>String(x.id)));if(!noRender&&typeof curView!=="undefined"&&curView==="anon")renderAnon();}}catch(e){}
+return fyMyAnonIds;}
+async function fyDeleteAnon(postId){postId=String(postId);if(!me||!fyMyAnonIds.has(postId)||fyAnonDeleting.has(postId))return;
+if(!confirm("Delete your anonymous post for everybody? Its comments and reactions will also go."))return;
+const idx=anonPosts.findIndex(x=>String(x.id)===postId);if(idx<0)return;
+const post=anonPosts[idx];const comments=anonComments.filter(c=>String(c.post_id)===postId);const reactions=anonReactions.filter(r=>String(r.post_id)===postId);const draft=fyAnonCommentDrafts[postId];
+fyAnonDeleting.add(postId);anonPosts=anonPosts.filter(x=>String(x.id)!==postId);anonComments=anonComments.filter(c=>String(c.post_id)!==postId);anonReactions=anonReactions.filter(r=>String(r.post_id)!==postId);delete fyAnonCommentDrafts[postId];renderAnon();
+try{if(!sb)throw new Error("Backend not connected");
+const r=await sb.from("posts").delete().eq("id",postId).eq("author_id",me.id).eq("scope","anonymous").select("id");
+if(r.error)throw r.error;if(!Array.isArray(r.data)||!r.data.length)throw new Error("Delete was not allowed — post is still there");
+fyMyAnonIds.delete(postId);toast("🗑 Anonymous post deleted for everybody");fyRefreshAnonBadge();}
+catch(e){if(!anonPosts.some(x=>String(x.id)===postId))anonPosts.splice(Math.min(idx,anonPosts.length),0,post);
+comments.forEach(c=>{if(!anonComments.some(x=>String(x.id)===String(c.id)))anonComments.push(c);});
+reactions.forEach(r2=>{if(!anonReactions.some(x=>String(x.post_id)===postId&&String(x.user_id)===String(r2.user_id)&&x.emoji===r2.emoji))anonReactions.push(r2);});
+if(draft!==undefined)fyAnonCommentDrafts[postId]=draft;renderAnon();toast("⚠️ Could not delete: "+(e&&e.message?e.message:String(e)));}
+finally{fyAnonDeleting.delete(postId);}}
+
 function fyPruneExpiredAnon(now){const vis=fyVisibleAnonPosts(now);const changed=vis.length!==anonPosts.length;if(changed){anonPosts=vis;const ids=new Set(vis.map(x=>String(x.id)));anonComments=anonComments.filter(c=>ids.has(String(c.post_id)));anonReactions=anonReactions.filter(r=>ids.has(String(r.post_id)));Object.keys(fyAnonCommentDrafts).forEach(k=>{if(!ids.has(String(k)))delete fyAnonCommentDrafts[k];});}return changed;}
 function fyDebateLive(d,now){const x=d===undefined?debate:d;return !!x&&!!x.id&&fyLeftMs(x.created_at,FY_ARENA_TTL_MS,now)>0;}
 function fyExpireDebateState(now){if(debate&&!fyDebateLive(debate,now)){fyDebateSig="expired:"+String(debate.id||"");debate=null;debateComments=[];debateReactions=[];debateCommentReactions=[];fyDebateDrafts={};fyDebateReplyOpen={};return true;}return false;}
@@ -785,7 +817,7 @@ syncMeStudent();
 try{let _pr=await sb.from("posts").select("id,author_id,scope,department,body,allow_comments,created_at").order("created_at",{ascending:false}).limit(200);if(_pr.error)_pr=await sb.from("posts").select("id,author_id,scope,department,body,created_at").order("created_at",{ascending:false}).limit(200);const posts=_pr.data;
 if(Array.isArray(posts)){const byId={};students.forEach(x=>byId[x.id]=x);
 feed=posts.filter(x=>x.scope==="school").map(x=>{const a=byId[x.author_id]||{};return{id:x.id,author_id:x.author_id,name:a.name||"Student",avatar_url:a.avatar_url||"",dept:a.dept||x.department||"",level:a.level||"",badge:a.badge||"",badge_label:a.badge_label||"",location_status:a.location_status||null,location_updated_at:a.location_updated_at||null,body:x.body,when:whenText(x.created_at)};});
-anonPosts=posts.filter(x=>x.scope==="anonymous"&&fyAnonVisible(x)).map(x=>({id:x.id,body:x.body,allow_comments:x.allow_comments!==false,created_at:x.created_at,when:whenText(x.created_at)}));loadAnonExtras();
+anonPosts=posts.filter(x=>x.scope==="anonymous"&&fyAnonVisible(x)).map(x=>({id:x.id,body:x.body,allow_comments:x.allow_comments!==false,created_at:x.created_at,when:whenText(x.created_at)}));fyMyAnonIds=new Set(posts.filter(x=>x.scope==="anonymous"&&me&&String(x.author_id)===String(me.id)&&fyAnonVisible(x)).map(x=>String(x.id)));loadAnonExtras();fyRefreshAnonBadge();
 students.forEach(st=>st.posts=posts.filter(x=>x.author_id===st.id&&x.scope!=="anonymous").map(x=>x.body));}}catch(e){}
 try{let gr=await sb.from("groups").select("id,name,description,created_by,avatar_url,assistant_admin_id,created_at").order("created_at",{ascending:false});if(gr.error)gr=await sb.from("groups").select("id,name,description,created_by,created_at").order("created_at",{ascending:false});const gs=gr.data;
 if(Array.isArray(gs)){let members=[],gmsgs=[];
@@ -811,7 +843,7 @@ try{fn();}catch(e){try{console.error("render "+view,e);}catch(_){}}
 if(!el.innerHTML.trim()){const labels={home:"🏠 Home",faculties:"🎓 Faculties",positions:"🎖️ Positions",chats:"💬 Chats",status:"📸 Status",groups:"👥 Groups",anon:"🎭 Anonymous",arena:"⚔️ Arena",checkin:"📍 Check-in",wallet:"🪙 Wallet",announcements:"🔔 Announcements",auth:"Join / Log in",admin:"🛡️ Admin",waiting:"⏳ Waiting",department:"Department",profile:"Profile"};
 el.innerHTML='<h2>'+(labels[view]||"FUTES Yard")+'</h2><div class="card"><p class="muted">This page could not load fully. Tap the tab again, or hard-refresh.</p><button class="btn orange" onclick="show(\''+view+'\')">Try again</button></div>';
 if(view==="positions"){el.innerHTML=fyPositionsFallbackHtml();renderPositionList();}}}
-function show(view){try{fyCloseTopMenu();}catch(e){}if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;document.body.classList.toggle("fyChatsView",view==="chats"||view==="groups");["home","faculties","department","profile","positions","chats","status","groups","anon","arena","checkin","wallet","auth","admin","waiting","announcements"].forEach(v=>{const s=$("view-"+v);if(s)s.classList.toggle("hidden",v!==view);});try{renderNav(view);}catch(e){try{console.error("renderNav",e);}catch(_){}}fySafeViewRender(view);window.__fyIntentionalScroll=true;window.scrollTo(0,0);window.__fyIntentionalScroll=false;}
+function show(view){try{fyCloseTopMenu();}catch(e){}if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;if(view==="anon")fyAnonMarkSeen();document.body.classList.toggle("fyChatsView",view==="chats"||view==="groups");["home","faculties","department","profile","positions","chats","status","groups","anon","arena","checkin","wallet","auth","admin","waiting","announcements"].forEach(v=>{const s=$("view-"+v);if(s)s.classList.toggle("hidden",v!==view);});try{renderNav(view);}catch(e){try{console.error("renderNav",e);}catch(_){}}fySafeViewRender(view);window.__fyIntentionalScroll=true;window.scrollTo(0,0);window.__fyIntentionalScroll=false;}
 function renderWaiting(){const el=$("view-waiting");if(!el)return;el.innerHTML='<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:44px">⏳</div><h2>Waiting for approval</h2><p><b>FUTES students only.</b> Upload your school ID card — if the FUTES logo and your full name read clearly, you are approved automatically.</p>'+(me?'<p class="muted">'+esc(me.name||"")+(me.matric_number?' · Matric: '+esc(me.matric_number):"")+(me.department?' · '+esc(me.department):"")+(me.level?' · '+esc(me.level)+'L':"")+'</p>':"")+(me&&me.id_check_msg?'<p class="muted">⚠️ '+esc(me.id_check_msg)+'</p>':"")+'<div style="text-align:left">'+idUploadHtml("w")+'</div><button class="btn orange" onclick="reuploadId()">Upload ID &amp; check again</button> <button class="btn ghost" onclick="refreshMyProfile(true)">Check again</button><p class="muted">If the automatic check cannot read your ID, the admin can still approve you manually.</p></div>';}
 async function refreshMyProfile(announce){if(!sb)return;const _sync=await syncAuthIdentity();if(_sync==="signed-out"||!me||!me.id){renderAll();show("home");return;}
 try{let{data:prof,error}=await sb.from("profiles").select("*").eq("id",me.id).maybeSingle();
@@ -936,7 +968,8 @@ return;}
 const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["positions","🎖️ Positions"],["chats","💬 Chats"],["status","📸 Status"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"]];
 const _dmUnread=(me&&!pendingApproval())?dmUnread():0;
 const _groupUnread=(me&&!pendingApproval())?groupUnread():0;
-$("nav").innerHTML=items.map(i=>{const _b=i[0]==="chats"?_dmUnread:i[0]==="groups"?_groupUnread:0;return '<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+(_b?'<span class="navBadge">'+_b+'</span>':'')+"</button>";}).join("");
+const _anonUnread=(me&&!pendingApproval())?fyAnonUnread:0;
+$("nav").innerHTML=items.map(i=>{const _b=i[0]==="chats"?_dmUnread:i[0]==="groups"?_groupUnread:i[0]==="anon"?_anonUnread:0;return '<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+(_b?'<span class="navBadge">'+_b+'</span>':'')+"</button>";}).join("");
 $("who").innerHTML=fyBellHtml()+fyDarkBtnHtml()+(me?'<span onclick="event.stopPropagation();openProfile(\''+me.id+'\')" title="My profile — tap to edit display name and picture" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">'+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span></span>":"")+fyTopMenuHtml(active);fyRestoreTopMenu();
 }
 
@@ -1689,7 +1722,7 @@ if(Array.isArray(c.data))anonComments=c.data;if(!r.error&&Array.isArray(r.data))
 async function loadAnon(force){if(!sb||!isApprovedMe()||fyAnonLoading)return;const now=Date.now();if(!force&&now-fyAnonLastLoad<2500)return;fyAnonLoading=true;fyAnonLastLoad=now;
 try{const fyAnonCutoff=new Date(Date.now()-FY_ANON_TTL_MS).toISOString();let r=await sb.from("posts").select("id,body,allow_comments,created_at").eq("scope","anonymous").gt("created_at",fyAnonCutoff).order("created_at",{ascending:false}).limit(200);
 if(r.error)r=await sb.from("posts").select("id,body,created_at").eq("scope","anonymous").gt("created_at",fyAnonCutoff).order("created_at",{ascending:false}).limit(200);
-if(Array.isArray(r.data)){anonPosts=r.data.filter(x=>fyAnonVisible(x)).map(x=>({id:x.id,body:x.body,allow_comments:x.allow_comments!==false,created_at:x.created_at,when:whenText(x.created_at)}));await loadAnonExtras();if(curView==="anon")renderAnon();}}catch(e){}fyAnonLoading=false;}
+if(Array.isArray(r.data)){anonPosts=r.data.filter(x=>fyAnonVisible(x)).map(x=>({id:x.id,body:x.body,allow_comments:x.allow_comments!==false,created_at:x.created_at,when:whenText(x.created_at)}));await fyLoadMyAnonIds(true);await loadAnonExtras();if(curView==="anon")renderAnon();fyRefreshAnonBadge();}}catch(e){}fyAnonLoading=false;}
 function fyAnonStudent(id){return students.find(x=>String(x.id)===String(id))||null;}
 function renderAnon(){const el=$("view-anon");if(!el)return;fyPruneExpiredAnon();const inp=$("anonInput");if(inp)fyAnonDraft=inp.value;
 document.querySelectorAll("[data-anon-comment]").forEach(x=>fyAnonCommentDrafts[x.getAttribute("data-anon-comment")]=x.value);
@@ -1697,7 +1730,8 @@ const focusId=document.activeElement&&document.activeElement.id;
 el.innerHTML='<h2>🎭 Anonymous corner</h2><p class="muted">Your name and picture are hidden from students — everybody sees 🎭 Anonymous. Posts stay for 7 days, then disappear. Keep it clean.</p><div class="card"><div class="sendrow"><input id="anonInput" placeholder="Drop an anonymous message…" value="'+esc(fyAnonDraft)+'" oninput="fyAnonDraft=this.value" onkeydown="if(event.keyCode===13)postAnon()"><button class="btn orange" onclick="postAnon()">Post</button></div><label class="row" style="gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" '+(fyAnonAllow?"checked":"")+' onchange="fyAnonAllow=this.checked" style="width:20px;height:20px"> <span><b>Allow comments</b> <span class="muted">— off = emoji reactions only</span></span></label></div>'+
 (anonPosts.length?anonPosts.map(p=>{const comments=anonComments.filter(c=>String(c.post_id)===String(p.id));const reacts=anonReactions.filter(r=>String(r.post_id)===String(p.id));
 const rbtns=FY_ANON_EMOJIS.map(e=>{const n=fyReactionCount(reacts,e);const mine=me&&reacts.some(r=>fyNormEmoji(r.emoji)===e&&String(r.user_id)===String(me.id));return '<button class="btn '+(mine?"orange":"ghost")+' debateReact" aria-pressed="'+(!!mine)+'" title="'+n+' student'+(n===1?"":"s")+' reacted '+e+' — tap to '+(mine?"remove yours":"add yours")+'" style="min-height:38px;padding:6px 10px" onclick="fyAnonReact(\''+p.id+'\',\''+e+'\')">'+e+' <b>'+n+'</b></button>';}).join(" ");
-let h='<div class="card"><div class="row"><div class="avatar">🎭</div><div class="grow"><b>Anonymous</b><div class="muted">'+esc(p.when||"")+' · '+esc(fyAnonLeftText(p))+(p.allow_comments?' · 💬 Comments on':' · 🔒 Reactions only')+'</div></div></div><p>'+esc(p.body)+'</p><div class="row" style="flex-wrap:wrap;gap:6px">'+rbtns+'</div>';
+const fyMine=fyMyAnonIds.has(String(p.id));
+let h='<div class="card"><div class="row"><div class="avatar">🎭</div><div class="grow"><b>Anonymous</b>'+(fyMine?' <span class="badge orange">Yours</span>':'')+'<div class="muted">'+esc(p.when||"")+' · '+esc(fyAnonLeftText(p))+(p.allow_comments?' · 💬 Comments on':' · 🔒 Reactions only')+'</div></div>'+(fyMine?'<button class="btn ghost" style="color:#dc2626;flex:none" title="Delete your anonymous post for everybody" onclick="fyDeleteAnon(\''+p.id+'\')">🗑 Delete</button>':'')+'</div><p>'+esc(p.body)+'</p><div class="row" style="flex-wrap:wrap;gap:6px">'+rbtns+'</div>';
 if(p.allow_comments){h+='<p class="muted" style="margin:10px 0 0">💬 '+comments.length+' comment'+(comments.length===1?"":"s")+'</p>'+comments.map(c=>{const a=fyAnonStudent(c.author_id);return '<div class="annComment">'+fyAvatarHtml(a||"Student","width:32px;height:32px;font-size:13px")+'<div class="grow"><b>'+esc(a?fyDisplayName(a):"FUTES student")+'</b> <span class="muted" style="font-size:12px">'+esc(a&&a.dept?a.dept+" · ":"")+esc(a&&a.level?a.level+"L · ":"")+esc(whenText(c.created_at))+'</span><p style="margin:3px 0">'+esc(c.body)+'</p></div></div>';}).join("")+'<div class="sendrow" style="margin-top:10px"><input id="anonComment-'+p.id+'" data-anon-comment="'+p.id+'" placeholder="Comment…" value="'+esc(fyAnonCommentDrafts[p.id]||"")+'" oninput="fyAnonCommentDrafts[\''+p.id+'\']=this.value" onkeydown="if(event.keyCode===13)fyAnonComment(\''+p.id+'\')"><button class="btn" onclick="fyAnonComment(\''+p.id+'\')">Send</button></div>';}
 return h+'</div>';}).join(""):'<div class="card"><p class="muted">No anonymous messages from the last 7 days — drop the first one. It will stay for 7 days.</p></div>');
 if(focusId&&$(focusId)){$(focusId).focus();try{const v=$(focusId).value;$(focusId).setSelectionRange(v.length,v.length);}catch(e){}}}
@@ -1707,7 +1741,7 @@ if(!sb){toast("Anonymous posting needs the live site connection");return;}
 try{let r=await sb.from("posts").insert({author_id:me.id,scope:"anonymous",body:v,allow_comments:allow}).select("id,body,allow_comments,created_at").single();
 if(r.error)r=await sb.from("posts").insert({author_id:me.id,scope:"anonymous",body:v}).select("id,body,created_at").single();
 if(r.error||!r.data)throw(r.error||new Error("post failed"));
-anonPosts=anonPosts.filter(x=>x.id!==temp.id&&String(x.id)!==String(r.data.id));anonPosts.unshift({id:r.data.id,body:r.data.body,allow_comments:r.data.allow_comments!==false&&allow,created_at:r.data.created_at,when:whenText(r.data.created_at)});renderAnon();toast("🎭 Anonymous message posted for everybody");loadAnon(true);
+anonPosts=anonPosts.filter(x=>x.id!==temp.id&&String(x.id)!==String(r.data.id));anonPosts.unshift({id:r.data.id,body:r.data.body,allow_comments:r.data.allow_comments!==false&&allow,created_at:r.data.created_at,when:whenText(r.data.created_at)});fyMyAnonIds.add(String(r.data.id));renderAnon();toast("🎭 Anonymous message posted for everybody");loadAnon(true);
 }catch(e){anonPosts=anonPosts.filter(x=>x.id!==temp.id);fyAnonDraft=v;renderAnon();toast("⚠️ Anonymous message not posted — tap Post to retry");}}
 async function fyAnonComment(postId){const inp=$("anonComment-"+postId);const v=(inp?inp.value:(fyAnonCommentDrafts[postId]||"")).trim();if(!v)return;if(!me){show("auth");return;}
 const post=anonPosts.find(x=>String(x.id)===String(postId));if(!post||!fyAnonVisible(post)){fyPruneExpiredAnon();renderAnon();toast("That anonymous post has expired — posts stay 7 days");return;}if(!post.allow_comments){toast("Comments are off on this post — reactions only");return;}
@@ -2017,14 +2051,15 @@ const t=document.createElement("meta");t.name="theme-color";t.content="#0b6b3a";
 if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
 $("view-home").innerHTML='<div class="card"><p class="muted">Loading FUTES Yard…</p></div>';
 setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();let _rv=null;try{_rv=JSON.parse(sessionStorage.getItem("fy_restore")||"null");sessionStorage.removeItem("fy_restore");}catch(e){}if(pendingApproval())show("waiting");else if(_rv&&Date.now()-_rv.at<120000&&_rv.view&&document.getElementById("view-"+_rv.view)){show(_rv.view);setTimeout(()=>window.scrollTo(0,_rv.y||0),80);}else show("home");if(me&&me.id)refreshMyProfile(false);else loadRealData();},450);
-setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();if(curView==="arena"||curView==="home")loadArena();}},15000);
+setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();fyRefreshAnonBadge({toast:true});if(curView==="arena"||curView==="home")loadArena();}},15000);
 setInterval(()=>{heartbeat();},60000);
 loadPayAccount();
 if(sb){try{sb.auth.onAuthStateChange((event,session)=>{const uid=session&&session.user?String(session.user.id):null;
 if(event==="TOKEN_REFRESHED"||event==="USER_UPDATED"){if(uid&&me&&String(me.id)===uid){fySessionUid=uid;return;}}
 if(event==="SIGNED_OUT"){if(me||fySessionUid){fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");setTimeout(()=>{renderAll();show("home");},0);}return;}
 if(uid&&(!me||String(me.id)!==uid)){setTimeout(async()=>{const r=await syncAuthIdentity();if(r==="switched"){renderAll();show(pendingApproval()?"waiting":"home");if(!pendingApproval())loadRealData();}},0);}});}catch(e){}
-try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>loadRealData())
+try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",table:"posts"},()=>{loadRealData();fyRefreshAnonBadge({toast:true});})
+.on("postgres_changes",{event:"DELETE",schema:"public",table:"posts"},p=>{const did=p.old&&p.old.id?String(p.old.id):"";if(did){anonPosts=anonPosts.filter(x=>String(x.id)!==did);anonComments=anonComments.filter(c=>String(c.post_id)!==did);anonReactions=anonReactions.filter(r=>String(r.post_id)!==did);fyMyAnonIds.delete(did);if(curView==="anon")renderAnon();}loadAnon(true);fyRefreshAnonBadge();})
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>onRealtimeMsg(p))
 .on("postgres_changes",{event:"UPDATE",schema:"public",table:"messages"},p=>onRealtimeMsg(p))
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"announcements"},()=>loadAnnouncements(true))
