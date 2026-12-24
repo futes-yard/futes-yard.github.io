@@ -408,6 +408,10 @@ img{decoding:async}
 .fyWaRoomNameLine{display:flex;align-items:center;gap:2px;min-width:0}
 .fyWaRoomNameLine .fyWaRoomName{min-width:0}
 .fyWaRowLine .fyCoinSlot{flex:none}
+.fyCoinHeaderBtn{background:none;border:0;padding:0;margin:0;cursor:pointer;display:inline-flex;align-items:center;flex:none;min-height:32px}
+.fyCoinHeaderBtn .fyCoinPill{margin-left:0;font-size:12.5px;padding:4px 10px}
+.fyCoinPill.fyCoin-loading{background:linear-gradient(135deg,#f8fafc,#cbd5e1);color:#334155;border-style:dashed}
+@media(max-width:640px){.fyCoinHeaderBtn .fyCoinPill{font-size:11px;padding:3px 7px}}
 @media(max-width:640px){.fyCoinPill{font-size:10.5px;padding:1px 6px;margin-left:4px}.fyCoinPill.big{font-size:14px;padding:5px 11px}.fyWaRowLine .fyCoinPill{font-size:10px}}
 </style></head><body>
 <header><div class="brand" id="fyBrand"><img class="crest" src="icon-192.png" alt="FUTES Yard logo"><div><h1>FUTES Yard</h1><div class="motto">FUTES-IYIN students only · Innovation for Sustainable Future</div></div>
@@ -433,7 +437,7 @@ img{decoding:async}
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-public-coin-networth-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-coin-pill-header-fix-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -515,7 +519,11 @@ function morphChildren(parent,newNodes){
 Object.defineProperty(Element.prototype,"innerHTML",{
  configurable:true,enumerable:d.enumerable,get:d.get,
  set:function(html){html=String(html??"");
-   if(last.get(this)===html)return;
+   /* A parent morph can wipe a child's painted content without going
+      through this setter, leaving `last` stale (coin pill painted, then
+      parent re-render emptied the slot, then repainting the same pill
+      was skipped forever). Only skip when the live DOM really matches. */
+   if(last.get(this)===html&&d.get.call(this)===html)return;
    last.set(this,html);
    if(!this.childNodes.length){d.set.call(this,html);return;}
    const tpl=document.createElement("template");
@@ -609,7 +617,9 @@ function fyCoinCompact(total){const v=Math.max(0,Math.floor(Number(total)||0));
  if(k<10)return String(Math.round(k*10)/10).replace(/\.0$/,"")+"K";
  if(k<100)return (v%1000===0?String(Math.round(k)):String(Math.round(k*10)/10).replace(/\.0$/,""))+"K";
  return String(Math.round(k))+"K";}
-function fyOwnCoinTotal(){try{if(typeof wallet!=="undefined"&&wallet&&typeof wallet.balance==="number")return Math.max(0,(Number(wallet.balance)||0)+(Number(wallet.bonus)||0));}catch(e){}return null;}
+function fyOwnCoinTotal(){try{if(typeof wallet!=="undefined"&&wallet&&wallet.serverKnown===true&&me&&String(wallet.ownerId||"")===String(me.id)&&typeof wallet.balance==="number")return Math.max(0,(Number(wallet.balance)||0)+(Number(wallet.bonus)||0));}catch(e){}return null;}
+function fyCoinLoadingPillHtml(variant){return '<span class="fyCoinPill fyCoin-loading'+(variant==="big"?" big":"")+'" title="Loading your Yard Coins…" aria-label="Loading your Yard Coins">🪙 …</span>';}
+function fyHeaderCoinHtml(){if(!me||!me.id)return "";return '<button type="button" class="fyCoinHeaderBtn" title="Your Yard Coins net worth — tap to open Wallet" aria-label="Your Yard Coins — open Wallet" onclick="event.stopPropagation();show(\'wallet\')">'+fyCoinBadgeHtml(me.id,"header")+'</button>';}
 function fyCoinIsUuid(id){return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id||""));}
 function fyCoinCached(id){const c=fyCoinTotals[String(id)];return c&&typeof c.total==="number"?c.total:null;}
 function fyCoinQueueIds(ids){if(!sb||!me||!me.id||!isApprovedMe())return;
@@ -631,8 +641,10 @@ async function fyCoinFetchQueued(){if(!sb||!me||!isApprovedMe()||Date.now()<fyCo
     const total=Math.max(0,Number(row.total_coins)||0);
     if(!fyCoinTotals[k]||fyCoinTotals[k].total!==total)changed=true;
     fyCoinTotals[k]={total:total,at:Date.now()};});
-   chunk.forEach(k=>{if(!seen.has(k)){if(!fyCoinTotals[k]||fyCoinTotals[k].total!==null)changed=true;
-    fyCoinTotals[k]={total:null,at:Date.now()};}});
+   chunk.forEach(k=>{if(!seen.has(k)){const prev=fyCoinTotals[k];
+    /* No row (unapproved/unknown): keep any last-known pill on screen,
+       just refresh the timestamp so we retry after the TTL. */
+    fyCoinTotals[k]={total:(prev&&typeof prev.total==="number")?prev.total:null,at:Date.now()};}});
   }catch(e){/* RPC not switched on yet / offline: hide others' pills, retry later */
    fyCoinRpcRetryAt=Date.now()+5*60*1000;fyCoinQueue.clear();break;}}
  ids.forEach(id=>fyCoinPending.delete(id));
@@ -644,16 +656,18 @@ function fyCoinPillHtml(total,variant){const v=Math.max(0,Number(total)||0);cons
  const inner=variant==="big"?(t.icon+" "+t.name+" · 🪙 "+fyCoinCompact(v)):(t.icon+" 🪙 "+fyCoinCompact(v));
  return '<span class="fyCoinPill fyCoin-'+t.key+(variant==="big"?" big":"")+'" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+inner+'</span>';}
 function fyCoinBadgeHtml(id,variant){if(id===null||id===undefined||id==="")return "";
- const k=String(id);let total=null;
- if(me&&k===String(me.id))total=fyOwnCoinTotal();
+ const k=String(id);let total=null;const own=!!(me&&k===String(me.id));
+ if(own){total=fyOwnCoinTotal();
+  if(total===null&&typeof loadWalletBackend==="function"){try{loadWalletBackend();}catch(e){}}}
  else{total=fyCoinCached(k);const c=fyCoinTotals[k];
   if(total===null||!c||Date.now()-c.at>=FY_COIN_TTL_MS)fyCoinQueueIds([k]);}
- return '<span class="fyCoinSlot" data-fy-coin-user="'+esc(k)+'" data-fy-coin-variant="'+esc(variant||"")+'">'+(total===null?"":fyCoinPillHtml(total,variant))+'</span>';}
+ const inner=total!==null?fyCoinPillHtml(total,variant):(own?fyCoinLoadingPillHtml(variant):"");
+ return '<span class="fyCoinSlot" data-fy-coin-user="'+esc(k)+'" data-fy-coin-variant="'+esc(variant||"")+'">'+inner+'</span>';}
 function fyCoinPaintSlots(){try{document.querySelectorAll("[data-fy-coin-user]").forEach(el=>{
  const id=el.getAttribute("data-fy-coin-user");const variant=el.getAttribute("data-fy-coin-variant")||"";
- let total=null;
- if(me&&String(id)===String(me.id))total=fyOwnCoinTotal();else total=fyCoinCached(id);
- const html=total===null?"":fyCoinPillHtml(total,variant);
+ let total=null;const own=!!(me&&String(id)===String(me.id));
+ if(own)total=fyOwnCoinTotal();else total=fyCoinCached(id);
+ const html=total!==null?fyCoinPillHtml(total,variant):(own?fyCoinLoadingPillHtml(variant):"");
  if(el.innerHTML!==html)el.innerHTML=html;});}catch(e){}}
 function fyCoinLegendHtml(compact){const tiers=[[850,"under 1,000"],[2500,"1,000–9,999"],[45000,"10,000–99,999"],[120000,"100,000+"]];
  const chips=tiers.map(x=>{const t=fyCoinTier(x[0]);return '<span class="fyCoinPill fyCoin-'+t.key+'" title="'+t.icon+" "+t.name+" · "+x[1]+' coins">'+t.icon+" "+t.name+" · "+x[1]+"</span>";}).join("");
@@ -665,7 +679,8 @@ function fyCoinPoll(force){if(!me||!isApprovedMe()||document.hidden)return;
  const ids=new Set(Object.keys(fyCoinTotals));
  try{(students||[]).forEach(st=>{if(st&&st.id)ids.add(String(st.id));});}catch(e){}
  /* keep stale totals on screen while refreshing — no blank flicker */
- fyCoinQueueIds([...ids]);fyCoinPaintSlots();}
+ fyCoinQueueIds([...ids]);fyCoinPaintSlots();
+ if(typeof loadWalletBackend==="function"){try{loadWalletBackend();}catch(e){}}}
 
 let debates=[];let debate=null;let debateComments=[];let debateReactions=[];let debateCommentReactions=[];let fyDebateAuthors={};let fyDebateDrafts={};let fyDebateReplyOpen={};let fyDebateCommentsOpen=true;let fyDebateLoading=false;let fyDebateLoadPending=false;let fyDebateLastLoad=0;let fyDebateSig="";let fyDebateExtrasReady=true;let fyDebTopicDraft="";let fyDebADraft="";let fyDebBDraft="";let fyArenaUnread=0;let fyArenaBadgeKnown=false;let fyArenaBadgeLoading=false;let fyArenaBadgeToastWanted=false;let fyArenaToastAt=0;let fyArenaToastPending=0;let fyArenaToastTimer=null;
 const FY_ANON_TTL_MS=7*24*60*60*1000;const FY_ARENA_TTL_MS=3*24*60*60*1000;
@@ -1095,7 +1110,7 @@ el.innerHTML=h;}
 function renderNav(active){
 if(pendingApproval()){
 $("nav").innerHTML='<button class="on" onclick="show(\'waiting\')">⏳ Waiting for approval</button>';
-$("who").innerHTML=fyDarkBtnHtml()+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+'<span class="badge orange">'+esc(me.name||"Student")+'</span>'+fyTopMenuHtml(active);fyRestoreTopMenu();
+$("who").innerHTML=fyDarkBtnHtml()+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+'<span class="badge orange">'+esc(me.name||"Student")+'</span>'+fyHeaderCoinHtml()+fyTopMenuHtml(active);fyRestoreTopMenu();
 return;}
 const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["positions","🎖️ Positions"],["chats","💬 Chats"],["status","📸 Status"],["groups","👥 Groups"],["anon","🎭 Anonymous"],["arena","⚔️ Arena"]];
 const _dmUnread=(me&&!pendingApproval())?dmUnread():0;
@@ -1103,7 +1118,8 @@ const _groupUnread=(me&&!pendingApproval())?groupUnread():0;
 const _anonUnread=(me&&!pendingApproval())?fyAnonUnread:0;
 const _arenaUnread=(me&&!pendingApproval())?fyArenaUnread:0;
 $("nav").innerHTML=items.map(i=>{const _b=i[0]==="chats"?_dmUnread:i[0]==="groups"?_groupUnread:i[0]==="anon"?_anonUnread:i[0]==="arena"?_arenaUnread:0;return '<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+(_b?'<span class="navBadge">'+_b+'</span>':'')+"</button>";}).join("");
-$("who").innerHTML=fyBellHtml()+fyDarkBtnHtml()+(me?'<span onclick="event.stopPropagation();openProfile(\''+me.id+'\')" title="My profile — tap to edit display name and picture" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">'+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span></span>":"")+fyTopMenuHtml(active);fyRestoreTopMenu();
+$("who").innerHTML=fyBellHtml()+fyDarkBtnHtml()+(me?'<span onclick="event.stopPropagation();openProfile(\''+me.id+'\')" title="My profile — tap to edit display name and picture" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">'+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+"<span class=\"badge orange\">"+esc(me.name)+" · "+esc(me.level)+"L</span></span>"+fyHeaderCoinHtml():"")+fyTopMenuHtml(active);fyRestoreTopMenu();
+if(me&&me.id&&typeof loadWalletBackend==="function"){try{loadWalletBackend();}catch(e){}}
 }
 
 function postCard(p){return '<div class="card"><div class="row">'+fyAvatarHtml(p)+'<div class="grow"><b>'+esc(p.name)+'</b>'+(p.badge?' <span class="badge orange">'+esc(badgeLabel(p.badge,p.badge_label))+'</span>':'')+locBadge(p)+fyCoinBadgeHtml(p.author_id)+'  <span class="muted">'+esc(p.dept)+(p.level?' · '+esc(p.level)+'L':'')+' · '+esc(p.when)+'</span></div></div><p>'+esc(p.body)+'</p></div>';}
@@ -2020,7 +2036,9 @@ function saveWallet(){localStorage.setItem("fy_wallet",JSON.stringify(wallet));}
 // gifted or cashed out. wallet.balance = TRADABLE coins only (bought coins
 // and gifts received from bought coins). wallet.bonus = locked bonus.
 if(!wallet||typeof wallet.balance!=="number"){
-  wallet={balance:0,bonus:2500,tx:[{label:"Welcome bonus (giftable, never cashable)",amount:2500,kind:"bonus",when:"start"}]};saveWallet();
+  /* Unknown until ensure_my_wallet confirms for the signed-in account —
+     never show a made-up 2,500 (or another account's cache) as net worth. */
+  wallet={balance:0,bonus:0,tx:[],ownerId:"",serverKnown:false};saveWallet();
 }else if(typeof wallet.bonus!=="number"){
   // Migrate old single-balance wallet: tradable = net of non-bonus history
   // (approved buys +, gifts/cash-outs -, refunds +), clamped to the old
@@ -2041,21 +2059,32 @@ function addTx(label,amount,kind){wallet.tx.unshift({label:label,amount:amount,k
 // Server wallet is the source of truth (wallets.balance = tradable,
 // bonus_balance = locked bonus). localStorage is only a display cache:
 // the numbers below are overwritten from the server, never merged.
-let _walletLoading=false,_walletLoadedAt=0;
+let _walletLoading=false,_walletLoadedAt=0,_walletLoadedFor="",_walletRetryAt=0;
 async function loadWalletBackend(force){
-  if(!sb||!me||!me.id||_walletLoading)return;
-  if(!force&&Date.now()-_walletLoadedAt<10000)return;
+  if(!sb||!me||!me.id||!isApprovedMe())return;
+  const uid=String(me.id);
+  if(_walletLoading)return;
+  if(!force&&_walletLoadedFor===uid&&Date.now()-_walletLoadedAt<10000)return;
+  if(!force&&Date.now()<_walletRetryAt&&_walletLoadedFor===uid)return;
+  /* Different account than the cache: drop the old numbers immediately
+     so the header pill shows loading, never someone else's coins. */
+  if(String(wallet.ownerId||"")!==uid||wallet.serverKnown!==true){
+    if(String(wallet.ownerId||"")!==uid){wallet={balance:0,bonus:0,tx:[],ownerId:uid,serverKnown:false};saveWallet();fyCoinPaintSlots();}
+  }
   _walletLoading=true;
   try{
     const{data,error}=await sb.rpc("ensure_my_wallet");
     if(error)throw error;
+    if(!me||String(me.id)!==uid)return; /* account switched mid-load */
     wallet.balance=Number(data.balance)||0;
     wallet.bonus=Number(data.bonus_balance)||0;
-    _walletLoadedAt=Date.now();
+    wallet.ownerId=uid;wallet.serverKnown=true;
+    _walletLoadedAt=Date.now();_walletLoadedFor=uid;_walletRetryAt=0;
     // Transaction history from the server too (own rows only, RLS).
     const tx=await sb.from("coin_transactions")
       .select("kind,coins,note,created_at,coin_type")
-      .eq("user_id",me.id).order("created_at",{ascending:false}).limit(50);
+      .eq("user_id",uid).order("created_at",{ascending:false}).limit(50);
+    if(!me||String(me.id)!==uid)return;
     if(!tx.error&&Array.isArray(tx.data)&&tx.data.length){
       const labels={buy:"Coin purchase approved",gift_sent:"Gift sent",
         gift_received:"Gift received",cashout:"Cash-out",
@@ -2066,8 +2095,10 @@ async function loadWalletBackend(force){
         when:new Date(t.created_at).toLocaleString()}));
     }
     saveWallet();renderNav(curView);fyCoinPaintSlots();if(curView==="wallet")renderWallet();
-  }catch(e){/* keep showing the cached numbers; next open retries */}
-  finally{_walletLoading=false;}
+  }catch(e){_walletRetryAt=Date.now()+15000;_walletLoadedFor=uid;/* header keeps loading pill; retry after backoff */}
+  finally{_walletLoading=false;
+    /* If the account changed while loading, load the new account now. */
+    if(me&&me.id&&String(me.id)!==uid&&isApprovedMe())loadWalletBackend(true);}
 }
 let buySel=null,receiptData="",receiptName="";
 let remotePayAccount=null;
@@ -2145,8 +2176,9 @@ try{
   if(error)throw error;
   if(data&&typeof data.balance!=="undefined")wallet.balance=Number(data.balance)||0;
   if(data&&typeof data.bonus_balance!=="undefined")wallet.bonus=Number(data.bonus_balance)||0;
-  saveWallet();fyCoinPaintSlots();
-  delete fyCoinTotals[String(id)];fyCoinQueueIds([id]);
+  wallet.ownerId=String(me.id);wallet.serverKnown=true;
+  saveWallet();renderNav(curView);fyCoinPaintSlots();
+  if(fyCoinTotals[String(id)])fyCoinTotals[String(id)].at=0;fyCoinQueueIds([id]);
   toast("🪙 Gifted "+fyGiftSplitText(split)+" to "+s.name+(split.bonus?" — bonus stays bonus: giftable onward, never cashable":""));
   await loadWalletBackend(true);openProfile(id);
 }catch(e){const msg=String((e&&e.message)||e||"");
@@ -2169,7 +2201,7 @@ try{
   const{data,error}=await sb.rpc("request_cashout",
     {p_coins:amt,p_bank_name:bank,p_account_number:num,p_account_name:name});
   if(error)throw error;
-  wallet.balance=Number(data.balance);saveWallet();
+  wallet.balance=Number(data.balance);wallet.ownerId=String(me.id);wallet.serverKnown=true;saveWallet();renderNav(curView);fyCoinPaintSlots();
   const co={id:"c"+Date.now(),dbId:data.id,who:me.name,mine:true,coins:amt,
     payout:Number(data.payout_naira),bank:bank,number:num,acctName:name,
     status:"pending",when:new Date().toLocaleString()};
@@ -2245,7 +2277,7 @@ me={id:data.user.id,email,name:prof?fyDisplayName(prof):(prev.name||email),id_ca
 if(!prof||prof.approved!==true){await ensureMyProfile();const again=await sb.from("profiles").select("*").eq("id",data.user.id).maybeSingle();if(again.data){prof=again.data;me.id_card_name=prof.id_card_name||me.id_card_name||"";me.display_name=prof.display_name||"";me.avatar_url=prof.avatar_url||"";me.name=fyDisplayName(prof);me.department=prof.department||me.department;me.faculty=prof.faculty||me.faculty;me.level=prof.level||me.level;me.matric_number=prof.matric_number||me.matric_number;me.approved=prof.approved===true||!!me.is_admin;}}
 await checkAmIAdmin();if(me.is_admin)me.approved=true;fyClearChatState();}
 else{toast("Backend not connected — please try again shortly.");return;}
-localStorage.setItem("fy_me",JSON.stringify(me));restoreFailedMsgs();if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];fyClearDebateState();toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");return;}toast("Welcome back");renderAll();show("home");loadRealData();}
+localStorage.setItem("fy_me",JSON.stringify(me));restoreFailedMsgs();if(pendingApproval()){students=[];feed=[];anonPosts=[];groups=[];fyClearDebateState();toast("⏳ Waiting for approval — FUTES students only.");renderAll();show("waiting");return;}toast("Welcome back");renderAll();show("home");loadWalletBackend(true);loadRealData();}
 async function logout(){try{if(sb){const{error}=await sb.auth.signOut();if(error)toast("Sign-out warning: "+error.message);}}catch(e){toast("Sign-out warning: "+fyErrText(e));}if(typeof fyOwner!=="undefined"){fyOwner=false;fyAdminVerified=false;}fySessionUid=null;me=null;fyClearIdentityState();localStorage.removeItem("fy_me");renderAll();show("home");toast("Logged out");}
 function fyRenderLegacyAdmin(){if(!fyIsAdminUser()){$("view-admin").innerHTML='<div class="card">Admin only.</div>';return;}
 $("view-admin").innerHTML='<h2>🛡️ Admin</h2><div class="card"><h3>Private check-ins</h3><p class="muted">Loaded from backend; only this account can read them.</p><div id="adminCheckins">—</div></div>'+
@@ -2267,7 +2299,7 @@ const l=document.createElement("link");l.rel="manifest";l.href="data:application
 const t=document.createElement("meta");t.name="theme-color";t.content="#0b6b3a";document.head.appendChild(t);})();
 if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
 $("view-home").innerHTML='<div class="card"><p class="muted">Loading FUTES Yard…</p></div>';
-setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();let _rv=null;try{_rv=JSON.parse(sessionStorage.getItem("fy_restore")||"null");sessionStorage.removeItem("fy_restore");}catch(e){}if(pendingApproval())show("waiting");else if(_rv&&Date.now()-_rv.at<120000&&_rv.view&&document.getElementById("view-"+_rv.view)){show(_rv.view);setTimeout(()=>window.scrollTo(0,_rv.y||0),80);}else show("home");if(me&&me.id)refreshMyProfile(false);else loadRealData();},450);
+setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();let _rv=null;try{_rv=JSON.parse(sessionStorage.getItem("fy_restore")||"null");sessionStorage.removeItem("fy_restore");}catch(e){}if(pendingApproval())show("waiting");else if(_rv&&Date.now()-_rv.at<120000&&_rv.view&&document.getElementById("view-"+_rv.view)){show(_rv.view);setTimeout(()=>window.scrollTo(0,_rv.y||0),80);}else show("home");if(me&&me.id){loadWalletBackend(true);refreshMyProfile(false);}else loadRealData();},450);
 setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();fyRefreshAnonBadge({toast:true});fyRefreshArenaBadge({toast:true});if(curView==="arena"||curView==="home")loadArena();fyCoinPoll();}},15000);
 setInterval(()=>{heartbeat();},60000);
 loadPayAccount();
@@ -2282,7 +2314,7 @@ try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"announcements"},()=>loadAnnouncements(true))
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"announcement_comments"},()=>loadAnnouncements(true))
 .on("postgres_changes",{event:"*",schema:"public",table:"announcement_votes"},()=>loadAnnouncements(true))
-.on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>loadAnnouncements(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"debates"},()=>{loadArena(true);fyRefreshArenaBadge({toast:true});}).on("postgres_changes",{event:"*",schema:"public",table:"debate_votes"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comments"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comment_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"wallets"},p=>{const uid=p.new&&p.new.user_id?p.new.user_id:(p.old&&p.old.user_id);if(uid&&me&&String(uid)===String(me.id))loadWalletBackend(true);else if(uid){delete fyCoinTotals[String(uid)];fyCoinQueueIds([uid]);}}).subscribe();
+.on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>loadAnnouncements(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"debates"},()=>{loadArena(true);fyRefreshArenaBadge({toast:true});}).on("postgres_changes",{event:"*",schema:"public",table:"debate_votes"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comments"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comment_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"wallets"},p=>{const uid=p.new&&p.new.user_id?p.new.user_id:(p.old&&p.old.user_id);if(uid&&me&&String(uid)===String(me.id))loadWalletBackend(true);else if(uid){if(fyCoinTotals[String(uid)])fyCoinTotals[String(uid)].at=0;fyCoinQueueIds([uid]);}}).subscribe();
 window._fyTypingCh=sb.channel("fy-typing",{config:{broadcast:{self:false}}});
 window._fyTypingCh.on("broadcast",{event:"typing"},msg=>{const ctx=ctxForTyping(msg.payload);if(!ctx)return;typingUsers[ctx]={name:msg.payload.name||"Student",until:Date.now()+3500};refreshTypingUi();}).subscribe();}catch(e){}}
 
