@@ -411,7 +411,7 @@ img{decoding:async}
 <div id="fyStatusViewer" class="hidden"></div><div id="fyWaModal" class="hidden"></div><div id="fyCallUi" class="hidden"></div><div id="fyGroupCallBanner" class="hidden"></div>
 </main>
 <script>
-const FY_BUILD="2026-12-24-arena-multiple-debates-1";window.FY_BUILD=FY_BUILD;
+const FY_BUILD="2026-12-24-arena-counter-badge-1";window.FY_BUILD=FY_BUILD;
 let fyLastInteract=Date.now(),fyUpdatePendingBuild="",fyBusyKeys=new Set();
 ["pointerdown","keydown","touchstart","input"].forEach(ev=>document.addEventListener(ev,()=>{fyLastInteract=Date.now();},{passive:true,capture:true}));
 function fyErrText(e){return e&&e.message?e.message:String(e||"Unknown error");}
@@ -567,7 +567,7 @@ let students=[];
 let feed=[];
 let anonPosts=[];let anonComments=[];let anonReactions=[];let fyMyAnonIds=new Set();let fyAnonUnread=0;let fyAnonBadgeKnown=false;let fyAnonBadgeLoading=false;let fyAnonBadgeToastWanted=false;let fyAnonToastAt=0;let fyAnonToastPending=0;let fyAnonToastTimer=null;let fyAnonDeleting=new Set();let fyAnonAllow=true;let fyAnonDraft="";let fyAnonCommentDrafts={};let fyAnonLoading=false;let fyAnonLastLoad=0;
 let groups=[];
-let debates=[];let debate=null;let debateComments=[];let debateReactions=[];let debateCommentReactions=[];let fyDebateAuthors={};let fyDebateDrafts={};let fyDebateReplyOpen={};let fyDebateCommentsOpen=true;let fyDebateLoading=false;let fyDebateLoadPending=false;let fyDebateLastLoad=0;let fyDebateSig="";let fyDebateExtrasReady=true;let fyDebTopicDraft="";let fyDebADraft="";let fyDebBDraft="";
+let debates=[];let debate=null;let debateComments=[];let debateReactions=[];let debateCommentReactions=[];let fyDebateAuthors={};let fyDebateDrafts={};let fyDebateReplyOpen={};let fyDebateCommentsOpen=true;let fyDebateLoading=false;let fyDebateLoadPending=false;let fyDebateLastLoad=0;let fyDebateSig="";let fyDebateExtrasReady=true;let fyDebTopicDraft="";let fyDebADraft="";let fyDebBDraft="";let fyArenaUnread=0;let fyArenaBadgeKnown=false;let fyArenaBadgeLoading=false;let fyArenaBadgeToastWanted=false;let fyArenaToastAt=0;let fyArenaToastPending=0;let fyArenaToastTimer=null;
 const FY_ANON_TTL_MS=7*24*60*60*1000;const FY_ARENA_TTL_MS=3*24*60*60*1000;
 let fyAnonExpirySig="";let fyArenaExpirySig="";
 function fyCreatedMs(v){if(v===null||v===undefined||v==="")return NaN;if(typeof v==="number")return v<1e12?v*1000:v;if(v instanceof Date)return v.getTime();let t=String(v).trim();if(!t)return NaN;if(/^\d+(\.\d+)?$/.test(t)){const n=Number(t);return n<1e12?n*1000:n;}t=t.replace(" ","T");if(!/(Z|[+-]\d{2}:?\d{2})$/i.test(t))t+="Z";return Date.parse(t);}
@@ -590,6 +590,19 @@ if(!r.error&&typeof r.count==="number"){const prev=fyAnonUnread,known=fyAnonBadg
 if(fyAnonUnread!==prev){try{renderNav(curView);}catch(e){}}
 if((opts.toast||fyAnonBadgeToastWanted)&&known&&fyAnonUnread>prev)fyAnonQueueToast(fyAnonUnread-prev);fyAnonBadgeToastWanted=false;}}catch(e){}
 fyAnonBadgeLoading=false;return fyAnonUnread;}
+function fyArenaSeenAt(){try{const v=Number(localStorage.getItem(fyScopedKey("fy_arena_seen_at")));return isFinite(v)&&v>0?v:null;}catch(e){return null;}}
+function fyArenaMarkSeen(){if(!me||!me.id)return;let _t=Date.now();try{(debates||[]).forEach(d=>{const c=fyCreatedMs(d&&d.created_at);if(isFinite(c)&&c>_t)_t=c;});}catch(e){}try{localStorage.setItem(fyScopedKey("fy_arena_seen_at"),String(_t));}catch(e){}const had=fyArenaUnread;fyArenaUnread=0;fyArenaBadgeKnown=true;fyArenaToastPending=0;if(fyArenaToastTimer){clearTimeout(fyArenaToastTimer);fyArenaToastTimer=null;}if(had){try{renderNav(typeof curView!=="undefined"?curView:"home");}catch(e){}}}
+function fyArenaFlushToast(){fyArenaToastTimer=null;const n=fyArenaToastPending;fyArenaToastPending=0;if(n>0&&typeof curView!=="undefined"&&curView!=="arena"){fyArenaToastAt=Date.now();toast("🏟️ "+n+" new debate"+(n===1?"":"s")+" — tap Arena to see");}}
+function fyArenaQueueToast(delta){if(!(delta>0))return;fyArenaToastPending+=delta;const wait=8000-(Date.now()-fyArenaToastAt);if(wait<=0)fyArenaFlushToast();else if(!fyArenaToastTimer)fyArenaToastTimer=setTimeout(fyArenaFlushToast,wait);}
+async function fyRefreshArenaBadge(opts){opts=opts||{};if(!sb||!me||!me.id||!isApprovedMe()){if(fyArenaUnread){fyArenaUnread=0;try{renderNav(curView);}catch(e){}}return fyArenaUnread;}
+if(typeof curView!=="undefined"&&curView==="arena"){fyArenaMarkSeen();return 0;}
+if(fyArenaBadgeLoading){if(opts.toast)fyArenaBadgeToastWanted=true;return fyArenaUnread;}fyArenaBadgeLoading=true;
+try{const cutoff=Date.now()-FY_ARENA_TTL_MS;const seen=fyArenaSeenAt();const since=Math.max(cutoff,seen||cutoff);
+const r=await sb.from("debates").select("id",{count:"exact",head:true}).gt("created_at",new Date(since).toISOString()).or("created_by.neq."+me.id+",created_by.is.null");
+if(!r.error&&typeof r.count==="number"){const prev=fyArenaUnread,known=fyArenaBadgeKnown;fyArenaUnread=r.count;fyArenaBadgeKnown=true;
+if(fyArenaUnread!==prev){try{renderNav(curView);}catch(e){}}
+if((opts.toast||fyArenaBadgeToastWanted)&&known&&fyArenaUnread>prev)fyArenaQueueToast(fyArenaUnread-prev);fyArenaBadgeToastWanted=false;}}catch(e){}
+fyArenaBadgeLoading=false;return fyArenaUnread;}
 async function fyLoadMyAnonIds(noRender){if(!sb||!me||!me.id||!isApprovedMe()){fyMyAnonIds=new Set();return fyMyAnonIds;}
 try{const cutoff=new Date(Date.now()-FY_ANON_TTL_MS).toISOString();const r=await sb.from("posts").select("id").eq("scope","anonymous").eq("author_id",me.id).gt("created_at",cutoff).limit(1000);
 if(!r.error&&Array.isArray(r.data)){fyMyAnonIds=new Set(r.data.map(x=>String(x.id)));if(!noRender&&typeof curView!=="undefined"&&curView==="anon")renderAnon();}}catch(e){}
@@ -836,7 +849,7 @@ syncMeStudent();
 try{let _pr=await sb.from("posts").select("id,author_id,scope,department,body,allow_comments,created_at").order("created_at",{ascending:false}).limit(200);if(_pr.error)_pr=await sb.from("posts").select("id,author_id,scope,department,body,created_at").order("created_at",{ascending:false}).limit(200);const posts=_pr.data;
 if(Array.isArray(posts)){const byId={};students.forEach(x=>byId[x.id]=x);
 feed=posts.filter(x=>x.scope==="school").map(x=>{const a=byId[x.author_id]||{};return{id:x.id,author_id:x.author_id,name:a.name||"Student",avatar_url:a.avatar_url||"",dept:a.dept||x.department||"",level:a.level||"",badge:a.badge||"",badge_label:a.badge_label||"",location_status:a.location_status||null,location_updated_at:a.location_updated_at||null,body:x.body,when:whenText(x.created_at)};});
-anonPosts=posts.filter(x=>x.scope==="anonymous"&&fyAnonVisible(x)).map(x=>({id:x.id,body:x.body,allow_comments:x.allow_comments!==false,created_at:x.created_at,when:whenText(x.created_at)}));fyMyAnonIds=new Set(posts.filter(x=>x.scope==="anonymous"&&me&&String(x.author_id)===String(me.id)&&fyAnonVisible(x)).map(x=>String(x.id)));loadAnonExtras();fyRefreshAnonBadge();
+anonPosts=posts.filter(x=>x.scope==="anonymous"&&fyAnonVisible(x)).map(x=>({id:x.id,body:x.body,allow_comments:x.allow_comments!==false,created_at:x.created_at,when:whenText(x.created_at)}));fyMyAnonIds=new Set(posts.filter(x=>x.scope==="anonymous"&&me&&String(x.author_id)===String(me.id)&&fyAnonVisible(x)).map(x=>String(x.id)));loadAnonExtras();fyRefreshAnonBadge();fyRefreshArenaBadge();
 students.forEach(st=>st.posts=posts.filter(x=>x.author_id===st.id&&x.scope!=="anonymous").map(x=>x.body));}}catch(e){}
 try{let gr=await sb.from("groups").select("id,name,description,created_by,avatar_url,assistant_admin_id,created_at").order("created_at",{ascending:false});if(gr.error)gr=await sb.from("groups").select("id,name,description,created_by,created_at").order("created_at",{ascending:false});const gs=gr.data;
 if(Array.isArray(gs)){let members=[],gmsgs=[];
@@ -862,7 +875,7 @@ try{fn();}catch(e){try{console.error("render "+view,e);}catch(_){}}
 if(!el.innerHTML.trim()){const labels={home:"🏠 Home",faculties:"🎓 Faculties",positions:"🎖️ Positions",chats:"💬 Chats",status:"📸 Status",groups:"👥 Groups",anon:"🎭 Anonymous",arena:"⚔️ Arena",checkin:"📍 Check-in",wallet:"🪙 Wallet",announcements:"🔔 Announcements",auth:"Join / Log in",admin:"🛡️ Admin",waiting:"⏳ Waiting",department:"Department",profile:"Profile"};
 el.innerHTML='<h2>'+(labels[view]||"FUTES Yard")+'</h2><div class="card"><p class="muted">This page could not load fully. Tap the tab again, or hard-refresh.</p><button class="btn orange" onclick="show(\''+view+'\')">Try again</button></div>';
 if(view==="positions"){el.innerHTML=fyPositionsFallbackHtml();renderPositionList();}}}
-function show(view){try{fyCloseTopMenu();}catch(e){}if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;if(view==="anon")fyAnonMarkSeen();document.body.classList.toggle("fyChatsView",view==="chats"||view==="groups");["home","faculties","department","profile","positions","chats","status","groups","anon","arena","checkin","wallet","auth","admin","waiting","announcements"].forEach(v=>{const s=$("view-"+v);if(s)s.classList.toggle("hidden",v!==view);});try{renderNav(view);}catch(e){try{console.error("renderNav",e);}catch(_){}}fySafeViewRender(view);window.__fyIntentionalScroll=true;window.scrollTo(0,0);window.__fyIntentionalScroll=false;}
+function show(view){try{fyCloseTopMenu();}catch(e){}if(pendingApproval()&&view!=="waiting"&&!(view==="admin"&&typeof fyOwner!=="undefined"&&fyOwner))view="waiting";curView=view;if(view==="anon")fyAnonMarkSeen();if(view==="arena")fyArenaMarkSeen();document.body.classList.toggle("fyChatsView",view==="chats"||view==="groups");["home","faculties","department","profile","positions","chats","status","groups","anon","arena","checkin","wallet","auth","admin","waiting","announcements"].forEach(v=>{const s=$("view-"+v);if(s)s.classList.toggle("hidden",v!==view);});try{renderNav(view);}catch(e){try{console.error("renderNav",e);}catch(_){}}fySafeViewRender(view);window.__fyIntentionalScroll=true;window.scrollTo(0,0);window.__fyIntentionalScroll=false;}
 function renderWaiting(){const el=$("view-waiting");if(!el)return;el.innerHTML='<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:44px">⏳</div><h2>Waiting for approval</h2><p><b>FUTES students only.</b> Upload your school ID card — if the FUTES logo and your full name read clearly, you are approved automatically.</p>'+(me?'<p class="muted">'+esc(me.name||"")+(me.matric_number?' · Matric: '+esc(me.matric_number):"")+(me.department?' · '+esc(me.department):"")+(me.level?' · '+esc(me.level)+'L':"")+'</p>':"")+(me&&me.id_check_msg?'<p class="muted">⚠️ '+esc(me.id_check_msg)+'</p>':"")+'<div style="text-align:left">'+idUploadHtml("w")+'</div><button class="btn orange" onclick="reuploadId()">Upload ID &amp; check again</button> <button class="btn ghost" onclick="refreshMyProfile(true)">Check again</button><p class="muted">If the automatic check cannot read your ID, the admin can still approve you manually.</p></div>';}
 async function refreshMyProfile(announce){if(!sb)return;const _sync=await syncAuthIdentity();if(_sync==="signed-out"||!me||!me.id){renderAll();show("home");return;}
 try{let{data:prof,error}=await sb.from("profiles").select("*").eq("id",me.id).maybeSingle();
@@ -988,7 +1001,8 @@ const items=[["home","🏠 Home"],["faculties","🎓 Faculties"],["positions","�
 const _dmUnread=(me&&!pendingApproval())?dmUnread():0;
 const _groupUnread=(me&&!pendingApproval())?groupUnread():0;
 const _anonUnread=(me&&!pendingApproval())?fyAnonUnread:0;
-$("nav").innerHTML=items.map(i=>{const _b=i[0]==="chats"?_dmUnread:i[0]==="groups"?_groupUnread:i[0]==="anon"?_anonUnread:0;return '<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+(_b?'<span class="navBadge">'+_b+'</span>':'')+"</button>";}).join("");
+const _arenaUnread=(me&&!pendingApproval())?fyArenaUnread:0;
+$("nav").innerHTML=items.map(i=>{const _b=i[0]==="chats"?_dmUnread:i[0]==="groups"?_groupUnread:i[0]==="anon"?_anonUnread:i[0]==="arena"?_arenaUnread:0;return '<button class="'+(i[0]===active?"on":"")+'" onclick="show(\''+i[0]+'\')">'+i[1]+(_b?'<span class="navBadge">'+_b+'</span>':'')+"</button>";}).join("");
 $("who").innerHTML=fyBellHtml()+fyDarkBtnHtml()+(me?'<span onclick="event.stopPropagation();openProfile(\''+me.id+'\')" title="My profile — tap to edit display name and picture" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">'+fyAvatarHtml(me,"width:30px;height:30px;font-size:13px")+'<span class="badge orange">'+esc(me.name)+" · "+esc(me.level)+"L</span></span>":"")+fyTopMenuHtml(active);fyRestoreTopMenu();
 }
 
@@ -1854,13 +1868,13 @@ vb:hasVotes?votes.filter(x=>x.side==="b").length:(d._localVb||0),
 voted:mine?mine.side:(hasVotes?null:(d._localVoted||null))};});
 const sig=JSON.stringify([next,comments,reactions,commentReactions,fyDebateExtrasReady]);
 if(sig!==fyDebateSig){fyDebateSig=sig;debates=next;fySyncDebateAlias();debateComments=comments;debateReactions=reactions;debateCommentReactions=commentReactions;renderArena();renderHome();}
-}catch(e){}finally{fyDebateLoading=false;if(fyDebateLoadPending){fyDebateLoadPending=false;setTimeout(()=>loadArena(true),60);}}}
+}catch(e){}finally{fyDebateLoading=false;try{if(typeof curView!=="undefined"&&curView==="arena")fyArenaMarkSeen();}catch(e){}if(fyDebateLoadPending){fyDebateLoadPending=false;setTimeout(()=>loadArena(true),60);}}}
 async function createDebate(){const topic=($("debTopic")?$("debTopic").value:fyDebTopicDraft).trim(),a=($("debA")?$("debA").value:fyDebADraft).trim(),b=($("debB")?$("debB").value:fyDebBDraft).trim();if(!topic||!a||!b){toast("Arena needs a topic/question, Side A and Side B — all three required");const miss=!topic?$("debTopic"):(!a?$("debA"):$("debB"));if(miss)miss.focus();return;}if(a.toLowerCase()===b.toLowerCase()){toast("Side A and Side B must be different");if($("debB"))$("debB").focus();return;}if(!me){show("auth");return;}if(!isApprovedMe()){toast("Only approved FUTES students can start a debate");return;}
 fyDebTopicDraft=topic;fyDebADraft=a;fyDebBDraft=b;try{const uid=await fyDebateUid();const{data,error}=await sb.from("debates").insert({topic:topic,side_a:a,side_b:b,created_by:uid}).select("id,topic,side_a,side_b,created_by,created_at").single();if(error)throw error;
 fyPruneExpiredDebates();
 debates=[{id:data.id,topic:data.topic,a:data.side_a,b:data.side_b,created_by:data.created_by,created_at:data.created_at,va:0,vb:0,voted:null},
 ...(debates||[]).filter(d=>String(d.id)!==String(data.id))];
-fySyncDebateAlias();fyDebateCommentsOpen=true;fyDebTopicDraft="";fyDebADraft="";fyDebBDraft="";fyDebateSig="";renderArena();renderHome();toast("⚔️ Debate is live for everybody — older debates stay live too");loadArena(true);}catch(e){renderArena();toast("⚠️ Debate not started: "+(e&&e.message?e.message:String(e)));}}
+fySyncDebateAlias();fyDebateCommentsOpen=true;fyDebTopicDraft="";fyDebADraft="";fyDebBDraft="";fyDebateSig="";renderArena();renderHome();toast("⚔️ Debate is live for everybody — older debates stay live too");fyRefreshArenaBadge();loadArena(true);}catch(e){renderArena();toast("⚠️ Debate not started: "+(e&&e.message?e.message:String(e)));}}
 async function vote(side,debateId){if(!me){show("auth");return;}fyPruneExpiredDebates();
 const target=debateId?fyDebateById(debateId):debate;
 if(!target||!target.id){renderArena();renderHome();toast(debateId?"That debate has ended — each Arena debate stays live its own 3 days":"Debate is still loading — try again");loadArena(true);return;}
@@ -2123,7 +2137,7 @@ const t=document.createElement("meta");t.name="theme-color";t.content="#0b6b3a";
 if(localStorage.getItem("fy_dark")==="1")document.body.classList.add("dark");
 $("view-home").innerHTML='<div class="card"><p class="muted">Loading FUTES Yard…</p></div>';
 setTimeout(async()=>{await syncAuthIdentity();restoreFailedMsgs();renderAll();let _rv=null;try{_rv=JSON.parse(sessionStorage.getItem("fy_restore")||"null");sessionStorage.removeItem("fy_restore");}catch(e){}if(pendingApproval())show("waiting");else if(_rv&&Date.now()-_rv.at<120000&&_rv.view&&document.getElementById("view-"+_rv.view)){show(_rv.view);setTimeout(()=>window.scrollTo(0,_rv.y||0),80);}else show("home");if(me&&me.id)refreshMyProfile(false);else loadRealData();},450);
-setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();fyRefreshAnonBadge({toast:true});if(curView==="arena"||curView==="home")loadArena();}},15000);
+setInterval(()=>{refreshFeed(false);if(isApprovedMe()&&!document.hidden){loadAllChatMessages();refreshTypingUi();loadAnnouncements();if(curView==="anon")loadAnon();fyRefreshAnonBadge({toast:true});fyRefreshArenaBadge({toast:true});if(curView==="arena"||curView==="home")loadArena();}},15000);
 setInterval(()=>{heartbeat();},60000);
 loadPayAccount();
 if(sb){try{sb.auth.onAuthStateChange((event,session)=>{const uid=session&&session.user?String(session.user.id):null;
@@ -2137,7 +2151,7 @@ try{sb.channel("fy-live").on("postgres_changes",{event:"INSERT",schema:"public",
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"announcements"},()=>loadAnnouncements(true))
 .on("postgres_changes",{event:"INSERT",schema:"public",table:"announcement_comments"},()=>loadAnnouncements(true))
 .on("postgres_changes",{event:"*",schema:"public",table:"announcement_votes"},()=>loadAnnouncements(true))
-.on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>loadAnnouncements(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"debates"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_votes"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comments"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comment_reactions"},()=>loadArena(true)).subscribe();
+.on("postgres_changes",{event:"*",schema:"public",table:"announcement_comment_likes"},()=>loadAnnouncements(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>loadAnon(true)).on("postgres_changes",{event:"*",schema:"public",table:"debates"},()=>{loadArena(true);fyRefreshArenaBadge({toast:true});}).on("postgres_changes",{event:"*",schema:"public",table:"debate_votes"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comments"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_reactions"},()=>loadArena(true)).on("postgres_changes",{event:"*",schema:"public",table:"debate_comment_reactions"},()=>loadArena(true)).subscribe();
 window._fyTypingCh=sb.channel("fy-typing",{config:{broadcast:{self:false}}});
 window._fyTypingCh.on("broadcast",{event:"typing"},msg=>{const ctx=ctxForTyping(msg.payload);if(!ctx)return;typingUsers[ctx]={name:msg.payload.name||"Student",until:Date.now()+3500};refreshTypingUi();}).subscribe();}catch(e){}}
 
